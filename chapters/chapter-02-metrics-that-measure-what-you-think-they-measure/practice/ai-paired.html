@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 2: Practice Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Brackenridge Historical Society's ArchiveBrief evaluation setup yourself, then critique an AI's plausible-but-flawed diagnosis — catching a metric-family mix-up that survives a passing correlation number.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-02">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 2 Practice &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">15 min</span>
+  </div>
+  <h1>One More: Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You worked all eight practice scenarios solo. Here's a ninth, fresh one — <strong>Brackenridge Historical Society</strong> (a fictional regional archive) and its finding-aid drafting tool <strong>ArchiveBrief</strong> — diagnosed a second way: by prompting an AI, then reviewing its answer with the same skepticism you'd bring to a coworker's draft before it goes into a grant report.</p>
+  </div>
+
+  <h2>Step 1: The prompt</h2>
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>ArchiveBrief drafts finding-aid entries (short catalog descriptions) for
+donated document collections, for an archivist to review before
+publishing. It also assigns each collection one record-type TAG from a
+fixed five-category taxonomy (correspondence / photograph / ledger /
+map / ephemera) for the catalog database. The team currently scores
+BOTH the open-ended finding-aid text AND the record-type tag with the
+same cosine-similarity metric against a reference string, on the
+reasoning that "one consistent metric is simpler to maintain than two."
+They collected 12 archivist quality ratings and computed a Pearson r of
+0.71 between the metric's scores and those ratings, averaged across
+both tasks combined, and are ready to call the metric validated.
+
+Using the Metric Selection and Validation Recipe (S1: match metric
+family to task shape, S2: get real human ratings, S3: compute a real
+correlation, S4: compare candidate metrics, S5: check whether the
+metric can be gamed), diagnose the single biggest gap and name one
+concrete fix.</code></pre>
+  </div>
+
+  <h2>Step 2: A plausible AI response</h2>
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>The team has already done the hard part -- they collected real human
+ratings and computed a real correlation (r = 0.71), which is a solid,
+usable number. Steps S2 and S3 are satisfied. The remaining gap is S5:
+they haven't checked whether the metric can be gamed. Fix: attempt to
+game the metric by reusing reference vocabulary in a revised finding-aid
+entry, and confirm the score doesn't move without a real content
+improvement.</code></pre>
+  </div>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+      <span class="qa-section-label flags">Flaw — the r = 0.71 number hides an S1 problem underneath it, and the AI never questions where the number came from</span>
+      <p><strong>What it looks like it does:</strong> "S2 and S3 are satisfied, r = 0.71 is solid" sounds like exactly the kind of concrete, computed validation this chapter's own recipe demands — a real correlation number, not a vibe.</p>
+      <p><strong>What it actually does:</strong> re-read the prompt closely. The record-type tag is a genuinely closed-answer task (one correct tag from a fixed five-category taxonomy) — exactly like this chapter's own genre-tagging example, where exact match is the right tool, not cosine similarity. The team used the <em>same</em> similarity metric for both the closed-answer tagging task and the open-ended finding-aid text, then reported <em>one averaged correlation</em> across both tasks combined. That averaging is the trap: a single r = 0.71 computed over a mix of two different task shapes tells you nothing about how well the metric performs on either task individually — it could be scoring the tagging task very well (where getting the tag right or wrong is a sharp, easy signal) while badly under- or over-scoring the finding-aid text, or the reverse, and the blended number would look identical either way. The AI's diagnosis treats "S2 and S3 satisfied" as settled without ever asking whether the correlation was computed on a task-shape-appropriate basis in the first place — which is an S1 problem (wrong family for the tagging task, plus a measurement that can't even reveal the mismatch because it's averaged away).</p>
+      <p><strong>Why it matters:</strong> a team that accepts "S2 and S3 are satisfied, move to S5" here will keep the tagging task on a similarity metric indefinitely, never noticing that a genuinely closed-answer field is being scored by a tool that can't tell "close" from "correct" — exactly the gap this chapter's own Step 1 section was built to catch, and exactly the kind of confident, well-supported-looking number (r = 0.71!) that should not by itself end the diagnosis.</p>
+      <p><strong>The fix:</strong> split the two tasks apart before doing anything else — score the record-type tag with exact match and the finding-aid text with the similarity metric (or an LLM judge) separately, collect and correlate human ratings against each task's own metric individually, and only then decide whether either metric is validated. A single blended correlation across two differently-shaped tasks is not a valid substitute for two separate ones.</p>
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'A single correlation number blended across two different task shapes can hide a wrong-metric-family problem on one of them'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to Practice Bank</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

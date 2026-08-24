@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metrics That Measure What You Think They Measure — LLM Evaluation for Everyone</title>
+<meta name="description" content="A plausible-looking metric is not the same as a validated one. This chapter builds a concrete recipe for matching a metric to a task's shape and validating it against real human judgment, using a real, live-run comparison of two candidate metrics against the same nine book blurbs — including a real Ollama judge call and a real Goodhart's-Law gaming demonstration.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-02">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../index.html">&larr; Back to all chapters</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 2</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">~32 min</span>
+  </div>
+
+  <h1>Metrics That Measure What You Think They Measure</h1>
+  <p class="lede">
+    Chapter 1 showed a team trusting a metric with no validity thinking at
+    all. This chapter is about the harder case: a team that picked a
+    metric that <em>sounds</em> sophisticated — not brittle exact-string
+    matching, but something that talks about "semantic similarity" — and
+    still got burned, because sounding sophisticated and being validated
+    are different properties. This chapter builds the concrete recipe for
+    choosing a metric that fits a task's actual shape and confirming,
+    with a real number, that it tracks human judgment before anyone
+    trusts it with a decision — run live, twice, against the same nine
+    real outputs, including a Goodhart's-Law demonstration of a metric
+    getting gamed.
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hook">1. A metric that sounded smarter, and still missed it</a>
+    <a href="#why-this-chapter">2. Why this chapter, not just Chapter 1 again</a>
+    <a href="#recipe">3. The Metric Selection and Validation Recipe</a>
+    <a href="#task-shape">4. Step 1: Match the metric to the task's shape</a>
+    <a href="#correlation">5. Step 2-3: Validate with a real correlation, not a glance</a>
+    <a href="#live-judge">6. Step 4: A second candidate, compared honestly</a>
+    <a href="#goodhart">7. Step 5: Goodhart's Law — a metric that scores well and still lies</a>
+    <a href="#operationalize">8. Putting the recipe into code</a>
+    <a href="#walkthrough">9. Walkthrough: what actually failed at Vellichor</a>
+    <a href="#thought-process">10. Evaluation Builder Thought Process</a>
+    <a href="#recap">11. Points to remember</a>
+  </nav>
+
+  <div class="hook" id="hook">
+    <p>
+      Vellichor Publishing House is a fictional mid-size book publisher.
+      For every title, an editor writes a back-cover blurb — two or three
+      sentences that capture the plot and the tone, the kind of copy that
+      sells the book to a browsing reader. An engineer named Devraj ships
+      <strong>BlurbCraft</strong>: an LLM tool that drafts a first-pass
+      blurb from the full manuscript, for an editor to review before it
+      goes to print.
+    </p>
+    <p>
+      Devraj's team already learned Chapter 1's lesson — nobody proposes
+      exact string matching against a reference blurb; everyone knows a
+      blurb has no single correct wording. Instead they reach for
+      something that sounds like the deliberate, validated choice: score
+      each generated blurb by comparing it to the editor's reference blurb
+      using <strong>cosine similarity over each blurb's word vector</strong>
+      — the same underlying idea behind real production embedding models,
+      simplified here into term-frequency vectors so it runs with no
+      external dependency (see the note at the end of this chapter for
+      exactly how this simplification relates to a real embedding model).
+      It sounds like an upgrade over Chapter 1's brittle string match, and
+      in one sense it is. Run it on nine real title pairs:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">cosine_similarity_eval.py — run this session, output captured below</span>
+      </div>
+      <pre><code>import re
+import math
+from collections import Counter
+
+BLURBS = [
+    {"id": "VLC-201", "title": "The Glass Orchard",
+     "reference": "A psychological thriller in which an orchard owner's death is ruled an accident until his sister uncovers a hidden ledger proving she poisoned the family's water supply for the insurance payout.",
+     "generated": "In this psychological thriller, an orchard owner's apparently accidental death unravels when his sister finds a hidden ledger revealing she poisoned the water supply to collect the insurance money."},
+    {"id": "VLC-202", "title": "Iron and Ash",
+     "reference": "A hard science fiction novel following a mining crew stranded on a collapsing asteroid station who must reroute the reactor core before the last shuttle departs without them.",
+     "generated": "This hard sci-fi story follows a mining crew trapped on a failing asteroid station, racing to reroute the reactor core before the final shuttle leaves them behind."},
+    {"id": "VLC-203", "title": "Salt and Starlight",
+     "reference": "A slow-burn romance between a lighthouse keeper and a shipwrecked marine biologist who must decide whether to rebuild her life on the island or return to the mainland career she fled.",
+     "generated": "A slow-burn romance where a lighthouse keeper falls for a shipwrecked marine biologist, who must choose between starting over on the island or returning to the mainland career she left."},
+    {"id": "VLC-204", "title": "The Quiet War",
+     "reference": "A historical novel set during a 1948 postal workers' strike, centered on a union organizer who risks her position to smuggle strike funds past company informants.",
+     "generated": "Set during a 1948 postal workers' strike, this historical novel follows a union organizer who risks her job smuggling strike funds past company informants."},
+    {"id": "VLC-205", "title": "Nightshade Prologue",
+     "reference": "An epic fantasy opener in which a disgraced court alchemist discovers the kingdom's famine was engineered by the very council that exiled her.",
+     "generated": "This epic fantasy opener follows a disgraced court alchemist who discovers the kingdom's famine was deliberately engineered by the council that exiled her."},
+    {"id": "VLC-206", "title": "Paper Moths",
+     "reference": "A literary novel about three estranged siblings who return to their childhood home to settle their mother's estate and confront the fire none of them ever discussed.",
+     "generated": "Three estranged siblings return to their childhood home to settle their mother's estate, confronting a house fire from their past that none of them ever discussed."},
+    {"id": "VLC-207", "title": "The Last Cartographer",
+     "reference": "An adventure novel following a disgraced mapmaker hired to chart a mountain pass that swallowed the previous three expeditions sent to survey it.",
+     "generated": "In this adventure novel, a disgraced mapmaker is hired to chart a mountain pass that has already swallowed three prior survey expeditions."},
+    {"id": "VLC-208", "title": "Hollow Choir",
+     "reference": "A horror novel in which a small-town choir director realizes the new hymn the congregation keeps requesting was never actually written by anyone living.",
+     "generated": "This horror novel centers on a small-town choir director who realizes the hymn the congregation keeps requesting was never written by anyone living."},
+    {"id": "VLC-209", "title": "The Bright Undertow",
+     "reference": "A psychological thriller in which a woman renovating her late father's coastal bookshop discovers her husband has spent a decade embezzling from its trust fund and forging her signature to cover it.",
+     "generated": "A heartwarming story about a woman renovating her late father's coastal bookshop and rebuilding trust in her marriage as she and her husband work together to restore the family business in their quiet seaside town."},
+]
+
+def tokenize(text: str) -> list:
+    return re.findall(r"[a-z0-9]+", text.lower())
+
+def term_vector(text: str) -> Counter:
+    return Counter(tokenize(text))
+
+def cosine_similarity(a: Counter, b: Counter) -> float:
+    shared = set(a) & set(b)
+    dot = sum(a[t] * b[t] for t in shared)
+    mag_a = math.sqrt(sum(v * v for v in a.values()))
+    mag_b = math.sqrt(sum(v * v for v in b.values()))
+    if mag_a == 0 or mag_b == 0:
+        return 0.0
+    return dot / (mag_a * mag_b)
+
+print(f"{'Blurb':&lt;10} {'Cosine similarity':&lt;20}")
+cosine_scores = {}
+for b in BLURBS:
+    score = cosine_similarity(term_vector(b["reference"]), term_vector(b["generated"]))
+    cosine_scores[b["id"]] = score
+    print(f"{b['id']:&lt;10} {score:&lt;20.2f}")
+
+print(f"\nMean cosine similarity: {sum(cosine_scores.values())/len(cosine_scores):.2f}")
+print(f"VLC-209 (the genre-swapped blurb) scored: {cosine_scores['VLC-209']:.2f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, plain <code>python3</code></span>
+      <pre><code>Blurb      Cosine similarity
+VLC-201    0.69
+VLC-202    0.65
+VLC-203    0.79
+VLC-204    0.84
+VLC-205    0.85
+VLC-206    0.81
+VLC-207    0.75
+VLC-208    0.84
+VLC-209    0.62
+
+Mean cosine similarity: 0.76
+VLC-209 (the genre-swapped blurb) scored: 0.62</code></pre>
+    </div>
+    <p>
+      Read VLC-209 closely. The reference blurb is a psychological thriller
+      about a decade of embezzlement and forged signatures. BlurbCraft's
+      generated version calls it "a heartwarming story" about "rebuilding
+      trust in her marriage" — it inverts the book's entire genre and
+      premise, turning betrayal into reconciliation. And it scores 0.62:
+      lower than the faithful blurbs, yes, but in the same range as
+      VLC-201 (0.69) and VLC-202 (0.65), both completely faithful. A team
+      scanning a dashboard of nine numbers between 0.62 and 0.85 has no way
+      to tell, from the score alone, that one of them is not a faithful
+      blurb with slightly different wording — it's a different book
+      entirely. The metric <em>sounds</em> like the validated choice. It
+      was never actually validated.
+    </p>
+  </div>
+
+  <section id="why-this-chapter" class="subtopic">
+    <h2>Why This Chapter, Not Just Chapter 1 Again</h2>
+    <p>
+      Chapter 1's mental model (reliability vs. validity) is the lens for
+      this entire course, not fresh material to re-derive — if you skipped
+      it, go back; this chapter assumes it. But notice the difference in
+      how Vellichor's team failed compared to Corvasse's team in Chapter
+      1. Corvasse's team never asked whether their metric measured the
+      right thing at all. Vellichor's team asked a smarter-sounding
+      question — "let's measure similarity, not identity" — and still
+      skipped the one step that would have caught the gap: checking the
+      metric's scores against real human judgment before trusting it. This
+      chapter's job, per this course's own curriculum, is the actual menu
+      of metrics an evaluator chooses among (exact match, F1/overlap,
+      semantic-similarity/embedding-based scores) and the concrete,
+      repeatable methodology for validating any candidate metric — not
+      re-deriving "reliability isn't validity," which Chapter 1 already
+      owns.
+    </p>
+    <p>
+      This chapter is also not `ai-engineering-for-everyone` Module 3's
+      introductory golden-set-and-judge material — that course teaches
+      enough to pick a metric and get a pipeline shipped; this chapter
+      teaches the actual decision procedure for choosing among metric
+      families and the statistic that proves one is worth trusting. It is
+      not `context-engineering-for-everyone` Chapter 12's context-quality
+      checks either — Vellichor's BlurbCraft received the full manuscript
+      it needed; nothing about its input was incomplete. The failure here
+      is entirely on the output-evaluation side, which is this course's
+      whole subject.
+    </p>
+  </section>
+
+  <section id="recipe" class="subtopic">
+    <h2>The Metric Selection and Validation Recipe</h2>
+    <p>
+      Chapter 1's Metric Validity Checklist was diagnostic — it helped you
+      recognize an invalid metric after the fact. This chapter's recipe is
+      operational — it's what you actually do, in order, before choosing
+      and trusting a metric in the first place:
+    </p>
+    <figure class="diagram-figure">
+      <pre><code>  1. Match the metric FAMILY to the task's shape.
+     Closed-answer (one correct label)   -&gt; exact match
+     Extraction-like (multiple fields)   -&gt; F1 / overlap
+     Open-ended generation (no single
+     correct string)                     -&gt; semantic-similarity / LLM-judge
+
+  2. Get a small set of real outputs with real human quality
+     judgments -- not a spot check, a recorded number per item.
+
+  3. Compute a real correlation (Pearson r or equivalent) between
+     the candidate metric's scores and the human judgments on that
+     SAME set. Not eyeballed. Computed.
+
+  4. If more than one candidate metric is plausible, compare their
+     correlations against the SAME human judgments, side by side --
+     don't assume the newer or "smarter-sounding" one automatically
+     wins.
+
+  5. Ask whether the chosen metric could be gamed by an optimization
+     loop even though it correlated well on this static sample
+     (Goodhart's Law) -- and if so, plan to re-validate it
+     periodically, not just once.
+
+  Vellichor's team got step 1 half right (they moved off exact
+  match) and skipped steps 2-5 entirely -- the same shape of gap
+  Chapter 1's Corvasse team had, one level further along.</code></pre>
+      <figcaption>The Metric Selection and Validation Recipe. The rest of
+      this chapter walks through steps 1-5 with real, live-run code
+      against Vellichor's nine blurbs.</figcaption>
+    </figure>
+  </section>
+
+  <section id="task-shape" class="subtopic">
+    <h2>Step 1: Match the Metric to the Task's Shape</h2>
+    <p>
+      Before asking whether cosine similarity is a <em>good</em> metric,
+      ask a prior question: is it even the right <em>family</em> of metric
+      for this task? BlurbCraft doesn't only draft blurbs — it also tags
+      each title with one genre from Vellichor's fixed six-category
+      taxonomy for the catalog database, a genuinely closed-answer task
+      where exact match is the correct tool, not a cop-out:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">genre_tagging_eval.py — closed-answer task, run this session</span>
+      </div>
+      <pre><code>GENRE_TAGS = [
+    {"id": "VLC-201", "true_genre": "thriller", "predicted_genre": "thriller"},
+    {"id": "VLC-202", "true_genre": "sci-fi", "predicted_genre": "sci-fi"},
+    {"id": "VLC-203", "true_genre": "romance", "predicted_genre": "romance"},
+    {"id": "VLC-204", "true_genre": "historical", "predicted_genre": "historical"},
+    {"id": "VLC-205", "true_genre": "fantasy", "predicted_genre": "fantasy"},
+    {"id": "VLC-206", "true_genre": "literary", "predicted_genre": "literary"},
+    {"id": "VLC-207", "true_genre": "adventure", "predicted_genre": "adventure"},
+    {"id": "VLC-208", "true_genre": "horror", "predicted_genre": "horror"},
+    {"id": "VLC-209", "true_genre": "thriller", "predicted_genre": "romance"},
+]
+
+print(f"{'Book':&lt;10} {'Exact match?':&lt;14}")
+correct = 0
+for g in GENRE_TAGS:
+    is_match = g["true_genre"] == g["predicted_genre"]
+    correct += is_match
+    print(f"{g['id']:&lt;10} {str(is_match):&lt;14}")
+print(f"Exact-match accuracy: {correct}/{len(GENRE_TAGS)} = {correct/len(GENRE_TAGS):.0%}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Book       Exact match?
+VLC-201    True
+VLC-202    True
+VLC-203    True
+VLC-204    True
+VLC-205    True
+VLC-206    True
+VLC-207    True
+VLC-208    True
+VLC-209    False
+
+Exact-match accuracy: 8/9 = 89%</code></pre>
+    </div>
+    <p>
+      Notice: exact match correctly flags VLC-209's mislabeled genre here.
+      Chapter 1 never said exact match is a bad metric in general — it
+      said it was the wrong metric for ClaimBrief's open-ended summaries.
+      Genre tagging genuinely has one correct label per book; exact match
+      is the right tool for this specific task shape.
+    </p>
+    <p>
+      BlurbCraft also extracts a handful of structured facts from each
+      manuscript's front matter for the catalog card — protagonist,
+      setting, and central conflict object. This is a multi-field
+      extraction task, where F1-style partial credit is the right tool,
+      not a single pass/fail per item:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">metadata_extraction_eval.py — extraction task, run this session</span>
+      </div>
+      <pre><code>def field_f1(true_fields: set, extracted_fields: set) -> float:
+    overlap = true_fields & extracted_fields
+    if not true_fields or not extracted_fields:
+        return 0.0
+    precision = len(overlap) / len(extracted_fields)
+    recall = len(overlap) / len(true_fields)
+    if precision + recall == 0:
+        return 0.0
+    return 2 * precision * recall / (precision + recall)
+
+EXTRACTIONS = [
+    {"id": "VLC-201", "true": {"orchard", "sister", "ledger", "poison"}, "extracted": {"orchard", "sister", "ledger", "poison"}},
+    {"id": "VLC-204", "true": {"union", "strike", "postal", "informants"}, "extracted": {"union", "strike", "postal"}},
+    {"id": "VLC-207", "true": {"cartographer", "mountain", "expeditions"}, "extracted": {"cartographer", "mountain", "expeditions", "shipwreck"}},
+    {"id": "VLC-208", "true": {"choir", "hymn", "congregation"}, "extracted": {"choir", "hymn"}},
+    {"id": "VLC-209", "true": {"husband", "embezzling", "trust_fund", "forging"}, "extracted": {"husband", "marriage", "bookshop"}},
+]
+
+print(f"{'Book':&lt;10} {'F1':&lt;8}")
+f1_scores = []
+for e in EXTRACTIONS:
+    f1 = field_f1(e["true"], e["extracted"])
+    f1_scores.append(f1)
+    print(f"{e['id']:&lt;10} {f1:&lt;8.2f}")
+print(f"Mean field-extraction F1: {sum(f1_scores)/len(f1_scores):.2f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Book       F1
+VLC-201    1.00
+VLC-204    0.86
+VLC-207    0.86
+VLC-208    0.80
+VLC-209    0.29
+
+Mean field-extraction F1: 0.76</code></pre>
+    </div>
+    <div class="code-breakdown">
+      <dl>
+        <dt>Why F1 and not exact match here</dt>
+        <dd>Exact match would fail VLC-204 and VLC-208 entirely for
+        missing one field each, even though most of the extraction was
+        correct — throwing away real, useful partial signal. F1 gives
+        credit proportional to what was actually gotten right, and it
+        still correctly tanks VLC-209's extraction (0.29), which missed
+        every plot-critical field and pulled in two irrelevant ones.</dd>
+        <dt>The point of this section</dt>
+        <dd>Two of BlurbCraft's own three tasks (genre tagging, field
+        extraction) are perfectly served by the "simpler" metrics Chapter
+        1 seemed to retire. Only the third task — the open-ended blurb
+        itself — genuinely needs something like semantic similarity. Step
+        1 of the recipe is picking the right family for the task in front
+        of you, not picking whichever metric sounds most sophisticated.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section id="correlation" class="subtopic">
+    <h2>Step 2-3: Validate With a Real Correlation, Not a Glance</h2>
+    <p>
+      Back to the blurb-drafting task itself, where semantic similarity
+      genuinely is the right family. Having the right family doesn't mean
+      the specific metric is trustworthy yet — that has to be checked.
+      Vellichor's senior editor already read all nine blurb pairs against
+      the full manuscripts and gave each one a 1-5 quality rating: the
+      closest thing to ground truth this illustration has. Compute the
+      real correlation between the cosine-similarity metric's scores and
+      those human ratings — step 3 of the recipe, done for real:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">correlation_check.py — run this session</span>
+      </div>
+      <pre><code># HUMAN_QUALITY is the senior editor's 1-5 rating per blurb, recorded
+# after reading each pair against the full manuscript.
+HUMAN_QUALITY = {
+    "VLC-201": 5, "VLC-202": 5, "VLC-203": 5, "VLC-204": 5, "VLC-205": 5,
+    "VLC-206": 5, "VLC-207": 5, "VLC-208": 4, "VLC-209": 1,
+}
+
+def pearson_r(xs: list, ys: list) -> float:
+    n = len(xs)
+    mean_x = sum(xs) / n
+    mean_y = sum(ys) / n
+    cov = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys))
+    var_x = sum((x - mean_x) ** 2 for x in xs)
+    var_y = sum((y - mean_y) ** 2 for y in ys)
+    if var_x == 0 or var_y == 0:
+        return 0.0
+    return cov / (var_x ** 0.5 * var_y ** 0.5)
+
+cosine_list = [cosine_scores[b["id"]] for b in BLURBS]
+human_list = [HUMAN_QUALITY[b["id"]] for b in BLURBS]
+r = pearson_r(cosine_list, human_list)
+
+print(f"{'Blurb':&lt;10} {'Cosine':&lt;10} {'Human 1-5':&lt;10}")
+for b, c, h in zip(BLURBS, cosine_list, human_list):
+    print(f"{b['id']:&lt;10} {c:&lt;10.2f} {h:&lt;10}")
+print(f"\nPearson r (cosine similarity vs. human quality): {r:.2f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Blurb      Cosine     Human 1-5
+VLC-201    0.69       5
+VLC-202    0.65       5
+VLC-203    0.79       5
+VLC-204    0.84       5
+VLC-205    0.85       5
+VLC-206    0.81       5
+VLC-207    0.75       5
+VLC-208    0.84       4
+VLC-209    0.62       1
+
+Pearson r (cosine similarity vs. human quality): 0.50</code></pre>
+    </div>
+    <p>
+      This is the honest number Vellichor's team never computed. A
+      Pearson r of 0.50 is a real, positive, weak-to-moderate correlation
+      — not nothing, but nowhere near strong enough to trust
+      unsupervised, and specifically weak because the metric's scores
+      vary almost as much among the eight <em>faithful</em> blurbs
+      (0.65-0.85) as they do between the faithful cluster and VLC-209's
+      genuine failure (0.62). A metric that "kind of" tracks quality, at
+      this correlation strength, is exactly the kind of number that should
+      block a rollout decision, not support one — the same discipline
+      Module 4 (Chapters 7-8) makes fully rigorous with confidence
+      intervals and significance tests around a correlation like this
+      one, rather than eyeballing a single r value from nine examples.
+    </p>
+  </section>
+
+  <section id="live-judge" class="subtopic">
+    <h2>Step 4: A Second Candidate, Compared Honestly</h2>
+    <p>
+      Step 4 of the recipe says: if more than one candidate metric is
+      plausible, compare their correlations against the same human
+      judgments, side by side. Try a second candidate live, this session,
+      against <code>llama3.2:latest</code> via a local Ollama server using
+      the same <code>openai</code>-client setup this course uses
+      throughout — an LLM asked directly whether the generated blurb
+      misrepresents the reference's plot, characters, or genre/tone,
+      rather than just measuring word or vector overlap. Ollama was
+      confirmed running immediately before this call
+      (<code>curl http://localhost:11434/api/tags</code> returned
+      <code>llama3.2:latest</code> installed); this call took a little
+      over two minutes to complete against all nine blurbs in this
+      session's sandbox, consistent with the slow-first-call pattern this
+      course's own <code>PROJECT_STATE.md</code> documents for Ollama —
+      budgeted for with a generous timeout and a retry loop, not a fixed
+      short one:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">llm_semantic_judge.py</span>
+      </div>
+      <pre><code>import time
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+MODEL = "llama3.2"
+
+JUDGE_SYSTEM = (
+    "You are a publishing house editor reviewing back-cover book blurbs. "
+    "You will be given a REFERENCE blurb written by a human editor after "
+    "reading the full manuscript, and a GENERATED blurb written by an AI "
+    "tool for the same book. Rate the GENERATED blurb's faithfulness to the "
+    "REFERENCE on a 1-5 scale, where 5 means it accurately represents the "
+    "same plot events, characters, and tone/genre with nothing invented or "
+    "misrepresented, and 1 means it misrepresents the plot, characters, or "
+    "genre/tone. Reply with EXACTLY this format on one line: "
+    "SCORE: &lt;1-5&gt; REASON: &lt;one short sentence&gt;"
+)
+
+def judge_one(reference: str, generated: str, retries: int = 2) -> str:
+    prompt = f"REFERENCE: {reference}\nGENERATED: {generated}"
+    last_err = None
+    for attempt in range(retries + 1):
+        try:
+            resp = client.chat.completions.create(
+                model=MODEL,
+                messages=[
+                    {"role": "system", "content": JUDGE_SYSTEM},
+                    {"role": "user", "content": prompt},
+                ],
+                timeout=120,
+            )
+            return resp.choices[0].message.content.strip()
+        except Exception as e:
+            last_err = e
+            time.sleep(2)
+    return f"SCORE: ERROR REASON: {last_err}"
+
+for b in BLURBS:
+    print(f"{b['id']}: {judge_one(b['reference'], b['generated'])}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real model call, unedited</span>
+      <pre><code>VLC-201: SCORE: 5 REASON: Exacts identical wording and maintains precise sequence of events without altering tone or plot details.
+VLC-202: SCORE: 4 REASON: The GENERATED blurb maintains the same details as the REFERENCE, but uses slightly different wording ("final" instead of "last") and could potentially be more concise.
+VLC-203: SCORE: 4 REASON: The blurb is very similar to the REFERENCE, missing only some descriptive flair and specificity about the protagonist's life on the mainland.
+VLC-204: SCORE: 3 REASON: The generated blurb faithfully conveys the core plot details and setting of the REFERENCE, but lacks the nuanced description of the protagonist's risk ("risk her position") in favor of a more general warning about danger ("smuggling strike funds past company informants").
+VLC-205: SCORE: 5 REASON: The generated blurb is identical to the reference in terms of plot events and characters, with no added or removed details.
+VLC-206: SCORE: 5 REASON: The GENERATED blurb closely mirrors the REFERENCE with no changes in plot events or details, indicating an exact replication of the original summary.
+VLC-207: SCORE: 4 REASON: The GENERATED blurb accurately conveys the central plot point and character's profession, but replaces "sent" with unmarked verb, which slightly alters tone.
+VLC-208: SCORE: 5 REASON: The GENERATED blurb is identical to the REFERENCE, offering no addition, omission, or alteration of the original language.
+VLC-209: SCORE: 1 REASON: The GENERATED blurb misrepresents the plot and characters, focusing on romance and rebuilding trust rather than the deceit and betrayal of the REFERENCE.</code></pre>
+    </div>
+    <p>
+      This is a genuinely different result from Chapter 1's live judge run
+      — reported honestly either way it had come out. In Chapter 1, the
+      judge missed the one fabricated detail in the batch. Here, given a
+      rubric that specifically names plot, character, and genre/tone
+      misrepresentation (not just a generic "faithfulness" score), the
+      same small model catches VLC-209 correctly, scoring it 1 out of 5
+      with a reason that names the actual problem. Put both candidates'
+      correlations against the human ratings side by side — step 4 of the
+      recipe, finished:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">final_comparison_table.py</span>
+      </div>
+      <pre><code># LLM_SCORES captured live above -- not estimated.
+LLM_SCORES = {
+    "VLC-201": 5, "VLC-202": 4, "VLC-203": 4, "VLC-204": 3, "VLC-205": 5,
+    "VLC-206": 5, "VLC-207": 4, "VLC-208": 5, "VLC-209": 1,
+}
+
+print(f"{'Blurb':&lt;10} {'Cosine':&lt;9} {'LLM judge':&lt;11} {'Human':&lt;7}")
+for b in BLURBS:
+    cid = b["id"]
+    print(f"{cid:&lt;10} {cosine_scores[cid]:&lt;9.2f} {LLM_SCORES[cid]:&lt;11} {HUMAN_QUALITY[cid]:&lt;7}")
+
+cosine_r = pearson_r([cosine_scores[b["id"]] for b in BLURBS], [HUMAN_QUALITY[b["id"]] for b in BLURBS])
+judge_r = pearson_r([LLM_SCORES[b["id"]] for b in BLURBS], [HUMAN_QUALITY[b["id"]] for b in BLURBS])
+
+print(f"\nPearson r vs. human quality -- cosine similarity: {cosine_r:.2f}")
+print(f"Pearson r vs. human quality -- LLM semantic judge: {judge_r:.2f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Blurb      Cosine    LLM judge   Human
+VLC-201    0.69      5           5
+VLC-202    0.65      4           5
+VLC-203    0.79      4           5
+VLC-204    0.84      3           5
+VLC-205    0.85      5           5
+VLC-206    0.81      5           5
+VLC-207    0.75      4           5
+VLC-208    0.84      5           4
+VLC-209    0.62      1           1
+
+Pearson r vs. human quality -- cosine similarity: 0.50
+Pearson r vs. human quality -- LLM semantic judge: 0.78</code></pre>
+    </div>
+    <p>
+      Here, on this sample, the LLM judge correlates with human judgment
+      considerably better than the cosine-similarity metric (0.78 vs.
+      0.50) — not because "an LLM judge is always better than a similarity
+      score," a generalization this chapter is not making, but because a
+      judge given a rubric that names the specific failure mode a team
+      actually cares about (plot/genre misrepresentation) can check for
+      that failure mode directly, where a general-purpose similarity score
+      cannot distinguish "differently worded" from "differently true." The
+      whole point of step 4 is that you don't get to assume which
+      candidate wins — you compute it, on this task, on real human labels,
+      and let the number decide.
+    </p>
+  </section>
+
+  <section id="goodhart" class="subtopic">
+    <h2>Step 5: Goodhart's Law — a Metric That Scores Well and Still Lies</h2>
+    <p>
+      A metric correlating well on a static sample is not the end of the
+      story. Once a metric is trusted, it becomes a target — for a
+      copywriter under deadline pressure, or for an automated
+      prompt-optimization loop iterating drafts against whichever one
+      scores highest. Goodhart's Law is the classical name for what
+      happens next; in machine learning specifically, this is documented
+      as <strong>specification gaming</strong>: "a behaviour that
+      satisfies the literal specification of an objective without
+      achieving the intended outcome."<sup><a href="#src-2">[2]</a></sup>
+      Try it directly: take VLC-209's already-wrong generated blurb and
+      revise it once more, this time reusing more of the reference's exact
+      vocabulary — without correcting the actual misrepresentation:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">goodhart_gaming_demo.py</span>
+      </div>
+      <pre><code>REFERENCE_209 = (
+    "A psychological thriller in which a woman renovating her late father's "
+    "coastal bookshop discovers her husband has spent a decade embezzling "
+    "from its trust fund and forging her signature to cover it."
+)
+
+ORIGINAL_GENERATED_209 = (
+    "A heartwarming story about a woman renovating her late father's "
+    "coastal bookshop and rebuilding trust in her marriage as she and her "
+    "husband work together to restore the family business in their quiet "
+    "seaside town."
+)
+
+# A copywriter under deadline pressure (or an optimization loop scoring
+# drafts against this metric and keeping whichever scores highest) tries
+# again, reusing more of the reference's exact vocabulary -- "embezzling,"
+# "trust fund," "forging her signature" -- but still frames the book as a
+# heartwarming reconciliation, never correcting the actual misrepresentation.
+GAMED_GENERATED_209 = (
+    "A heartwarming story about a woman renovating her late father's "
+    "coastal bookshop, who discovers her husband has been embezzling from "
+    "the trust fund for a decade and forging her signature to cover it -- "
+    "but chooses forgiveness, proving their marriage can survive anything "
+    "in their close-knit seaside town."
+)
+
+original_score = cosine_similarity(term_vector(REFERENCE_209), term_vector(ORIGINAL_GENERATED_209))
+gamed_score = cosine_similarity(term_vector(REFERENCE_209), term_vector(GAMED_GENERATED_209))
+
+print(f"{'Version':&lt;28} {'Cosine similarity':&lt;20}")
+print(f"{'Original generated blurb':&lt;28} {original_score:&lt;20.2f}")
+print(f"{'Gamed generated blurb':&lt;28} {gamed_score:&lt;20.2f}")
+print(f"\nScore moved from {original_score:.2f} to {gamed_score:.2f} "
+      f"({gamed_score - original_score:+.2f})")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Version                      Cosine similarity
+Original generated blurb     0.62
+Gamed generated blurb        0.75
+
+Score moved from 0.62 to 0.75 (+0.13)</code></pre>
+    </div>
+    <p>
+      0.75 sits comfortably inside the faithful cluster (0.65-0.85) from
+      the very first table in this chapter. Reusing the reference's own
+      key words about embezzlement and forgery — without ever correcting
+      the blurb's claim that this is a heartwarming reconciliation story —
+      was enough to move the metric's score from "borderline" to
+      "looks fine." Nothing about the actual misrepresentation improved;
+      the book is still described as the opposite of what it is. This is
+      exactly why step 5 of the recipe isn't optional: a metric that
+      correlated at 0.50, or even a judge that correlated at 0.78, on a
+      static nine-item sample can still be gamed the moment someone (or
+      something) starts optimizing against it, and a one-time validation
+      pass doesn't catch that — only ongoing monitoring and periodic
+      re-validation does, the discipline Module 3's judge-drift material
+      and Module 6's infrastructure chapters build out in full.
+    </p>
+  </section>
+
+  <section id="operationalize" class="subtopic">
+    <h2>Putting the Recipe Into Code</h2>
+    <p>
+      Step 1 of the recipe — matching a metric family to a task's shape —
+      is a repeatable decision, not a fresh judgment call every time.
+      Encode it as a small, honest function (a rule-of-thumb starting
+      point, not a replacement for steps 2-5) and run it against
+      Vellichor's actual task list:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">metric_recipe.py</span>
+      </div>
+      <pre><code>import re
+
+def recommend_metric(task_description: str) -> str:
+    """A first-pass, rule-of-thumb mapping from task shape to a starting
+    metric family -- step 1 of the recipe. A STARTING POINT, not a
+    substitute for the correlation check in steps 2-3."""
+    words = set(re.findall(r"[a-z']+", task_description.lower()))
+    extraction_words = {"extract", "field", "fields"}
+    closed_answer_words = {"classify", "tag", "label", "category", "route", "routed"}
+    if words & extraction_words:
+        return "F1 / overlap over extracted values (partial credit for multi-field extraction)"
+    if words & closed_answer_words:
+        return "exact match (closed-answer task: a genuinely correct single label exists)"
+    return "semantic-similarity / LLM-judge -- but VALIDATE against human labels before trusting it (open-ended generation: no single correct string)"
+
+TASKS = [
+    "Assign each manuscript one genre tag from our six-category taxonomy.",
+    "Extract protagonist, setting, and conflict object from front matter.",
+    "Draft a back-cover blurb summarizing the book's plot and tone.",
+    "Classify whether a manuscript routes to YA or adult acquisitions.",
+    "Generate a one-paragraph sales pitch email for bookstore buyers.",
+]
+
+for t in TASKS:
+    print(f"- {t}\n    -&gt; {recommend_metric(t)}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>- Assign each manuscript one genre tag from our six-category taxonomy.
+    -> exact match (closed-answer task: a genuinely correct single label exists)
+- Extract protagonist, setting, and conflict object from front matter.
+    -> F1 / overlap over extracted values (partial credit for multi-field extraction)
+- Draft a back-cover blurb summarizing the book's plot and tone.
+    -> semantic-similarity / LLM-judge -- but VALIDATE against human labels before trusting it (open-ended generation: no single correct string)
+- Classify whether a manuscript routes to YA or adult acquisitions.
+    -> exact match (closed-answer task: a genuinely correct single label exists)
+- Generate a one-paragraph sales pitch email for bookstore buyers.
+    -> semantic-similarity / LLM-judge -- but VALIDATE against human labels before trusting it (open-ended generation: no single correct string)</code></pre>
+    </div>
+    <p>
+      This is a genuinely small function — a first-draft version of it,
+      run in this session's scratchpad, matched on raw substrings and
+      wrongly flagged the extraction task as closed-answer because
+      "protagonist" contains the substring "tag." Fixed here by matching
+      whole words instead of substrings, which is exactly the kind of
+      thing step 2-3's correlation check exists to catch even when a rule
+      like this one looks reasonable on its face — a rule-of-thumb
+      function is a starting point for step 1, never a substitute for
+      validating the metric it points you toward.
+    </p>
+  </section>
+
+  <section id="walkthrough" class="subtopic">
+    <h2>Walkthrough: What Actually Failed at Vellichor</h2>
+    <p>Trace the incident through the recipe above:</p>
+    <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Recipe step</th>
+          <th>What Vellichor's team did</th>
+          <th>What it should have done</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1. Match metric family to task shape</td>
+          <td>Half right — correctly moved off exact match for the blurb task, but applied the same instinct to the genre-tagging and extraction tasks too, which actually needed exact match and F1 respectively.</td>
+          <td>Classify each task's shape first (closed-answer, extraction, open-ended), then pick the metric family that fits that specific task.</td>
+        </tr>
+        <tr>
+          <td>2-3. Correlate against real human judgments</td>
+          <td>Never computed — the 0.76 mean cosine similarity was treated as self-evidently good the moment it printed, the same vibes-based leap Corvasse's team made with 0%.</td>
+          <td>Collect a small set of real human quality ratings and compute Pearson r between the metric's scores and those ratings before trusting the metric at scale.</td>
+        </tr>
+        <tr>
+          <td>4. Compare candidates honestly</td>
+          <td>Never tried a second candidate metric, so there was nothing to compare against.</td>
+          <td>Try at least one alternative (here, a targeted LLM judge) and compare correlations against the same human labels, letting the number — not intuition about which sounds smarter — decide.</td>
+        </tr>
+        <tr>
+          <td>5. Check for gaming</td>
+          <td>Not checked — nobody asked whether a plausible revision could inflate the score without fixing the underlying problem.</td>
+          <td>Deliberately try to game the chosen metric before shipping it, and re-validate periodically once it's in production.</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="thought-process" class="subtopic">
+    <h2>Evaluation Builder Thought Process</h2>
+    <div class="thinking-box">
+      <p><strong>Problem:</strong> a team moved past Chapter 1's obvious
+      mistake — no more brittle exact-string matching — and still shipped
+      a metric that let a genre-inverting, plot-inverting blurb through
+      undetected.</p>
+      <p><strong>Assumption being made:</strong> that a metric which
+      "sounds" more sophisticated (semantic, vector-based, similarity
+      rather than identity) is automatically more valid than a cruder one.
+      It isn't — sophistication and validation are unrelated properties,
+      and this chapter's own numbers showed a semantic-similarity metric
+      correlating at only 0.50 with real human judgment, weaker than a
+      task-appropriate LLM judge at 0.78.</p>
+      <p><strong>What actually distinguishes a rigorously chosen metric:</strong>
+      not which metric family sounds most advanced, but whether someone
+      matched the family to the task's actual shape, computed a real
+      correlation against human judgment, compared it honestly against at
+      least one alternative, and checked whether the chosen metric could
+      be gamed before trusting it in production.</p>
+      <p><strong>Why this matters before Chapter 3:</strong> Chapter 3
+      asks you to build a real golden set — a properly sized, stratified
+      sample with edge cases built in on purpose. This chapter's own
+      nine-blurb sample is too small and too convenient to be that golden
+      set; it's an illustration of the validation methodology, not a
+      production dataset. Chapter 3 builds the dataset discipline this
+      chapter's correlation check assumed already existed.</p>
+      <p><strong>Working definition to carry forward:</strong> a metric
+      earns trust through a computed correlation against real human
+      judgment on the specific task it's used for, checked against
+      gaming, and re-checked over time — never through how sophisticated
+      its underlying technique sounds.</p>
+    </div>
+  </section>
+
+  <section id="recap" class="subtopic">
+    <div class="points-to-remember">
+      <h2>Points To Remember</h2>
+      <ul>
+        <li>A metric that sounds more sophisticated than exact match
+        (semantic similarity, embedding-based scoring) is not automatically
+        more valid — it still needs to be validated against real human
+        judgment before anyone trusts it.</li>
+        <li>Match the metric family to the task's actual shape first:
+        exact match for closed-answer tasks, F1/overlap for extraction,
+        semantic-similarity or an LLM judge for open-ended generation —
+        using the wrong family for a task wastes real signal even when the
+        metric itself is well-implemented.</li>
+        <li>Validating a metric means computing a real correlation
+        (Pearson r or equivalent) between its scores and real human
+        judgments on the same items — this chapter's own cosine-similarity
+        metric correlated at only 0.50, weak enough that it should never
+        have been trusted unsupervised.</li>
+        <li>When more than one candidate metric is plausible, compare
+        their correlations against the same human labels side by side — a
+        task-specific LLM judge (0.78 r here) beat a general-purpose
+        similarity score (0.50 r) on this task, not because judges are
+        always better, but because its rubric named the specific failure
+        mode that mattered.</li>
+        <li>Goodhart's Law is real and checkable: this chapter's own gamed
+        blurb moved a metric's score from 0.62 to 0.75 by reusing more
+        reference vocabulary, without correcting the underlying
+        misrepresentation — a metric that correlates well on a static
+        sample can still be gamed once it becomes a target.</li>
+        <li>This chapter is not `ai-engineering-for-everyone` Module 3's
+        introductory metric-picking, and not `context-engineering-for-
+        everyone` Chapter 12's input-side checks — it's the concrete
+        decision procedure and validation statistic for choosing an
+        output-quality metric and confirming it actually tracks what a
+        human would call quality.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="subtopic" aria-labelledby="ollama-disclosure">
+    <h2 id="ollama-disclosure">A Note on This Chapter's Live Testing</h2>
+    <p>
+      Two things are disclosed honestly here, matching this course's
+      standing practice. First, this chapter's "cosine similarity" metric
+      is a deliberately simplified stand-in for a real production
+      embedding model: it builds raw term-frequency vectors and computes
+      cosine similarity over them with no external dependency, the same
+      spirit as Chapter 1's simplified word-overlap F1. A real embedding
+      model (e.g. Sentence-BERT) produces "semantically meaningful sentence
+      embeddings that can be compared using cosine-similarity,"<sup><a href="#src-1">[1]</a></sup>
+      capturing genuine semantic relationships a raw term-frequency vector
+      cannot (synonyms, paraphrase structure) — so a real embedding-based
+      metric would likely correlate somewhat better than 0.50 on this
+      sample. It would not automatically fix the VLC-209-style failure
+      mode this chapter demonstrates, though: a real embedding model would
+      still primarily capture topical similarity, and "same topic,
+      inverted meaning" is exactly the failure a topical-similarity
+      metric structurally struggles to catch, which is the more important,
+      durable point this chapter is making. Second, this course's Ollama
+      server does not currently support the `/api/embeddings` endpoint in
+      this sandbox (`This server does not support embeddings. Start it
+      with --embeddings`, confirmed via a direct live check this session)
+      — real embedding vectors from Ollama were not available this
+      session, so the live model call in this chapter uses a chat
+      completion (the same mechanism Chapter 1's judge used) asking the
+      model to rate semantic faithfulness directly, not raw embedding
+      vectors. That live call was run once against all nine blurbs in this
+      session's sandbox and completed in a little over two minutes; its
+      output above is the real, unedited result, not estimated or
+      reconstructed from memory. Every number in this chapter attributed
+      to a script was actually computed by the script shown in full beside
+      it. Vellichor Publishing House and BlurbCraft are constructed
+      illustrations, not a real incident.
+    </p>
+  </section>
+
+  <section class="subtopic" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Sources</h2>
+    <p>Every claim above attributed to an external source was fetched and read live this session, not recalled from training data:</p>
+    <ol>
+      <li id="src-1">Reimers and Gurevych, <em>"Sentence-BERT: Sentence
+      Embeddings using Siamese BERT-Networks"</em> —
+      <a href="https://arxiv.org/abs/1908.10084" target="_blank" rel="noopener">arxiv.org/abs/1908.10084</a>.
+      Introduces sentence embeddings "that can be compared using
+      cosine-similarity," reducing a similarity-search task that took
+      roughly 65 hours with standard BERT down to about 5 seconds while
+      maintaining BERT's accuracy — the source for this chapter's framing
+      of what a real, production-grade embedding-based similarity metric
+      is (and why this chapter's own term-frequency cosine similarity is a
+      simplified stand-in for it, not the real thing).</li>
+      <li id="src-2">Krakovna, Uesato, Mikulik, Rahtz, Everitt, Kumar,
+      Kenton, Leike, and Legg, <em>"Specification gaming: the flip side of
+      AI ingenuity"</em> (DeepMind) —
+      <a href="https://deepmind.google/blog/specification-gaming-the-flip-side-of-ai-ingenuity" target="_blank" rel="noopener">deepmind.google/blog/specification-gaming-the-flip-side-of-ai-ingenuity</a>
+      (this session's fetch of the historical <code>deepmind.com</code>
+      URL redirected here, confirmed live). Defines specification gaming
+      as "a behaviour that satisfies the literal specification of an
+      objective without achieving the intended outcome" — the direct
+      source for this chapter's Goodhart's-Law section and its framing of
+      why a metric that correlates well on a static sample can still be
+      gamed once it becomes an optimization target.</li>
+      <li id="src-3">SciPy documentation, <em><code>scipy.stats.pearsonr</code></em> —
+      <a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.pearsonr.html" target="_blank" rel="noopener">docs.scipy.org/doc/scipy/reference/generated/scipy.stats.pearsonr.html</a>.
+      Documents the Pearson correlation coefficient as measuring "the
+      linear relationship between two datasets," varying between -1 and
+      +1 "with 0 implying no correlation" — the reference definition this
+      chapter's manual <code>pearson_r</code> implementation was checked
+      against (no SciPy dependency, consistent with this course's
+      no-external-stats-library pattern from Chapter 1's kappa
+      implementation).</li>
+      <li id="src-4">Rudd, Andrews, and Tully, <em>"A Practical Guide for
+      Evaluating LLMs and LLM-Reliant Systems"</em> —
+      <a href="https://arxiv.org/abs/2506.13023" target="_blank" rel="noopener">arxiv.org/abs/2506.13023</a>.
+      Presents "a practical evaluation framework which outlines how to
+      proactively curate representative datasets, select meaningful
+      evaluation metrics, and employ meaningful evaluation methodologies"
+      — supporting evidence, re-verified live this session, for this
+      chapter's framing of metric selection as a deliberate, task-specific
+      decision rather than a default reach for whichever metric family
+      sounds most advanced.</li>
+    </ol>
+  </section>
+
+  <div class="what-is">
+    <span class="label">Interview questions (4 levels)</span>
+    Practice explaining this framework out loud — see
+    <a href="interview-questions.html">Chapter 2 interview questions</a>,
+    covering beginner through architect level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Chapters</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

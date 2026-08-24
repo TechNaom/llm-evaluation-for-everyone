@@ -8,8 +8,9 @@
   `examPath`: set it to null until that module's written exam actually
   exists in assessments/written-exams/.
 
-  Chapter 1 (Module 1) is live as of this build -- see PROJECT_STATE.md
-  for status. Chapters 2-13 are planned, `.gitkeep`'d, not yet built.
+  Chapters 1-2 (Module 1, complete) are live as of this build -- see
+  PROJECT_STATE.md for status. Chapters 3-13 are planned, `.gitkeep`'d,
+  not yet built.
 */
 
 window.LEFE_MODULES = [
@@ -29,7 +30,8 @@ window.LEFE_MODULES = [
         id: "chapter-02",
         num: 2,
         title: "Metrics That Measure What You Think They Measure",
-        description: "Exact-match, F1, semantic similarity, and why a metric can be gamed -- validating a metric against human judgment before trusting it."
+        description: "Exact-match, F1, semantic similarity, and why a metric can be gamed -- validating a metric against human judgment before trusting it.",
+        path: "chapters/chapter-02-metrics-that-measure-what-you-think-they-measure/lesson.html"
       }
     ]
   },

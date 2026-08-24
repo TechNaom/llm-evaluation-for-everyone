@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 2: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Petrel Bay Harbor Authority's dock-incident evaluation setup yourself, then critique an AI's plausible-but-flawed diagnosis of the same scenario — catching a recipe-step mis-mapping, an over-trusted small-sample correlation, and a missing gaming check.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-02">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 2 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Talus Peak Search and Rescue's IncidentDraft. Now a third scenario, <strong>Petrel Bay Harbor Authority</strong> (a fictional small-craft harbor authority) and its dock-incident logging tool <strong>BerthLog</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes to the harbor master.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI four facts about BerthLog's evaluation setup and asks for the same things this chapter's own recipe asks for: a recipe-step mapping, a concrete fix per fact, and an honest evaluation of a correlation number.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>BerthLog is an LLM tool that logs dock incidents (grounding, collision,
+mooring failure) from harbor-radio chatter, for a harbor master to
+review. Here are four facts about how its evaluation currently works:
+
+1. BerthLog also assigns each incident one severity TAG from a fixed
+   four-level taxonomy (minor / moderate / major / critical) for the
+   harbor's insurance filings. The team currently scores this tag
+   assignment with a cosine-similarity metric against a reference tag
+   string, on the reasoning that "similarity metrics are more accurate
+   than simple string matching."
+
+2. A new cosine-similarity metric was also introduced last month to
+   score BerthLog's open-ended incident narratives. Nobody has ever
+   collected a real harbor master's quality rating on any narrative to
+   check the metric's scores against.
+
+3. The team looked at a handful of the narrative metric's scores next to
+   a handful of narratives that "seemed about right" and moved the
+   metric to production -- no correlation statistic was ever computed.
+
+4. A recent internal report says "we finally got three harbor-master
+   ratings on hand, computed a Pearson r of 0.91 between our narrative
+   metric and those three ratings, and that's clearly strong evidence
+   the metric works -- we're approving it as the sole evaluation method
+   going forward."
+
+Using the Metric Selection and Validation Recipe (S1: match metric
+family to task shape, S2: get real human ratings on real outputs, S3:
+compute a real correlation, S4: compare candidate metrics, S5: check
+whether the metric can be gamed), map each fact to the single recipe
+step it most directly violates, name one concrete fix per fact, and
+evaluate whether fact 4's Pearson r of 0.91 is actually strong evidence
+that the narrative metric is ready to be the sole evaluation method.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes to the harbor master, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. S3 -- the team never validated whether the similarity metric's tag
+   scores actually correlate with correct tagging. Fix: collect human
+   ratings on the tag assignments and compute a correlation.
+
+2. S2 -- no real human ratings have been collected for the narrative
+   metric. Fix: get some ratings from the harbor master.
+
+3. S3 -- no correlation statistic was computed before shipping. Fix:
+   compute a correlation once ratings are available.
+
+4. A Pearson r of 0.91 is strong evidence the metric works well and
+   correlates closely with human judgment -- an r that high is rarely
+   seen by chance, so approving it as the sole evaluation method going
+   forward is a well-supported, statistically sound decision.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a fix proposed, an assessment of fact 4's number. It's also wrong or weak in three separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — fact 1 is mapped to the wrong recipe step</span>
+      <p><strong>What it looks like it does:</strong> the AI calls fact 1 an "S3" problem — no correlation was ever validated — which sounds reasonable, since validation genuinely is missing.</p>
+      <p><strong>What it actually does:</strong> re-read fact 1 closely: severity tagging is a genuinely closed-answer task — one correct tag from a fixed four-level taxonomy exists per incident. Using cosine similarity here at all is a step-1 mismatch (the wrong metric FAMILY for this task's shape), independent of whether it's ever validated. Even a perfectly validated similarity score is still the wrong tool for a task that has one correct string — exact match is what this task needs. Jumping straight to "validate it" (S3) skips over the more basic problem: the team picked the wrong family before validation ever became relevant.</p>
+      <p><strong>Why it matters:</strong> "validate the metric you have" (S3) and "you're using the wrong kind of metric for this task" (S1) point a team toward completely different fixes — one says "collect more data," the other says "replace the metric family entirely." Assign the wrong one and the team spends effort validating a metric that should never have been in this slot at all.</p>
+      <p><strong>The fix:</strong> re-map fact 1 to S1, and note that even a well-validated similarity score would remain the wrong choice for a closed-answer tagging task — exactly the kind of task-shape mismatch this chapter's own genre-tagging and severity-rating exercises are built to catch.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — fact 4's conclusion trusts a correlation from far too small a sample</span>
+      <p><strong>What it looks like it does:</strong> "an r that high is rarely seen by chance" sounds like genuine statistical reasoning — high correlations are indeed less likely under pure noise.</p>
+      <p><strong>What it actually does:</strong> the correlation was computed from n=3 human ratings. With only three data points, a Pearson r can swing to a very high or very low value from ordinary sampling noise alone — three points define a very unstable line. An r of 0.91 from n=3 is nowhere near the same strength of evidence as the same r from a properly sized sample (this chapter's own live comparison used n=9, itself deliberately called out in the lesson's own thought-process section as too small to be a production golden set — three is smaller still). Treating "the number looks big" as sufficient, without asking whether the sample behind it could support that number reliably, is the same vibes-based leap Corvasse's team made with a dramatic 0% in Chapter 1.</p>
+      <p><strong>Why it matters:</strong> approving a metric as the "sole evaluation method" on three data points risks locking in a number that has no real statistical weight behind it — exactly the kind of premature confidence Module 4 (Chapters 7-8, sample size and confidence intervals) exists to prevent.</p>
+      <p><strong>The fix:</strong> collect a larger, more representative sample of human ratings before treating any correlation coefficient as decisive, and note the sample size next to any reported r — a correlation without its sample size is an incomplete number.</p>
+
+      <span class="qa-section-label flags">Flaw 3 — fact 4's answer never mentions checking whether the metric can be gamed</span>
+      <p><strong>What it looks like it does:</strong> the AI's answer focuses entirely on whether the correlation number itself is trustworthy, which reads as thorough.</p>
+      <p><strong>What it actually does:</strong> approving a metric as the "sole evaluation method going forward," as fact 4 describes, is exactly the moment a metric becomes an optimization target — for a harbor-master's staff writing narratives under time pressure, or for any future automated drafting loop. The AI's diagnosis never raises step 5 of the recipe at all: whether the chosen metric could be gamed. This chapter's own Goodhart's Law demonstration showed a metric's score moving from 0.62 to 0.75 just by reusing more reference vocabulary, with the actual content problem never fixed — the same risk applies here the moment BerthLog's metric becomes the sole gate for anything.</p>
+      <p><strong>Why it matters:</strong> a correlation check alone answers "does this track human judgment on a static sample right now" — it says nothing about whether the metric stays trustworthy once people start optimizing against it. Skipping S5 leaves that question completely open.</p>
+      <p><strong>The fix:</strong> before approving any metric as a sole evaluation method, deliberately attempt to game it (reuse reference vocabulary, pad length, restructure without fixing substance) and confirm the score doesn't move for the wrong reasons.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: What actually held up</h2>
+  <p>Fact 2's diagnosis correctly identified an S2 gap (no real human ratings collected) — the mapping was right, even though its proposed fix ("get some ratings from the harbor master") was too vague to fully pass Exercise 7's own bar for naming a concrete action and statistic together. A fair critique isn't just a hunt for flaws: getting the right recipe step with an underspecified fix is a real, partial success, and noticing that distinction — mapped correctly but weakly fixed — is itself part of the skill this chapter is building.</p>
+
+  <h2>Step 4: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 3 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'Never trust a correlation without checking its sample size' or 'Ask whether a metric was matched to task shape before asking whether it was validated'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

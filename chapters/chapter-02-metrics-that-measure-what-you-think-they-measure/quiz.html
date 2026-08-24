@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metrics That Measure What You Think They Measure Quiz — LLM Evaluation for Everyone</title>
+<meta name="description" content="Interactive quiz for Metrics That Measure What You Think They Measure.">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-02" data-chapter-id="chapter-02">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Chapter 2 Quiz</span>
+  <h1>Metrics That Measure What You Think They Measure</h1>
+  <p>Fill in each blank, then check your answers. A perfect score marks this chapter complete.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> In the Vellichor hook, BlurbCraft's genre-inverting blurb (VLC-209) scored 0.62 on cosine similarity -- inside the same range as several genuinely ______ blurbs.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="faithful" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> Genre tagging is a genuinely closed-answer task, so exact ______ is actually the right metric for it, unlike for ClaimBrief's open-ended summaries in Chapter 1.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="match" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> Validating a candidate metric means computing a real ______ (Pearson r or equivalent) between the metric's scores and real human judgments on the same items.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="correlation" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> This chapter's cosine-similarity metric correlated with human quality ratings at a Pearson r of ______.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="0.50,.50,0.5" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> The live Ollama LLM judge, given a rubric naming plot and genre misrepresentation specifically, correlated with human quality at ______.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="0.78,.78" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> ______'s Law (documented in machine learning as specification gaming) describes a metric being satisfied on its literal terms without the intended outcome being achieved.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="Goodhart's,Goodhart" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> Reusing more of the reference's exact vocabulary moved VLC-209's gamed cosine score from 0.62 to ______, without correcting the actual misrepresentation.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="0.75,.75" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> For multi-field extraction tasks, ______ is the right metric family because it gives partial credit instead of a strict pass/fail on the whole set.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="F1" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      Perfect score. Chapter complete.
+    </div>
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

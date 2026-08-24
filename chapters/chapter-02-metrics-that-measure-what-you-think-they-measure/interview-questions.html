@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metrics That Measure What You Think They Measure Interview Questions — LLM Evaluation for Everyone</title>
+<meta name="description" content="Interview questions for Metrics That Measure What You Think They Measure.">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-02">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="practice/index.html">&larr; Back to practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 2 Interview Questions</span>
+    <span class="reading-time">~18 min</span>
+  </div>
+  <h1>Interview Questions: Metrics That Measure What You Think They Measure</h1>
+  <p>Grouped by level — beginner, intermediate, senior, architect. Each includes a strong answer, a red flag, a follow-up, and what the question actually proves.</p>
+
+  <div class="lesson-card">
+    <h2>1. (Beginner) A teammate says "we're using cosine similarity now instead of exact match, so our metric is valid." What's wrong with that reasoning?</h2>
+    <p><strong>Strong answer:</strong> Moving from exact match to a similarity-based metric is real progress for open-ended tasks, but "more sophisticated technique" and "validated metric" are different claims. This chapter's own live example showed a cosine-similarity metric scoring a completely genre-inverted book blurb (0.62) inside the same range as several genuinely faithful blurbs (0.65-0.85) — the metric sounded like the validated choice and had never actually been checked against real human judgment.</p>
+    <p><strong>Red flag:</strong> Treats "we switched to a smarter-sounding metric" as equivalent to "we validated our metric."</p>
+    <p><strong>Follow-up:</strong> "What would you need to see before trusting that cosine similarity score with a rollout decision?"</p>
+    <p><strong>What this proves:</strong> Separates a metric's apparent sophistication from whether it was actually validated.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>2. (Beginner) Why was exact match actually the *right* metric for BlurbCraft's genre-tagging task, even though it was the wrong metric for ClaimBrief's summaries in Chapter 1?</h2>
+    <p><strong>Strong answer:</strong> Genre tagging is a genuinely closed-answer task — each book has one correct genre label from a fixed taxonomy, so an exact match is appropriate. ClaimBrief's summaries had no single correct string; a faithful paraphrase is just as correct as the reference wording. Exact match isn't a bad metric in general — it's the right tool for closed-answer tasks and the wrong tool for open-ended generation.</p>
+    <p><strong>Red flag:</strong> Concludes "exact match is bad" or "exact match is good" as a blanket rule instead of asking what shape the task has.</p>
+    <p><strong>Follow-up:</strong> "What's the task-shape tell that a metric needs to give partial credit instead of a strict pass/fail?"</p>
+    <p><strong>What this proves:</strong> Understands that metric validity is task-relative, not a property of the metric alone.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>3. (Intermediate) Walk through how you would validate a candidate metric against human judgment before trusting it for a new task.</h2>
+    <p><strong>Strong answer:</strong> Collect a small set of real outputs, get real human quality ratings on each one, then compute a real correlation statistic (Pearson r or equivalent) between the candidate metric's scores and those human ratings on the same items. This chapter's own cosine-similarity metric correlated at only 0.50 with human ratings — a real, computed number that should have blocked a rollout, not a percentage eyeballed off a dashboard.</p>
+    <p><strong>Red flag:</strong> Describes "checking a few examples look reasonable" as validation, without naming an actual statistic.</p>
+    <p><strong>Follow-up:</strong> "What correlation strength would you consider strong enough to trust a metric unsupervised, and why?"</p>
+    <p><strong>What this proves:</strong> Can operationalize "validate the metric" into a concrete, repeatable procedure.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>4. (Intermediate) Your team has two candidate metrics for the same task. How do you decide which one to use?</h2>
+    <p><strong>Strong answer:</strong> Compute both candidates' correlations against the same set of real human judgments and compare the numbers directly. This chapter's own comparison found a targeted LLM judge correlating at 0.78 against human quality ratings, notably stronger than a general-purpose cosine-similarity metric at 0.50 on the same nine items — not because judges are inherently superior, but because the judge's rubric named the specific failure mode (plot/genre misrepresentation) that mattered for this task.</p>
+    <p><strong>Red flag:</strong> Picks a metric based on which one sounds more advanced, without comparing measured correlations.</p>
+    <p><strong>Follow-up:</strong> "What would make you distrust even a metric that correlated well on your validation sample?"</p>
+    <p><strong>What this proves:</strong> Applies the recipe's step 4 (compare candidates honestly) rather than defaulting to intuition.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>5. (Senior) A metric correlates at 0.85 with human judgment on your validation sample. Is it now safe to ship? What else would you check?</h2>
+    <p><strong>Strong answer:</strong> A strong correlation on a static validation sample is necessary but not sufficient. Check whether the metric can be gamed — whether an optimization loop or a motivated author could increase the score without actually improving quality. This chapter's own demonstration showed a metric's score moving from 0.62 to 0.75 just by reusing more of a reference's exact vocabulary, with the actual misrepresentation never corrected — a real instance of Goodhart's Law (specification gaming). A metric that's valid today can still be gamed once people or systems optimize against it, which is why re-validation has to be ongoing.</p>
+    <p><strong>Red flag:</strong> Treats a single strong correlation number as a permanent, one-time clearance.</p>
+    <p><strong>Follow-up:</strong> "How would you design a monitoring process to catch a metric drifting into gameable territory over time?"</p>
+    <p><strong>What this proves:</strong> Understands validation as an ongoing discipline, not a one-time checkbox.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>6. (Senior) How would you explain to a skeptical PM why "our evaluation metric uses embeddings now" doesn't automatically mean it catches every kind of failure?</h2>
+    <p><strong>Strong answer:</strong> Embedding-based and similarity-based metrics fundamentally measure topical/semantic closeness, a different property from factual correctness or genre/tone accuracy. This chapter's own example showed a blurb that inverted a book's entire genre and premise still scoring inside the faithful range on a similarity metric, because both texts stayed topically close — same characters, same setting, same subject matter. A metric built to detect "different topic" structurally struggles to catch "same topic, opposite claim."</p>
+    <p><strong>Red flag:</strong> Argues "embeddings understand meaning" as if that settles whether the metric catches a specific class of failure.</p>
+    <p><strong>Follow-up:</strong> "What kind of failure would you expect a similarity-based metric to miss even after it's properly validated?"</p>
+    <p><strong>What this proves:</strong> Can explain a metric's structural blind spot to a non-specialist without overselling or dismissing the technique.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>7. (Architect) Design a metric-selection standard for an organization with a dozen different LLM-powered features, each with a different task shape. What does it require, and why?</h2>
+    <p><strong>Strong answer:</strong> Require, per feature: (1) an explicit task-shape classification with the metric family matched to it; (2) a documented correlation between the chosen metric and a real human-labeled validation sample, with a minimum threshold before production use; (3) for any feature with more than one plausible candidate, a documented side-by-side comparison of correlations; (4) a documented attempt to game the chosen metric before shipping, with the result recorded either way; (5) a scheduled re-validation cadence, since a metric validated once can still be gamed or drift once real usage and optimization pressure hit it. Make it self-attested with evidence attached, with a lighter-weight path for genuinely low-stakes features.</p>
+    <p><strong>Red flag:</strong> Proposes a single metric family as an org-wide default regardless of task shape, or a validation process with no re-validation cadence.</p>
+    <p><strong>Follow-up:</strong> "How would this standard change for a feature where the cost of a metric's blind spot is much higher than usual?"</p>
+    <p><strong>What this proves:</strong> Architect-level judgment — turns the recipe into an enforceable, proportionate, org-wide process.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>8. (Architect) A stakeholder says "we already validated our LLM judge against human labels once, six months ago — we're covered." What's the gap?</h2>
+    <p><strong>Strong answer:</strong> A validation result is only as current as the distribution of outputs it was measured against. If the underlying model, prompt, or user population has changed since, the metric's real-world correlation may no longer match the number from six months ago — and if anyone has been optimizing against that metric's score in the meantime, this chapter's Goodhart's Law demonstration shows exactly how a metric can be gamed without anyone deliberately trying to cheat. "Validated once" answers whether the metric was ever trustworthy; it doesn't answer whether it still is.</p>
+    <p><strong>Red flag:</strong> Treats a past validation result as a permanent guarantee with no re-validation trigger tied to model or usage changes.</p>
+    <p><strong>Follow-up:</strong> "What signal in your production metrics would tell you a validated metric needs to be re-validated right now?"</p>
+    <p><strong>What this proves:</strong> Understands validation as time-bound evidence, not a one-time certificate.</p>
+  </div>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Ground every answer in a specific, computed number from this chapter's own results (0.50 vs. 0.78, the 0.62-to-0.75 gaming jump), not just the word "validation."</li>
+    <li>For senior/architect questions, always distinguish "validated once" from "trustworthy right now."</li>
+    <li>If you're new to engineering interviews: it's fine to start by naming the task's shape first, then asking whether the metric family actually fits it — the same order this chapter's recipe uses.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

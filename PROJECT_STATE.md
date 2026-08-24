@@ -1,13 +1,15 @@
 # PROJECT_STATE.md — LLM Evaluation for Everyone
 
-Last updated: 2026-08-24 (Session 1 — Discovery, the curriculum map, the
-full repository scaffold, and Chapter 1, "Why Evaluation Is Its Own
-Discipline," complete and live, opening Module 1. This session was
-interrupted once by a connection error immediately before
-PROJECT_STATE.md/AI_HANDOFF.md were written; everything before that
-point — Discovery, the curriculum map, the scaffold, and the full
-Chapter 1 build — was verified intact on disk before this file was
-written, not redone.)
+Last updated: 2026-08-24 (Session 1, continued — Discovery, the
+curriculum map, the full repository scaffold, Chapter 1 ("Why
+Evaluation Is Its Own Discipline"), and now Chapter 2 ("Metrics That
+Measure What You Think They Measure"), complete and live, closing
+Module 1. This session was interrupted twice by transient
+infrastructure errors (a connection error before Chapter 1's own
+handoff files were written, and a 403 "unable to verify organization
+membership" auth error partway into Chapter 2) — both were
+infrastructure errors, not content problems; everything already on disk
+at each resumption was verified intact before continuing, not redone.)
 
 ## Course Objective
 
@@ -202,17 +204,93 @@ product).
       confirmed present on disk from the prior part of this session;
       re-run at the end of this resumed session (see "Session Log"
       below) — passed clean.
+- [x] **Chapter 2 built and live — "Metrics That Measure What You Think
+      They Measure," closing Module 1**. Hook: Vellichor Publishing
+      House's BlurbCraft, a blurb-drafting tool whose team moved past
+      Chapter 1's obvious mistake (no more brittle exact-string
+      matching) and reached for a plausible-sounding replacement —
+      cosine similarity over term-frequency vectors — and still got
+      burned, because it was never validated against real human
+      judgment before being trusted: it scored a genre-inverting,
+      plot-inverting blurb (0.62) in the same range as genuinely
+      faithful ones (0.65-0.85). Builds the five-step **Metric Selection
+      and Validation Recipe** (match metric family to task shape; get
+      real human ratings; compute a real correlation; compare candidate
+      metrics side by side; check whether the metric can be gamed) as
+      the operational complement to Chapter 1's diagnostic Metric
+      Validity Checklist. Runs real code for every step against the same
+      nine blurbs: exact match on a genuinely closed-answer genre-tagging
+      task (89%), F1 on a multi-field extraction task (0.76 mean), the
+      cosine-similarity metric's Pearson r vs. human quality (0.50 — weak
+      enough it should never have been trusted), a real live Ollama
+      LLM-judge call (2+ minutes, real output, r = 0.78 vs. human
+      quality — genuinely, honestly higher than the similarity metric on
+      this sample, not assumed or engineered), and a real Goodhart's-Law
+      gaming demonstration (a revised blurb's score moved from 0.62 to
+      0.75 by reusing reference vocabulary without fixing the underlying
+      misrepresentation). `lesson.html` contains 8 code-window script
+      blocks (17 total `<pre><code>` elements) — see
+      `quality-audits/chapter-02-audit.md` for a correction to this
+      file's own prior "24 code blocks" claim about Chapter 1 (actual
+      count: 5 code-window script blocks, 11 total `<pre><code>`
+      elements — Chapter 2 is denser by the comparable metric). Grounded
+      in 4 real, live-verified sources (Reimers and Gurevych's
+      "Sentence-BERT," arXiv:1908.10084; DeepMind's "Specification
+      gaming: the flip side of AI ingenuity," following a live redirect
+      to its current URL; SciPy's `scipy.stats.pearsonr` documentation;
+      and a re-verified Rudd, Andrews, and Tully, arXiv:2506.13023). 8
+      exercises (Talus Peak Search and Rescue/IncidentDraft, scoring
+      24/24 on `solution.py`), 8 practice scenarios (8 fresh fictional
+      orgs, scoring 8/8 on `solution.py`), plus two `ai-paired.html`
+      solo-then-critique pages (Petrel Bay Harbor Authority/BerthLog for
+      exercises, Brackenridge Historical Society/ArchiveBrief for
+      practice), 8 interview questions across all 4 levels, and a real
+      quiz. **No second project shipped this chapter** — see "L1-project-
+      timing decision" in `quality-audits/chapter-02-audit.md` for the
+      full reasoning: Chapter 1's project already is the curriculum
+      map's literal L1 tier, shipped one chapter early once the material
+      existed to support it; this chapter's own nine-blurb sample is
+      explicitly named in-lesson as too small/convenient to support a
+      second gradeable project, with that skill (real golden-set
+      construction) reserved for Chapter 3.
+  - Full file list this session built under
+    `chapters/chapter-02-metrics-that-measure-what-you-think-they-measure/`:
+    `lesson.html`, `quiz.html`, `interview-questions.md`,
+    `interview-questions.html`, `exercises/README.md`,
+    `exercises/starter.py`, `exercises/solution.py`,
+    `exercises/index.html`, `exercises/ai-paired.html`,
+    `practice/README.md`, `practice/starter.py`, `practice/solution.py`,
+    `practice/index.html`, `practice/ai-paired.html`. (`lesson.html`,
+    `quiz.html`, `interview-questions.md`/`.html`, `exercises/`, and
+    `practice/starter.py` were already complete on disk from before the
+    session's auth-error interruption, verified by full read rather than
+    assumed; `practice/README.md`, `practice/solution.py`,
+    `practice/index.html`, and `practice/ai-paired.html` were built this
+    resumed portion of the session.)
+- [x] **Chapter 2 quality audit** (`quality-audits/chapter-02-audit.md`)
+      — the L1-project-timing decision stated explicitly, a code-density
+      figure correction for Chapter 1's own prior claim, an honest
+      self-critique, a fictional-org exclusion check (11 new orgs, zero
+      collisions found against every sibling repo on disk), full
+      source-verification documentation (1 live redirect, 3 clean
+      fetches, 1 re-verified prior source), and a fully honest Ollama
+      live-testing disclosure (including a direct, fresh check that
+      `/api/embeddings` remains unsupported in this sandbox).
+- [x] **Step 5: Validation (Chapter 2)** — `scripts/local_check.sh`
+      re-run at the end of this session — passed clean.
 
 ## Pending / Not Started
 
-- [ ] **Chapter 2 — "Metrics That Measure What You Think They Measure"**
-      (Module 1, closing it). Next recommended task — see below.
-- [ ] Chapters 3-13 (all of Modules 2-6) — not started, `.gitkeep`'d
+- [ ] **Chapter 3 — "Designing Golden Sets and Eval Datasets"** (Module
+      2, opening it). Next recommended task — see below.
+- [ ] Chapters 4-13 (the rest of Modules 2-6) — not started, `.gitkeep`'d
       only.
 - [ ] **L1 Guided project** — already shipped with Chapter 1 (Talbrook
-      Freight Underwriters/RiskNote). No further project work is
-      outstanding until Chapter 2 potentially extends it or Chapter 4
-      opens the L2 project, per the curriculum map's own ladder.
+      Freight Underwriters/RiskNote); Chapter 2 explicitly resolved not
+      to ship a second project (see `quality-audits/chapter-02-audit.md`
+      "L1-project-timing decision"). No further project work is
+      outstanding until Chapter 4 opens the L2 project, per the
+      curriculum map's own ladder.
 - [ ] Module assessments (`assessments/module-assessments/`,
       `assessments/written-exams/`, `assessments/architecture-challenges/`,
       `assessments/quizzes/`, `assessments/interview-questions/`,
@@ -314,101 +392,90 @@ product).
 
 ## Session Log
 
-- **Session 1** (this session, resumed once after a connection-error
-  interruption): built Discovery, the curriculum map, the full
-  repository scaffold, and Chapter 1 in full, opening Module 1. The
-  interruption occurred immediately before PROJECT_STATE.md and
+- **Session 1** (interrupted twice, resumed both times): built
+  Discovery, the curriculum map, the full repository scaffold, and
+  Chapter 1 in full, opening Module 1. The first interruption (a
+  connection error) occurred immediately before PROJECT_STATE.md and
   AI_HANDOFF.md were written; on resumption, every pre-existing file was
-  verified present via `ls`/`find` (not re-read in full, not redone)
-  before this file and AI_HANDOFF.md were written, `scripts/local_check.sh`
-  was located (already present on disk) and re-run clean, and the
-  repository was initialized with `git init` and committed for the
-  first time — local-only, no remote created, per explicit instruction.
+  verified present via `ls`/`find` before those files were written,
+  `scripts/local_check.sh` was located and re-run clean, and the
+  repository was initialized with `git init` and committed for the first
+  time (`a2c75fe`) — local-only, no remote created. The second
+  interruption (a transient 403 "unable to verify organization
+  membership" API auth error) occurred partway into building Chapter 2;
+  on resumption, `lesson.html`, `quiz.html`,
+  `interview-questions.md`/`.html`, and the full `exercises/` directory
+  were verified complete and correct by full read (not just presence),
+  `practice/starter.py` was found already on disk and verified correct,
+  and the remaining `practice/` files (`README.md`, `solution.py`,
+  `index.html`, `ai-paired.html`) were built to close out the chapter.
+  Chapter 2 was completed in full, closing Module 1, registration was
+  updated in `assets/chapters-data.js`/`index.html`/
+  `docs/curriculum/index.html`, the L1-project-timing question was
+  resolved explicitly (no second project this chapter — see
+  `quality-audits/chapter-02-audit.md`), and `scripts/local_check.sh`
+  was re-run clean before this file was updated for handoff to
+  Chapter 3.
 
 ## Next Recommended Task
 
-**Build Chapter 2 — "Metrics That Measure What You Think They Measure"
-— closing Module 1.**
+**Build Chapter 3 — "Designing Golden Sets and Eval Datasets" — opening
+Module 2.**
 
-- **Uses Chapter 1's mental model as a lens, not fresh material.**
-  Chapter 1 established *that* a metric must be valid, not just
-  reliable, and gave a single worked example (exact match) of an invalid
-  metric. Chapter 2's own job, per `docs/curriculum/CURRICULUM_MAP.md`'s
-  Module 1 outcomes ("select and validate a metric against human
-  judgment"), is the actual menu of metrics an evaluator chooses among
-  (exact match, F1/word-overlap, semantic-similarity/embedding-based
-  scores, BERTScore-style learned metrics) and the concrete methodology
-  for validating any candidate metric against human judgment *before*
-  trusting it in a harness — not re-deriving "reliability ≠ validity"
-  from scratch, which Chapter 1 already owns.
-- **Hook**: needs a fresh fictional org (check the exclusion list in
-  `quality-audits/chapter-01-audit.md` first — 13 orgs already used this
-  session) whose failure is genuinely distinct from Chapter 1's
-  ClaimBrief story. Chapter 1's failure was choosing an invalid metric
-  with no validation step at all. A strong Chapter 2 hook is a team that
-  *did* pick a plausible-looking metric (e.g., embedding cosine
-  similarity, or a superficially reasonable F1 variant) and still got
-  burned — because the metric was never checked against real human
-  judgments before being trusted, so it silently diverged from what
-  "good" actually meant for that task. This keeps the two chapters'
-  hooks non-redundant: Chapter 1 = no validity thinking at all; Chapter
-  2 = validity thinking skipped at the one step that would have caught
-  the gap (correlating the metric against human labels).
-- **Recipe**: build a concrete "metric selection + validation" recipe
-  (a named, numbered sequence analogous to Chapter 1's Metric Validity
-  Checklist, but operational rather than diagnostic — Chapter 1 taught
-  how to *recognize* an invalid metric after the fact; Chapter 2 should
-  teach how to *choose and confirm* a valid one before deploying it).
-  Should explicitly cover: matching metric type to task shape (exact
-  match only for genuinely closed-answer tasks; F1/overlap for
-  extraction-like tasks; semantic-similarity/BERTScore-style for
-  open-ended generation where wording legitimately varies); running a
-  correlation check between the candidate metric's scores and a small
-  set of real human judgments on the same outputs before trusting the
-  metric at scale; and naming Goodhart's-Law-style metric gaming
-  explicitly (a metric that can be gamed by an optimization loop even
-  if it correlates well on a static sample).
-- **Live-code requirement**: per the Design Standards above, every code
-  example must be run for real (not just F1/exact-match arithmetic —
-  Chapter 2 should also attempt a live Ollama semantic-similarity or
-  embedding-based scoring example if reasonably in scope, budgeting for
-  the intermittent-hang pattern documented in "Known Issues" with a
-  generous background-run timeout). If a live capture isn't obtained,
-  disclose that honestly in both `lesson.html` and the Chapter 2 quality
-  audit, exactly as Chapter 1's own audit models — do not silently drop
-  the live-testing section.
-- **Structure to build, matching Chapter 1's own pattern exactly**:
-  `chapters/chapter-02-metrics-that-measure-what-you-think-they-measure/`
-  needs `lesson.html`, `quiz.html`, `interview-questions.md`+`.html`,
-  `project/` (`README.md`, `RUBRIC.md`, `starter.py`, `solution.py`,
-  `index.html`), `practice/` (`README.md`, `starter.py`, `solution.py`,
-  `index.html`, `ai-paired.html`), `exercises/` (`README.md`,
-  `starter.py`, `solution.py`, `index.html`, `ai-paired.html`).
-- **Project decision to make explicitly, not silently**: the curriculum
-  map's own project ladder places the L1 Guided project "after Ch. 2" —
-  but Chapter 1 already shipped a real, gradeable L1 project (Talbrook
-  Freight Underwriters/RiskNote). Chapter 2's own session needs to
-  resolve this the same way `context-engineering-for-everyone` Chapter
-  4 resolved its own analogous L1/L2 tension (see that repo's
-  `PROJECT_STATE.md` "Open Decisions" section for the precedent): either
-  (a) confirm Chapter 1's project *is* the curriculum map's literal L1
-  tier (shipped one chapter earlier than the map's own "after Ch. 2"
-  phrasing implies, since Chapter 1 already had enough material to
-  support a real project) and Chapter 2 ships no second project, closing
-  Module 1 with no project of its own, or (b) ship a second,
-  module-closing project at Chapter 2 if the metric-validation material
-  genuinely needs its own gradeable artifact distinct from Chapter 1's
-  diagnostic one. Whichever is chosen, state it explicitly in Chapter
-  2's own quality audit (not silently assumed), and treat the decision
-  as the running convention for how future modules' project timing gets
-  resolved when a chapter within a module could plausibly support a
-  project earlier than the map's own literal phrasing.
+- **Uses Chapters 1-2's validated-metric mental model as a given
+  input, not fresh material.** Module 1 (Chapters 1-2) established that
+  a metric must be valid and gave the concrete recipe for validating one
+  against human judgment. Chapter 3's own job, per
+  `docs/curriculum/CURRICULUM_MAP.md`'s Module 2 outcome ("design a
+  stratified, sized eval dataset"), is a different discipline entirely:
+  given a metric you already trust, how do you build the *dataset* you
+  run it against — taxonomy design, stratified sampling, edge-case and
+  adversarial coverage, and defensible sizing. Chapter 2's own lesson
+  text names this handoff directly: its nine-blurb sample was
+  deliberately "too small and too convenient to be that golden set... an
+  illustration of the validation methodology, not a production
+  dataset."
+- **Hook**: needs a fresh fictional org (check
+  `quality-audits/chapter-02-audit.md`'s running exclusion list first —
+  24 orgs used across Chapters 1-2; also re-check "Corrigan,"
+  "Thistledown," and "Larkhollow," confirmed used elsewhere in sibling
+  repos and avoided this chapter) whose failure is a *dataset*
+  construction gap, not a metric-choice gap — e.g. a team with a
+  perfectly valid, well-correlated metric whose eval dataset itself is
+  unrepresentative (all easy cases, no edge cases, no adversarial
+  examples, or a sample size too small to trust a score delta), so a
+  real regression or a real improvement is invisible until it's already
+  shipped.
+- **Live-code requirement**: per the Design Standards below, every code
+  example must be run for real. A stratified-sampling implementation
+  and a dataset-size/coverage-auditing script are natural real, runnable
+  examples; a live Ollama call is optional for this chapter specifically
+  (dataset construction is not inherently a model-calling task the way
+  Chapters 1-2's judge comparisons were) — if one is included, budget
+  for the documented intermittent-hang pattern; if one is not included,
+  say so explicitly rather than silently omitting the "live-code"
+  disclosure section Chapters 1-2 both included.
+- **Structure to build, matching Chapters 1-2's own pattern exactly**:
+  `chapters/chapter-03-designing-golden-sets-and-eval-datasets/` needs
+  `lesson.html`, `quiz.html`, `interview-questions.md`+`.html`,
+  `practice/` (`README.md`, `starter.py`, `solution.py`, `index.html`,
+  `ai-paired.html`), `exercises/` (`README.md`, `starter.py`,
+  `solution.py`, `index.html`, `ai-paired.html`). No `project/` unless
+  Chapter 3's own material is judged sufficient to support one early
+  (apply the same "does this chapter's material support a real,
+  gradeable artifact on its own" test Chapters 1-2 used) — the
+  curriculum map's L2 project is scoped to ship after Chapter 4, with
+  the judge layer added by Chapter 6, so building it here would be
+  premature unless Chapter 3 itself makes an explicit, documented case
+  otherwise in its own quality audit.
 - **Registration to update in the same session**: `assets/chapters-data.js`
-  (Chapter 2's `path`), root `index.html` (hero-stats "2 of 13 chapters
-  live" / Module 1 marked complete), `docs/curriculum/index.html`
-  (Chapter 2's chapter-card "Live," Module 1's feature card "Complete").
+  (Chapter 3's `path`), root `index.html` (hero-stats "3 of 13 chapters
+  live"), `docs/curriculum/index.html` (Chapter 3's chapter-card
+  "Live," Module 2's feature card updated to reflect its opening
+  chapter).
 - **Validation**: run `scripts/local_check.sh` clean before committing,
   same as every sibling course's own per-chapter discipline.
-- **Fictional-org check**: extend Chapter 1's 13-org exclusion list, not
-  restart it, and check against every sibling repo's own compiled list
-  before finalizing any new org name.
+- **Fictional-org check**: extend the 24-org exclusion list in
+  `quality-audits/chapter-02-audit.md`, not restart it, and check
+  against every sibling repo's own compiled list (all 9 found on disk at
+  `/home/dell/projects/`) before finalizing any new org name.
