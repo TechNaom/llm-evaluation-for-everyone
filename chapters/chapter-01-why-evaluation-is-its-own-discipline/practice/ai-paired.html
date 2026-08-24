@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 1: Practice Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Ashmere Home Loans' underwriting-note evaluation setup yourself, then critique an AI's plausible-but-flawed diagnosis — catching a Q3/Q4 mix-up and an unquantified fix.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-01">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 1 Practice &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">15 min</span>
+  </div>
+  <h1>One More: Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You worked all eight practice scenarios solo. Here's a ninth, fresh one — <strong>Ashmere Home Loans</strong> (a fictional mortgage lender) and its underwriting-note summarizer <strong>NoteBrief</strong> — diagnosed a second way: by prompting an AI, then reviewing its answer with the same skepticism you'd bring to a coworker's draft.</p>
+  </div>
+
+  <h2>Step 1: The prompt</h2>
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>NoteBrief summarizes underwriting notes. The team picked a metric that
+scores 1 point per financial figure (income, loan amount, down payment)
+that appears anywhere in both the generated summary and the source
+notes -- regardless of whether the figure is attached to the right
+label. A summary that swaps which figure is the "income" and which is
+the "loan amount" still scores full marks, as long as both numbers
+appear somewhere in the output. The team named their real goal clearly
+up front: "every figure must be correctly labeled, not just present."
+They ran this metric on 30 summaries and are ready to trust the score
+for a rollout decision. Using the Metric Validity Checklist (Q1-Q5),
+diagnose the single biggest gap and name one concrete fix.</code></pre>
+  </div>
+
+  <h2>Step 2: A plausible AI response</h2>
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>The biggest gap is Q4 -- the team hasn't tested the metric on breaking
+examples. Fix: add more test cases to the dataset so the metric has
+more examples to run against, which will surface any issues with label
+mismatches over time as the dataset grows.</code></pre>
+  </div>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+      <span class="qa-section-label flags">Flaw — this is a Q3 problem, not a Q4 problem, and the fix doesn't name a mechanism</span>
+      <p><strong>What it looks like it does:</strong> "hasn't tested on breaking examples" sounds plausible, and "add more test cases" sounds like real diligence.</p>
+      <p><strong>What it actually does:</strong> re-read the prompt: the team already named their real goal with total clarity ("every figure must be correctly labeled, not just present" — Q2 is answered). The metric's mechanics are also completely clear (count figures present anywhere, ignore labels — Q1 is answered). The actual gap is Q3: the metric (presence-only) provably does <em>not</em> match the stated goal (correct labeling) — this isn't something more test cases would reveal gradually, it's something you can see immediately just by comparing the metric's definition to the stated goal, on paper, with zero examples run. Calling it a Q4 gap misdiagnoses a definitional mismatch as a coverage problem, and "add more test cases" doesn't fix a metric that's structurally incapable of detecting a label swap no matter how many examples you feed it.</p>
+      <p><strong>Why it matters:</strong> a team that "fixes" this by adding 200 more test cases to the same presence-only metric will get a more confident-looking, equally wrong number — activity that looks like progress without being progress, the same shape of mistake this chapter's own lesson showed with the LLM judge's unexamined 89% raw agreement.</p>
+      <p><strong>The fix:</strong> replace the metric itself with one that checks label-value pairs, not just value presence — e.g. compare the generated summary's own (label, figure) pairs against the source notes' (label, figure) pairs, scoring a match only when both the figure and its label are correct. No amount of additional data fixes a metric that was never structurally capable of measuring the stated goal.</p>
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'Check Q3 before Q4 -- a metric that can't structurally measure the goal won't be fixed by more data'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to Practice Bank</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

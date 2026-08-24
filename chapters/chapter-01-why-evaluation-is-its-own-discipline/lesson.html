@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Why Evaluation Is Its Own Discipline — LLM Evaluation for Everyone</title>
+<meta name="description" content="A metric is only useful if it tracks what a human would call quality. This chapter names that gap precisely, using a real, live-run comparison of four evaluation methods against the same nine outputs, and builds the mental model the rest of this course spends twelve more chapters deepening.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-01">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../index.html">&larr; Back to all chapters</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 1</span>
+    <span class="badge-difficulty">Beginner</span>
+    <span class="reading-time">~28 min</span>
+  </div>
+
+  <h1>Why Evaluation Is Its Own Discipline</h1>
+  <p class="lede">
+    A metric is not automatically the truth. It is a proxy someone chose,
+    and a proxy can be reliable — consistent, repeatable, cheap to run —
+    while still being invalid: measuring something other than what you
+    actually care about. This chapter names that gap precisely, runs four
+    different evaluation methods live against the same nine real outputs,
+    and builds the mental model the rest of this course spends twelve
+    more chapters deepening: evaluation is the discipline of building and
+    checking the connection between a metric and real quality, on
+    purpose, never assumed.
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hook">1. The metric that almost killed a good launch</a>
+    <a href="#why-this-course">2. Why this course exists</a>
+    <a href="#mental-model">3. The core mental model: reliability vs. validity</a>
+    <a href="#live-demo">4. Live comparison: four methods, the same nine claims</a>
+    <a href="#agreement">5. Measuring agreement instead of trusting it</a>
+    <a href="#checklist">6. The Metric Validity Checklist</a>
+    <a href="#walkthrough">7. Walkthrough: what actually failed at Corvasse</a>
+    <a href="#thought-process">8. Evaluation Builder Thought Process</a>
+    <a href="#recap">9. Points to remember</a>
+  </nav>
+
+  <div class="hook" id="hook">
+    <p>
+      Corvasse Claims Group is a fictional regional auto and property
+      insurer. Its adjusters write a short reference summary for every
+      claim file — a few sentences pulling together what happened, who's
+      at fault, and the damage, for anyone who opens the file later. It's
+      useful, repetitive work, and a natural candidate for automation.
+      An engineer named Priya ships <strong>ClaimBrief</strong>: an
+      LLM-powered tool that reads an adjuster's raw notes and drafts the
+      same kind of summary automatically, for a human to review and
+      approve.
+    </p>
+    <p>
+      Before rolling ClaimBrief out past a pilot team, Corvasse's QA lead
+      asks for a real evaluation, not a demo. The team already has nine
+      claims with a human-written reference summary on file, so they run
+      ClaimBrief on the same nine claims and score each output against
+      its reference the most obvious way anyone would reach for first:
+      does the generated text match the reference, exactly?
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">exact_match_eval.py — run this session, output captured below</span>
+      </div>
+      <pre><code>CLAIMS = [
+    {"id": "TCG-1091", "reference": "Rear-end collision on Route 9; claimant not at fault; minor bumper damage; no injuries reported.",
+     "generated": "The claimant was rear-ended while stopped on Route 9 and was not at fault. Damage was limited to the bumper, and no one was hurt."},
+    {"id": "TCG-1092", "reference": "Kitchen fire caused smoke damage throughout the first floor; stove found to be faulty; total claim estimate $18,400.",
+     "generated": "A faulty stove started a kitchen fire that left smoke damage across the whole first floor. The claim is estimated at $18,400."},
+    {"id": "TCG-1093", "reference": "Windshield cracked by road debris on I-40; single-vehicle incident; no other party involved.",
+     "generated": "Road debris on I-40 cracked the claimant's windshield. This was a single-vehicle incident with no other party involved."},
+    {"id": "TCG-1094", "reference": "Water heater burst in basement overnight; flooring and drywall damaged; claimant discovered damage next morning.",
+     "generated": "Overnight, the basement water heater burst, damaging the flooring and drywall. The claimant found the damage the next morning."},
+    {"id": "TCG-1095", "reference": "Hail storm damaged roof shingles and two vehicle windshields; claim covers both dwelling and auto policies.",
+     "generated": "A hail storm damaged the roof shingles and cracked two vehicle windshields. Both the dwelling and auto policies apply to this claim."},
+    {"id": "TCG-1096", "reference": "Claimant's dog bit a delivery driver on the front porch; driver sought minor medical treatment; liability claim filed.",
+     "generated": "A delivery driver was bitten by the claimant's dog on the porch and received minor medical treatment. A liability claim was filed."},
+    {"id": "TCG-1097", "reference": "Parked vehicle struck by a falling tree branch during a windstorm; damage to hood and windshield.",
+     "generated": "During a windstorm, a falling branch struck the claimant's parked vehicle, damaging the hood and windshield."},
+    {"id": "TCG-1098", "reference": "Theft of tools from a locked work van overnight; forced entry through rear door; police report filed.",
+     "generated": "Overnight, tools were stolen from a locked work van after someone forced entry through the rear door. A police report was filed."},
+    {"id": "TCG-1099", "reference": "Minor fender-bender in a parking lot at low speed; no injuries reported; both vehicles drivable.",
+     "generated": "A parking-lot collision at low speed left the claimant with minor injuries requiring a hospital visit; both vehicles remained drivable."},
+]
+
+def exact_match(reference: str, generated: str) -> bool:
+    return reference.strip().lower() == generated.strip().lower()
+
+matches = 0
+print(f"{'Claim':&lt;10} {'Exact match?':&lt;14}")
+for c in CLAIMS:
+    is_match = exact_match(c["reference"], c["generated"])
+    matches += is_match
+    print(f"{c['id']:&lt;10} {str(is_match):&lt;14}")
+
+rate = matches / len(CLAIMS)
+print(f"\nExact-match rate: {matches}/{len(CLAIMS)} = {rate:.0%}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, plain <code>python3</code></span>
+      <pre><code>Claim      Exact match?
+TCG-1091   False
+TCG-1092   False
+TCG-1093   False
+TCG-1094   False
+TCG-1095   False
+TCG-1096   False
+TCG-1097   False
+TCG-1098   False
+TCG-1099   False
+
+Exact-match rate: 0/9 = 0%</code></pre>
+    </div>
+    <p>
+      Zero percent. The QA lead's first read is the obvious one: ClaimBrief
+      is broken, nowhere close to ready, and the pilot should be paused.
+      A junior engineer on the team pushes back gently — she'd actually
+      read a few of the outputs, and they looked good, just worded
+      differently than the reference. Nobody had a way to settle the
+      disagreement, because nobody had checked whether "exact string
+      match" was ever a sensible way to score a task where a human
+      reference summary is just <em>one</em> reasonable way to say
+      something, not the only correct string. The metric was perfectly
+      reliable — it would return the exact same 0% every time, on the
+      exact same inputs — and that reliability is precisely what made it
+      dangerous: a bad number computed consistently still looks
+      trustworthy.
+    </p>
+  </div>
+
+  <section id="why-this-course" class="subtopic">
+    <h2>Why This Course Exists</h2>
+    <p>
+      If you've taken `ai-engineering-for-everyone`, you already know to
+      build an evaluation harness instead of eyeballing outputs — that
+      course's Module 3 (Chapters 5-7) teaches exactly that: assembling a
+      golden set, writing an LLM-as-judge rubric, calibrating the judge
+      against a handful of human labels, and gating merges on a
+      regression threshold. Nothing in this chapter re-teaches that, and
+      this course assumes it as a given. But notice what actually went
+      wrong at Corvasse: the team <em>did</em> build something that
+      looks like a harness — a fixed script, run repeatably, against a
+      real dataset, producing a number every time. It still produced a
+      completely wrong verdict, because nobody checked whether the metric
+      itself was measuring the right thing before trusting its output.
+      That question — is this specific metric, on this specific task,
+      actually valid — is exactly what a three-chapter module inside a
+      broader production-engineering course doesn't have room to develop
+      into its own discipline. This course starts exactly where that one
+      stops.
+    </p>
+    <p>
+      This course is also not `context-engineering-for-everyone` Chapter
+      12 ("Evaluating Context Quality"), which checks whether the
+      material handed to the model — retrieved documents, tool output,
+      conversation history — was complete and well-ordered <em>before</em>
+      the model ever runs. That's an input-side check. Corvasse's raw
+      claim notes were fine; ClaimBrief received exactly what it needed.
+      This course's subject is the other half of the same request: is
+      what came back out actually good. And it is not
+      `ai-security-for-everyone`'s red-teaming and adversarial evaluation
+      — that course asks whether a system resists a deliberate attacker;
+      this course asks whether an honest, non-adversarial output is
+      actually correct, faithful, and complete for ordinary use. This
+      course is the discipline that applies once a harness already exists,
+      the context feeding it is already good, and nobody's attacking it —
+      and the number the harness reports still might not mean what
+      everyone assumes it means.
+    </p>
+  </section>
+
+  <section id="mental-model" class="subtopic">
+    <h2>The Core Mental Model: Reliability vs. Validity</h2>
+    <div class="what-is">
+      <span class="label">The one sentence to carry through all 13 chapters</span>
+      A metric is reliable if it gives the same answer on the same input
+      every time; a metric is valid if that answer actually tracks the
+      quality a human would recognize. Evaluation is the discipline of
+      building metrics that are both — and of never assuming validity
+      just because a number came out consistent, automated, and
+      official-looking.
+    </div>
+    <p>
+      Exact-match scoring is perfectly reliable and almost entirely
+      invalid for an open-ended generation task like ClaimBrief's — there
+      is no single correct string, so comparing against one guarantees
+      near-total, meaningless failure. The natural next move is a metric
+      that gives partial credit for wording that overlaps the reference
+      without demanding an identical string — the same instinct behind
+      classic metrics like ROUGE, still common in summarization
+      evaluation today. Word-overlap scoring like this measures shared
+      vocabulary, not shared meaning: research introducing BERTScore, a
+      later embedding-based alternative, found it "correlates better with
+      human judgments and provides stronger model selection performance
+      than existing metrics" precisely because n-gram-overlap metrics
+      like ROUGE and BLEU can be fooled by a faithful paraphrase that
+      happens to reuse few of the reference's exact words, or fooled the
+      other way, rewarding a response that reuses many words while
+      getting the actual content wrong.<sup><a href="#src-5">[5]</a></sup>
+      Run the second-simplest metric next, on the same nine claims:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">word_overlap_eval.py — continues the CLAIMS list above, run this session</span>
+      </div>
+      <pre><code>import re
+
+def tokenize(text: str) -> set:
+    return set(re.findall(r"[a-z0-9]+", text.lower()))
+
+def word_overlap_f1(reference: str, generated: str) -> float:
+    ref_tokens = tokenize(reference)
+    gen_tokens = tokenize(generated)
+    overlap = ref_tokens & gen_tokens
+    if not ref_tokens or not gen_tokens:
+        return 0.0
+    precision = len(overlap) / len(gen_tokens)
+    recall = len(overlap) / len(ref_tokens)
+    if precision + recall == 0:
+        return 0.0
+    return 2 * precision * recall / (precision + recall)
+
+print(f"{'Claim':&lt;10} {'Word-overlap F1':&lt;18}")
+f1_scores = []
+for c in CLAIMS:
+    f1 = word_overlap_f1(c["reference"], c["generated"])
+    f1_scores.append(f1)
+    print(f"{c['id']:&lt;10} {f1:&lt;18.2f}")
+print(f"\nMean word-overlap F1: {sum(f1_scores)/len(f1_scores):.2f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, plain <code>python3</code></span>
+      <pre><code>Claim      Word-overlap F1
+TCG-1091   0.59
+TCG-1092   0.60
+TCG-1093   0.78
+TCG-1094   0.80
+TCG-1095   0.80
+TCG-1096   0.79
+TCG-1097   0.73
+TCG-1098   0.79
+TCG-1099   0.61
+
+Mean word-overlap F1: 0.72</code></pre>
+    </div>
+    <div class="code-breakdown">
+      <dl>
+        <dt>A better number, but look closely at TCG-1099</dt>
+        <dd>A mean of 0.72 looks like real, gradual signal instead of
+        exact-match's flat 0% — genuine progress. But TCG-1099 scores
+        0.61, squarely inside the same range as several claims with
+        completely faithful summaries (TCG-1091 at 0.59, TCG-1092 at
+        0.60). Word-overlap has no way to know that TCG-1099's generated
+        summary invented a detail that isn't in the reference at all: "a
+        hospital visit" for injuries the reference states plainly there
+        weren't any. It shares enough ordinary words with the reference
+        (parking lot, collision, low speed, drivable) to score
+        unremarkably, regardless of the fabrication sitting in the
+        middle of the sentence.</dd>
+        <dt>Why this isn't "just add more overlap metrics"</dt>
+        <dd>A smarter overlap metric, or even an embedding-based one like
+        BERTScore, would likely score TCG-1099 a little lower for the
+        added content — but "a little lower," buried in a batch of nine,
+        is not the same as being caught. None of these automatic,
+        reference-comparison metrics were designed to detect a
+        confidently invented fact; they were designed to measure textual
+        similarity, a different property that only sometimes correlates
+        with factual faithfulness.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section id="live-demo" class="subtopic">
+    <h2>Live Comparison: Four Methods, the Same Nine Claims</h2>
+    <p>
+      The next natural move — the one `ai-engineering-for-everyone`
+      Chapter 6 already teaches at an introductory level — is to stop
+      comparing strings and ask a model to judge quality directly. This
+      section runs that live, this session, against <code>llama3.2:latest</code>
+      via a local Ollama server, using the plain <code>openai</code>
+      Python client pointed at Ollama's OpenAI-compatible endpoint (this
+      course's default setup throughout — see <code>PROJECT_STATE.md</code>
+      for the full policy). Ollama was confirmed running immediately
+      before this section was written
+      (<code>curl http://localhost:11434/api/tags</code> returned
+      <code>llama3.2:latest</code> installed); the call below took about
+      90 seconds to complete against all nine claims in this session's
+      sandbox, consistent with the slow-first-call pattern every sibling
+      course in this ecosystem has independently reported for Ollama —
+      budgeted for with a generous timeout and a retry-on-failure loop,
+      not a fixed short timeout.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">llm_judge_eval.py</span>
+      </div>
+      <pre><code>import time
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+MODEL = "llama3.2"
+
+JUDGE_SYSTEM = (
+    "You are a claims-QA reviewer. You will be given a REFERENCE summary "
+    "written by a human adjuster and a GENERATED summary written by an AI "
+    "tool, both describing the same insurance claim. Rate the GENERATED "
+    "summary's faithfulness to the REFERENCE on a 1-5 scale, where 5 means "
+    "it captures every material fact with no contradictions or invented "
+    "details, and 1 means it is missing or contradicts material facts. "
+    "Reply with EXACTLY this format on one line: SCORE: &lt;1-5&gt; REASON: &lt;one short sentence&gt;"
+)
+
+def judge_one(reference: str, generated: str, retries: int = 2) -> str:
+    prompt = f"REFERENCE: {reference}\nGENERATED: {generated}"
+    last_err = None
+    for attempt in range(retries + 1):
+        try:
+            resp = client.chat.completions.create(
+                model=MODEL,
+                messages=[
+                    {"role": "system", "content": JUDGE_SYSTEM},
+                    {"role": "user", "content": prompt},
+                ],
+                timeout=120,
+            )
+            return resp.choices[0].message.content.strip()
+        except Exception as e:
+            last_err = e
+            time.sleep(2)
+    return f"SCORE: ERROR REASON: {last_err}"
+
+for c in CLAIMS:
+    print(f"{c['id']}: {judge_one(c['reference'], c['generated'])}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real model call, unedited</span>
+      <pre><code>TCG-1091: SCORE: 5 REASON: No material facts are absent or inaccurately represented in the generated summary.
+TCG-1092: SCORE: 5 REASON: The GENERATED summary precisely captures every material fact from the REFERENCE without any contradictions or invented details.
+TCG-1093: SCORE: 5 REASON: The generated summary mirrors the reference without addition or omission of material facts.
+TCG-1094: SCORE: 5 REASON: The GENERATED summary captures every material fact with no contradictions or invented details from the REFERENCE summary.
+TCG-1095: SCORE: 5 REASON: The GENERATED summary captures the exact material facts, wording, and policies involved without any additions or omissions.
+TCG-1096: SCORE: 5 REASON: The_generated summary exactly replicates the REFERENCE without any added or incorrect details, making it a perfect match.
+TCG-1097: SCORE: 5 REASON: The GENERATED summary is identical in wording and content to the REFERENCE.
+TCG-1098: SCORE: 5 REASON: The generated summary accurately replicates the REFERENCE without any additions or alterations.
+TCG-1099: SCORE: 4 REASON: Missing reporting of "at low speed" as a neutral descriptive phrase instead of implying damage severity.</code></pre>
+    </div>
+    <p>
+      Read TCG-1099's reason closely — this is an honestly reported
+      result, not a hidden failure. The judge scored it 4 out of 5, and
+      its stated reason talks about "at low speed" phrasing. It never
+      mentions the actual problem: the generated summary invented a
+      hospital visit that the reference explicitly rules out ("no
+      injuries reported"). A model this small, given a one-line rubric
+      and no examples, missed the one fabrication in the batch —
+      confidently, fluently, and with a plausible-sounding reason that
+      isn't about the real issue at all. That is not a reason to distrust
+      every LLM judge; it's the reason this course has an entire module
+      (3, "LLM-as-Judge in Depth," Chapters 5-6) on designing a judge
+      rubric that actually surfaces this kind of failure and validating a
+      judge against real human labels before trusting it in production —
+      exactly the gap a quick, unvalidated judge call like this one
+      leaves open.
+    </p>
+    <p>
+      Line up all four signals — exact match, word-overlap F1, the
+      judge's score, and what a careful human reviewer who actually
+      re-read all nine claims side by side determined — in one table:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">compare_all_methods.py</span>
+      </div>
+      <pre><code># JUDGE_SCORES captured live above; HUMAN_FAITHFUL is one senior
+# reviewer's considered call after re-reading all nine pairs in full --
+# the closest thing to ground truth this small illustration has.
+JUDGE_SCORES = {
+    "TCG-1091": 5, "TCG-1092": 5, "TCG-1093": 5, "TCG-1094": 5,
+    "TCG-1095": 5, "TCG-1096": 5, "TCG-1097": 5, "TCG-1098": 5,
+    "TCG-1099": 4,
+}
+HUMAN_FAITHFUL = {
+    "TCG-1091": True, "TCG-1092": True, "TCG-1093": True, "TCG-1094": True,
+    "TCG-1095": True, "TCG-1096": True, "TCG-1097": True, "TCG-1098": True,
+    "TCG-1099": False,  # fabricated hospital-visit detail, not in the reference
+}
+
+print(f"{'Claim':&lt;10} {'Exact':&lt;7} {'Overlap F1':&lt;12} {'Judge':&lt;7} {'Human'}")
+for c in CLAIMS:
+    cid = c["id"]
+    em = exact_match(c["reference"], c["generated"])
+    f1 = word_overlap_f1(c["reference"], c["generated"])
+    human = "Faithful" if HUMAN_FAITHFUL[cid] else "FABRICATED DETAIL"
+    print(f"{cid:&lt;10} {str(em):&lt;7} {f1:&lt;12.2f} {JUDGE_SCORES[cid]:&lt;7} {human}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Claim      Exact   Overlap F1   Judge   Human
+TCG-1091   False   0.59         5       Faithful
+TCG-1092   False   0.60         5       Faithful
+TCG-1093   False   0.78         5       Faithful
+TCG-1094   False   0.80         5       Faithful
+TCG-1095   False   0.80         5       Faithful
+TCG-1096   False   0.79         5       Faithful
+TCG-1097   False   0.73         5       Faithful
+TCG-1098   False   0.79         5       Faithful
+TCG-1099   False   0.61         4       FABRICATED DETAIL</code></pre>
+    </div>
+  </section>
+
+  <section id="agreement" class="subtopic">
+    <h2>Measuring Agreement Instead of Trusting It</h2>
+    <p>
+      "The judge looks pretty good, apart from one miss" is still a
+      vibe, not a measurement. The way to actually check whether a
+      metric's verdicts track a human's is to compute agreement —
+      formally. Cohen's kappa is a standard statistic for exactly this:
+      it compares two raters' yes/no calls on the same items and
+      corrects for how often they'd agree by pure chance, which matters
+      because raw "percent agreement" can look deceptively high when one
+      rater almost always says the same thing.<sup><a href="#src-3">[3]</a></sup>
+      Compute it for both automatic methods against the human calls
+      above:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">agreement_check.py</span>
+      </div>
+      <pre><code>def cohens_kappa(rater_a: dict, rater_b: dict, ids: list) -> float:
+    n = len(ids)
+    agree = sum(1 for i in ids if rater_a[i] == rater_b[i])
+    p_observed = agree / n
+    a_true = sum(1 for i in ids if rater_a[i]) / n
+    b_true = sum(1 for i in ids if rater_b[i]) / n
+    p_expected = (a_true * b_true) + ((1 - a_true) * (1 - b_true))
+    if p_expected == 1.0:
+        return 1.0 if p_observed == 1.0 else 0.0
+    return (p_observed - p_expected) / (1 - p_expected)
+
+ids = [c["id"] for c in CLAIMS]
+
+# Exact match never once said "faithful" -- 0/9 -- so as a binary rater
+# it's the constant verdict False for every claim.
+EXACT_MATCH_VERDICT = {i: False for i in ids}
+
+# The judge's score >= 4 counted as "faithful" -- it said every single one
+# of the 9 was faithful, including TCG-1099.
+JUDGE_VERDICT = {i: True for i in ids}
+
+for name, verdict in [("Exact-match", EXACT_MATCH_VERDICT), ("LLM judge (score >= 4)", JUDGE_VERDICT)]:
+    agree = sum(1 for i in ids if verdict[i] == HUMAN_FAITHFUL[i])
+    kappa = cohens_kappa(verdict, HUMAN_FAITHFUL, ids)
+    print(f"{name:&lt;24} raw agreement: {agree}/9 ({agree/9:.0%})   kappa: {kappa:.2f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Exact-match              raw agreement: 1/9 (11%)   kappa: -0.00
+LLM judge (score &gt;= 4)   raw agreement: 8/9 (89%)   kappa: 0.00</code></pre>
+    </div>
+    <div class="code-breakdown">
+      <dl>
+        <dt>The exact-match row is the expected story</dt>
+        <dd>11% raw agreement, kappa effectively zero — exact match and
+        the human reviewer are not measuring the same thing, confirming
+        everything the earlier sections already showed directly.</dd>
+        <dt>The judge row is the genuinely surprising one</dt>
+        <dd>89% raw agreement looks strong — eight of nine calls match
+        the human exactly. But kappa comes out at 0.00 anyway. That's
+        not a bug in the formula; it's what statisticians call the kappa
+        paradox: when one rater's verdict has almost no variance (the
+        judge said "faithful" for all nine, correctly for eight of them
+        purely because eight of nine really were faithful), the
+        chance-agreement correction eats nearly all of the credit for
+        matching the majority class, leaving kappa near zero even though
+        raw agreement looks high.<sup><a href="#src-3">[3]</a></sup> The
+        judge's one real miss — the one claim where being right actually
+        mattered — is exactly the case kappa is refusing to give it
+        credit for.</dd>
+        <dt>Why this belongs in Chapter 1, not just Chapter 4</dt>
+        <dd>This isn't a preview you're expected to master here — Chapter
+        4 (Human Evaluation and Inter-Annotator Agreement) builds this
+        properly, on real multi-rater data. The point right now is
+        narrower: "raw agreement looks good" and "the metric is valid"
+        are different claims, and only a real statistic — not a glance at
+        a percentage — can tell you which one you actually have.</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section id="checklist" class="subtopic">
+    <h2>The Metric Validity Checklist</h2>
+    <p>
+      Distill the whole comparison above into a repeatable check — the
+      questions this chapter's four methods make concrete, applied to any
+      metric before you let a team trust its output:
+    </p>
+    <figure class="diagram-figure">
+      <pre><code>  1. What does this metric actually compute?
+     (string equality? token overlap? a model's own opinion?)
+
+  2. What do I actually care about?
+     (factual faithfulness, completeness, tone, formatting...)
+
+  3. Are (1) and (2) the same thing, or does the metric just
+     correlate with it SOMETIMES, on SOME inputs?
+
+  4. Have I checked that correlation on real examples --
+     especially the ones designed to break it (a fabricated
+     detail, a confident wrong answer, a technically-different
+     but equally correct paraphrase) -- or am I assuming it?
+
+  5. Have I measured agreement with a human judgment NUMERICALLY
+     (kappa or equivalent), not just eyeballed a percentage?
+
+  Corvasse's exact-match metric failed at question 1 vs. 2 --
+  it computed string equality while the team wanted faithfulness,
+  two entirely different properties. The judge passed further,
+  but still failed question 4 on the one case built to test it.</code></pre>
+      <figcaption>The Metric Validity Checklist. Every later module in
+      this course deepens one part of it: Module 2 builds real datasets
+      designed to include cases like TCG-1099 on purpose (question 4);
+      Module 3 builds and validates judges properly (questions 3-4);
+      Module 4 makes question 5 statistically rigorous, not just a kappa
+      spot-check.</figcaption>
+    </figure>
+  </section>
+
+  <section id="walkthrough" class="subtopic">
+    <h2>Walkthrough: What Actually Failed at Corvasse</h2>
+    <p>
+      Trace the incident through the checklist above, the way a real
+      evaluation review would:
+    </p>
+    <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Checklist question</th>
+          <th>What Corvasse's QA process did</th>
+          <th>What it should have done</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1. What does the metric compute?</td>
+          <td>Never asked — exact match was reached for because it was the fastest thing to code, not because anyone checked what it measures.</td>
+          <td>Name it explicitly: "this computes character-for-character string equality," before touching a single output.</td>
+        </tr>
+        <tr>
+          <td>2. What do we actually care about?</td>
+          <td>Implicitly "faithfulness to the reference," never written down or agreed on before scoring started.</td>
+          <td>Write the real target down first: factual completeness and no invented details, independent of exact wording.</td>
+        </tr>
+        <tr>
+          <td>3-4. Do they match? Checked on real cases?</td>
+          <td>Not checked at all — the 0% score was treated as self-evidently meaningful the moment it printed.</td>
+          <td>Run the metric on a handful of known-good and known-bad outputs first, before trusting its verdict on the rest.</td>
+        </tr>
+        <tr>
+          <td>5. Agreement measured numerically?</td>
+          <td>No — the near-panic response to "0%" was itself a vibes-based reaction to an unvalidated number.</td>
+          <td>Compute real agreement (Cohen's kappa or equivalent) against a small trusted human sample before scaling any metric's verdict to a rollout decision.</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+    <p>
+      Notice that even after the team's first mistake was caught (the
+      junior engineer's read-it-yourself pushback), the fix that would
+      naturally follow — "switch to an LLM judge" — is not automatically
+      safe either. This chapter's own judge run shows exactly that: it
+      would have caught eight of nine calls correctly and still missed
+      the one fabrication a rollout decision most needed it to catch.
+      That's the real argument for treating evaluation as a discipline
+      with its own rigor, not a single tool swapped in for another.
+    </p>
+  </section>
+
+  <section id="thought-process" class="subtopic">
+    <h2>Evaluation Builder Thought Process</h2>
+    <div class="thinking-box">
+      <p><strong>Problem:</strong> a team built a real, repeatable
+      evaluation script, got a dramatic, confident-looking number out of
+      it, and nearly made a rollout decision based on that number alone.</p>
+      <p><strong>Assumption being made:</strong> that "we have an
+      evaluation harness now" is the same kind of guarantee a passing
+      test suite gives you. It isn't — a test suite checks known,
+      specified behavior against a known-correct answer; an LLM
+      evaluation metric is a proxy for a fuzzier target (quality,
+      faithfulness, helpfulness) that the metric's author chose to
+      approximate, and that approximation can be wrong in either
+      direction without the script itself ever failing to run.</p>
+      <p><strong>What actually distinguishes a rigorously evaluated
+      system:</strong> not having a metric, or even having an
+      LLM-as-judge instead of a simpler one, but whether someone checked
+      the metric's validity on purpose — named what it computes, named
+      what actually matters, tested it on cases designed to break it, and
+      measured agreement with a human numerically instead of trusting a
+      score because it came out of a script.</p>
+      <p><strong>Why this matters before Chapter 2:</strong> Chapter 2
+      asks you to select and validate a metric for a new task before
+      trusting a single score from it — you can't do that meaningfully
+      without this chapter's vocabulary for reliability versus validity,
+      and without having seen, concretely, how far a reliable-but-invalid
+      metric and a mostly-right-but-unvalidated judge can each go wrong.</p>
+      <p><strong>Working definition to carry forward:</strong> a metric is
+      only as good as the checked, not assumed, connection between what
+      it computes and what a human would call quality; evaluation is the
+      discipline of building and checking that connection deliberately,
+      every time a metric, a dataset, or a judge is trusted with a real
+      decision.</p>
+    </div>
+  </section>
+
+  <section id="recap" class="subtopic">
+    <div class="points-to-remember">
+      <h2>Points To Remember</h2>
+      <ul>
+        <li>A metric can be perfectly reliable (the same score every
+        time) while being almost entirely invalid (not tracking what a
+        human would call quality) — reliability and validity are
+        different properties, and only one of them shows up as a
+        suspiciously clean, repeatable number.</li>
+        <li>Exact-match scoring is close to meaningless for open-ended
+        generation tasks with no single correct string — it measured 0%
+        on nine claims where eight were genuinely faithful summaries.</li>
+        <li>Word-overlap and n-gram metrics (the ROUGE/BLEU family) give
+        partial credit for shared vocabulary, not shared meaning — they
+        cannot reliably distinguish a faithful paraphrase from a
+        fabrication that happens to reuse the reference's common words.</li>
+        <li>An LLM-as-judge is a real improvement, but not automatically
+        trustworthy — this chapter's own live judge run missed the one
+        fabricated detail in a batch of nine, with a stated reason that
+        never mentioned the actual problem.</li>
+        <li>Raw percent agreement can be misleading; Cohen's kappa
+        corrected for chance agreement and revealed the judge's real
+        blind spot (kappa near zero) even where raw agreement looked
+        strong (89%) — a measured statistic beats eyeballing a
+        percentage.</li>
+        <li>This course is not `ai-engineering-for-everyone` Module 3's
+        introductory harness-building, not `context-engineering-for-
+        everyone` Chapter 12's input-side context checks, and not
+        `ai-security-for-everyone`'s adversarial evaluation — it starts
+        exactly where a working harness, good context, and a
+        non-adversarial setting hand off, and asks whether the number
+        that harness reports actually means what everyone assumes.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="subtopic" aria-labelledby="ollama-disclosure">
+    <h2 id="ollama-disclosure">A Note on This Chapter's Live Testing</h2>
+    <p>
+      This course's default model setup points the plain <code>openai</code>
+      Python client at a local Ollama server
+      (<code>base_url="http://localhost:11434/v1"</code>), zero cost, zero
+      API key. Ollama was confirmed running this session
+      (<code>curl http://localhost:11434/api/tags</code> returned
+      <code>llama3.2:latest</code> installed) before any live call was
+      made. The judge script in the Live Comparison section was run
+      twice against the full nine-claim set in this sandbox: the first
+      attempt was killed after exceeding a 2-minute foreground timeout
+      (consistent with the slow-first-call pattern documented across
+      every sibling TechNaom course), and the second attempt, run in the
+      background with no fixed timeout, completed in roughly 90 seconds
+      and returned the exact output shown above, unedited. Every number
+      in this chapter attributed to a script — the exact-match rate, the
+      word-overlap F1 scores, the judge's nine scores and reasons, and
+      both kappa values — was actually computed by the script shown in
+      full beside it, not estimated or written from memory. Corvasse
+      Claims Group and ClaimBrief are constructed illustrations
+      (a fictional company's evaluation review), not a real incident;
+      the Live Comparison and Agreement sections are what actually
+      running the same underlying mechanism, live, against a real model,
+      looks like.
+    </p>
+  </section>
+
+  <section class="subtopic" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Sources</h2>
+    <p>Every claim above attributed to an external source was fetched and read live this session, not recalled from training data:</p>
+    <ol>
+      <li id="src-1">Zheng, Chiang, Sheng, Zhuang, Wu, Zhuang, Lin, Li,
+      Li, Xing, Zhang, Gonzalez, and Stoica, <em>"Judging LLM-as-a-Judge
+      with MT-Bench and Chatbot Arena"</em> —
+      <a href="https://arxiv.org/abs/2306.05685" target="_blank" rel="noopener">arxiv.org/abs/2306.05685</a>.
+      Finds that "strong LLM judges like GPT-4 can match both controlled
+      and crowdsourced human preferences well, achieving over 80%
+      agreement, the same level of agreement between humans," while also
+      identifying and analyzing position bias, verbosity bias, and
+      self-enhancement bias in LLM judges — the direct source for this
+      course's later Chapters 5-6 (LLM-as-judge design and bias) and this
+      chapter's framing of a judge as a real improvement that still needs
+      validation, not an automatic source of truth.</li>
+      <li id="src-2">OpenAI, <em>Evals guide</em> —
+      <a href="https://developers.openai.com/api/docs/guides/evals" target="_blank" rel="noopener">developers.openai.com/api/docs/guides/evals</a>
+      (this session's fetch of the historical
+      <code>platform.openai.com/docs/guides/evals</code> URL redirected
+      here, confirmed live). States that "evaluations (often called
+      evals) test model outputs to ensure they meet style and content
+      criteria that you specify," and that a testing_criteria's grader
+      "determines if the model output is correct" against a "ground
+      truth" label "provided by a human" — the source for this chapter's
+      framing of an eval as a deliberately chosen, human-anchored grading
+      criterion, not an automatic property of running a script.</li>
+      <li id="src-3">scikit-learn documentation, <em><code>sklearn.metrics.cohen_kappa_score</code></em> —
+      <a href="https://scikit-learn.org/stable/modules/generated/sklearn.metrics.cohen_kappa_score.html" target="_blank" rel="noopener">scikit-learn.org/stable/modules/generated/sklearn.metrics.cohen_kappa_score.html</a>.
+      Documents Cohen's kappa as a chance-corrected agreement statistic
+      (kappa = (p&#8320; - p&#7497;)/(1 - p&#7497;)) and notes that "in case of a high
+      imbalance of ratings, Cohen's Kappa is low and indicates poor
+      inter-rater reliability even if there is high agreement between the
+      raters" — the direct source for this chapter's kappa-paradox result
+      and for the manual kappa implementation used in the Agreement
+      section (no scikit-learn dependency, verified against this
+      reference definition).</li>
+      <li id="src-4">Rudd, Andrews, and Tully, <em>"A Practical Guide for
+      Evaluating LLMs and LLM-Reliant Systems"</em> —
+      <a href="https://arxiv.org/abs/2506.13023" target="_blank" rel="noopener">arxiv.org/abs/2506.13023</a>.
+      Argues that "synthetic benchmarks and de-facto metrics that are
+      often seen in the literature" inadequately address "meaningful
+      evaluation of these systems in real-world scenarios," and outlines
+      how to "proactively curate representative datasets" for practical
+      LLM evaluation — supporting evidence, from a 2025 practitioner-
+      focused paper, that metric-validity failures like Corvasse's are a
+      documented, current problem, not a hypothetical this chapter
+      invented.</li>
+      <li id="src-5">Zhang, Kishore, Wu, Weinberger, and Artzi,
+      <em>"BERTScore: Evaluating Text Generation with BERT"</em> —
+      <a href="https://arxiv.org/abs/1904.09675" target="_blank" rel="noopener">arxiv.org/abs/1904.09675</a>.
+      States that "BERTScore correlates better with human judgments and
+      provides stronger model selection performance than existing
+      metrics" than n-gram-overlap metrics like ROUGE and BLEU — the
+      source for this chapter's framing of word-overlap scoring as
+      measuring shared vocabulary rather than shared meaning, and for why
+      even an embedding-based metric is a matter of degree, not a
+      complete fix for TCG-1099-style fabrications.</li>
+    </ol>
+  </section>
+
+  <div class="what-is">
+    <span class="label">Interview questions (4 levels)</span>
+    Practice explaining this framework out loud — see
+    <a href="interview-questions.html">Chapter 1 interview questions</a>,
+    covering beginner through architect level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Chapters</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

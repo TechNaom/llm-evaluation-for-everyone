@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Evaluation for Everyone Roadmap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">Home</a>
+      <a href="CURRICULUM_MAP.md">Markdown roadmap</a>
+      <a href="https://github.com/TechNaom/llm-evaluation-for-everyone">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <h1>Roadmap</h1>
+  <p class="lede">
+    The course mirrors the `ai-engineering-for-everyone` /
+    `context-engineering-for-everyone` architecture: chapters grouped
+    into modules, each ending with exercises, a practice bank, interview
+    prep, a project, and a builder thought-process journal. Hands-on
+    chapters that need a real model run against Ollama by default — zero
+    API cost, zero API key — with a documented option to swap in a
+    hosted provider instead.
+  </p>
+
+  <div class="feature-grid">
+    <div class="feature-card">
+      <h3>Module 1: The Evaluation Mental Model</h3>
+      <p>Why evaluation is its own discipline, and how to pick a metric that's actually valid for the task.</p>
+      <p><strong>Outcome:</strong> explain the "vibes to measurement" shift; select and validate a metric against human judgment.</p>
+    </div>
+    <div class="feature-card">
+      <h3>Module 2: Building Eval Datasets</h3>
+      <p>Golden-set construction methodology and human evaluation rigor.</p>
+      <p><strong>Outcome:</strong> design a stratified, sized eval dataset; run a human evaluation process and measure agreement.</p>
+    </div>
+    <div class="feature-card">
+      <h3>Module 3: LLM-as-Judge in Depth</h3>
+      <p>Designing a judge that is actually trustworthy, and knowing exactly how and why it can fail.</p>
+      <p><strong>Outcome:</strong> design and calibrate an LLM judge; diagnose and mitigate judge bias.</p>
+    </div>
+    <div class="feature-card">
+      <h3>Module 4: Statistical Rigor for Evaluation</h3>
+      <p>Answering "is this actually better" with statistics, not eyeballing two numbers.</p>
+      <p><strong>Outcome:</strong> determine sample size and compute confidence intervals; run a significance test comparing two systems.</p>
+    </div>
+    <div class="feature-card">
+      <h3>Module 5: Evaluation by Task Type</h3>
+      <p>Classification, generation/RAG, multi-turn, and agent tasks each need different evaluation methodology.</p>
+      <p><strong>Outcome:</strong> evaluate a classifier with the right metrics; evaluate generation/RAG output and multi-turn dialogue; evaluate agent trajectories.</p>
+    </div>
+    <div class="feature-card">
+      <h3>Module 6: Evaluation Infrastructure and Capstone</h3>
+      <p>Eval as reusable infrastructure, and architect-level synthesis.</p>
+      <p><strong>Outcome:</strong> design eval infrastructure serving multiple systems; design and defend a complete evaluation system.</p>
+    </div>
+  </div>
+
+  <h2>Chapter Path</h2>
+  <div class="chapter-grid">
+    <a class="chapter-card" data-chapter-link="chapter-01" href="../../chapters/chapter-01-why-evaluation-is-its-own-discipline/lesson.html"><span class="chapter-card-num">Chapter 1 — Live</span><h3>Why Evaluation Is Its Own Discipline</h3><p>A metric is only useful if it tracks what a human would call quality — the mental model the rest of this course deepens.</p></a>
+    <a class="chapter-card" href="../../docs/curriculum/index.html"><span class="chapter-card-num">Chapter 2 — Planned</span><h3>Metrics That Measure What You Think They Measure</h3><p>Exact-match, F1, semantic similarity, and why a metric can be gamed.</p></a>
+    <a class="chapter-card" href="../../docs/curriculum/index.html"><span class="chapter-card-num">Chapter 3 — Planned</span><h3>Designing Golden Sets and Eval Datasets</h3><p>Taxonomy design, stratified sampling, edge-case and adversarial coverage, defensible dataset sizing.</p></a>
+    <a class="chapter-card" href="../../docs/curriculum/index.html"><span class="chapter-card-num">Chapter 4 — Planned</span><h3>Human Evaluation and Inter-Annotator Agreement</h3><p>Rater guidelines, calibration, and measuring agreement instead of trusting a single labeler.</p></a>
+    <a class="chapter-card" href="../../docs/curriculum/index.html"><span class="chapter-card-num">Chapter 5 — Planned</span><h3>Designing and Validating an LLM Judge</h3><p>Rubric design, judge-model choice, and validating a judge against human gold labels.</p></a>
+    <a class="chapter-card" href="../../docs/curriculum/index.html"><span class="chapter-card-num">Chapter 6 — Planned</span><h3>Judge Bias and Failure Modes</h3><p>Position, verbosity, self-preference, and length bias — a mitigation playbook for each.</p></a>
+    <a class="chapter-card" href="../../docs/curriculum/index.html"><span class="chapter-card-num">Chapter 7 — Planned</span><h3>Sample Size, Variance, and Confidence Intervals</h3><p>How many eval examples is actually enough to trust a score.</p></a>
+    <a class="chapter-card" href="../../docs/curriculum/index.html"><span class="chapter-card-num">Chapter 8 — Planned</span><h3>Significance Testing for Model and Prompt Comparison</h3><p>Paired tests, bootstrapping, and avoiding p-hacking against a fixed eval set.</p></a>
+    <a class="chapter-card" href="../../docs/curriculum/index.html"><span class="chapter-card-num">Chapter 9 — Planned</span><h3>Evaluating Classification and Extraction</h3><p>Precision, recall, F1, confusion matrices, threshold selection.</p></a>
+    <a class="chapter-card" href="../../docs/curriculum/index.html"><span class="chapter-card-num">Chapter 10 — Planned</span><h3>Evaluating Generation, RAG, and Multi-Turn Systems</h3><p>Faithfulness, groundedness, relevance, and multi-turn coherence and goal completion.</p></a>
+    <a class="chapter-card" href="../../docs/curriculum/index.html"><span class="chapter-card-num">Chapter 11 — Planned</span><h3>Evaluating Agents and Tool-Use</h3><p>Task completion rate, trajectory evaluation, and tool-call correctness.</p></a>
+    <a class="chapter-card" href="../../docs/curriculum/index.html"><span class="chapter-card-num">Chapter 12 — Planned</span><h3>Building an Evaluation Platform</h3><p>From one harness to reusable eval infrastructure: dataset versioning, dashboards, drift monitoring.</p></a>
+    <a class="chapter-card" href="../../docs/curriculum/index.html"><span class="chapter-card-num">Chapter 13 — Planned</span><h3>Capstone: Designing a Complete LLM Evaluation System</h3><p>A Level 4 architecture challenge composing datasets, human eval, judges, statistics, and task-type methodology into one system.</p></a>
+  </div>
+
+  <p class="lede">
+    Chapter 1 is live end to end. Chapters 2-13 are scaffolded
+    (`.gitkeep`'d directories under <code>chapters/</code>) and planned
+    per <a href="CURRICULUM_MAP.md">CURRICULUM_MAP.md</a>, not yet
+    built — see <code>PROJECT_STATE.md</code> for the current,
+    authoritative build status and the next recommended session's task.
+  </p>
+
+  <h2>Canonical Source</h2>
+  <p>
+    The editable roadmap lives in
+    <a href="CURRICULUM_MAP.md">CURRICULUM_MAP.md</a>. Keep this page and
+    <code>assets/chapters-data.js</code> aligned as chapters are built.
+  </p>
+</main>
+
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

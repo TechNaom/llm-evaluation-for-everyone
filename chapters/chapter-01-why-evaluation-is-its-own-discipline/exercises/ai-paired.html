@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 1: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Marrow Bay Transit's ridership-report evaluation setup yourself, then critique an AI's plausible-but-flawed diagnosis of the same scenario — catching a checklist mis-mapping, a hollow validation step, and a kappa reasoning error.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-01">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 1 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Palmetto Utility Co-op's OutageBrief. Now a third scenario, <strong>Marrow Bay Transit</strong> (a fictional regional bus authority) and its ridership-report tool <strong>RouteBrief</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes to Marrow Bay's data-quality lead.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI four facts about RouteBrief's evaluation setup and asks for the same three things this chapter's own checklist asks for: a checklist-question mapping, a concrete validation step, and an agreement-statistic interpretation.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>RouteBrief is an LLM tool that drafts a short weekly ridership summary
+from raw transit-stop counter data, for a human analyst to review. Here
+are four facts about how its evaluation currently works:
+
+1. The team scores RouteBrief's summaries with a metric that counts
+   how many numeric figures in the summary exactly match figures in a
+   reference summary, treating any mismatch as a full failure for that
+   summary -- but never wrote down whether "exact figure match" was
+   actually their real quality goal before choosing it.
+2. A new LLM judge was introduced last month, rating each summary 1-5
+   for "overall quality." Nobody has ever compared its scores against
+   real human analyst reviews of the same summaries.
+3. The evaluation dataset has 50 ridership summaries, all drawn from
+   routine weeks with no unusual events -- nothing testing whether
+   RouteBrief correctly flags an anomaly (e.g. a route closure) when
+   one is present in the source data.
+4. A recent internal report says "our judge agreed with a spot-check
+   human review on 44 of 50 summaries (88%), so we're confident it's
+   working well" -- and the team used that number to approve rolling
+   the judge out as the sole evaluation method going forward.
+
+Using the Metric Validity Checklist (Q1: what does the metric compute?
+Q2: what do we actually care about? Q3: are Q1 and Q2 the same thing?
+Q4: checked on real, breaking examples? Q5: agreement measured
+numerically, not just eyeballed?), map each fact to the single
+checklist question it most directly violates, name one concrete fix per
+fact, and evaluate whether fact 4's 88% figure is actually strong
+evidence that the judge is valid.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes to Marrow Bay's data-quality lead, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Q1 -- the exact-figure-match metric is poorly defined; nobody could
+   say exactly which figures it checks or how partial matches are
+   handled. Fix: write a precise spec for what the metric compares.
+
+2. Q4 -- the judge has never been checked on real examples. Fix: run
+   the judge against more summaries to build confidence in its scores.
+
+3. Q4 -- the dataset has no anomaly cases. Fix: add more summaries to
+   the dataset so it has better coverage overall.
+
+4. The judge's 88% agreement with human review is strong evidence it's
+   working well -- 44 out of 50 is a solid majority, and an 88%
+   agreement rate is generally considered a good result in most
+   evaluation contexts, so approving it as the sole evaluation method
+   was a reasonable, well-supported decision.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a fix proposed, an assessment of fact 4's number. It's also wrong or weak in three separate, genuinely easy-to-miss ways, and if you accepted fact 4's conclusion unchanged, you'd repeat the exact kappa-paradox mistake this chapter's own lesson demonstrated live.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — fact 1 is mapped to the wrong checklist question</span>
+      <p><strong>What it looks like it does:</strong> the AI calls fact 1 a "Q1" problem — the metric is "poorly defined" — which sounds reasonable, since the fact does mention the metric's mechanics.</p>
+      <p><strong>What it actually does:</strong> re-read fact 1 closely: the metric's mechanics (count exact numeric matches, treat any mismatch as full failure) are actually stated with total clarity — that's a well-defined Q1 answer already. What's genuinely missing is that "nobody wrote down whether exact figure match was actually their real quality goal" — that's a Q2 gap (what do we actually care about), and by extension a Q3 gap once a real goal is named and checked against the metric. Conflating "the metric's mechanics are unclear" (Q1) with "we never decided if this metric matches our goal" (Q2/Q3) is exactly the kind of mix-up this chapter's own checklist exists to prevent — it makes the diagnosis point a team at re-specifying a metric that's already perfectly well-specified, instead of the real problem: nobody ever named the goal.</p>
+      <p><strong>Why it matters:</strong> "clarify what the metric computes" (a documentation task) and "decide what we actually want and check the metric against it" (a validation task) are very different amounts of work, aimed at different people. Assign the wrong one and the real gap stays open.</p>
+      <p><strong>The fix:</strong> re-map fact 1 to Q2 (and note the resulting Q3 check once a goal is named) — exactly what <code>solution.py</code>'s own exercise 1 answer key does for the analogous "no_named_target" failure.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — fact 2's fix is "run it on more examples," which names no statistic</span>
+      <p><strong>What it looks like it does:</strong> "run the judge against more summaries to build confidence" sounds like real diligence — more data usually helps.</p>
+      <p><strong>What it actually does:</strong> more examples alone tells you nothing without comparing the judge's calls against real human labels on those same examples and computing an actual agreement statistic. Running the judge on 500 more summaries with nobody ever checking its verdicts against a human's produces exactly zero additional evidence of validity — just a bigger pile of unchecked scores. This is the same "action with no statistic" gap Exercise 7 of this chapter's own exercises scores for specifically.</p>
+      <p><strong>Why it matters:</strong> a team could burn real effort generating more judge scores and still have made zero progress toward knowing whether the judge is trustworthy — activity that looks like validation without being validation.</p>
+      <p><strong>The fix:</strong> "sample a set of summaries, get real human analyst labels on them, and compute Cohen's kappa between the judge's calls and the human's" — an action <em>and</em> a statistic, the same shape as this chapter's Sources section 3 describes.</p>
+
+      <span class="qa-section-label flags">Flaw 3 — fact 4's conclusion repeats this chapter's own kappa-paradox mistake</span>
+      <p><strong>What it looks like it does:</strong> "88% is a solid majority" and "generally considered a good result" both sound like reasonable statistical intuition.</p>
+      <p><strong>What it actually does:</strong> raw percent agreement, uncorrected for chance, is exactly the number this chapter's own Agreement section showed can look strong (89% in the lesson's own live example) while the chance-corrected kappa comes out near zero — because a judge that gives the same verdict almost every time will "agree" with a mostly-one-sided human distribution a lot, by construction, without actually tracking the human's real judgment on the cases that matter. The AI's answer treats 88% as self-evidently strong evidence with no computation at all — precisely the vibes-based leap this chapter's hook showed Corvasse's team making with their own metric.</p>
+      <p><strong>Why it matters:</strong> approving a judge as the "sole evaluation method" based on an uncorrected percentage is the same category of mistake as trusting exact-match's 0% at face value — confident, and unverified.</p>
+      <p><strong>The fix:</strong> compute Cohen's kappa from the 44/50 raw agreement plus the judge's and human's individual "true rate" marginals (the same arithmetic Exercise 4 has you do by hand) before drawing any conclusion about whether 88% actually means the judge is valid.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: What actually held up</h2>
+  <p>Fact 3's diagnosis correctly identified a Q4 gap (no anomaly cases in the dataset) — the mapping was right, even though its proposed fix ("add more summaries" without saying "of the missing kind") was too vague to fully pass Exercise 6's actual bar. A fair critique isn't just a hunt for flaws: getting the right checklist question with an underspecified fix is a real, partial success, and noticing that distinction — mapped correctly but weakly fixed — is itself part of the skill this chapter is building.</p>
+
+  <h2>Step 4: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 3 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'Never accept a raw agreement percentage without asking for kappa' or 'Check whether a fix names a real statistic, not just an action'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

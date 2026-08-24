@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Evaluation for Everyone — Free, Interactive Evaluation Course</title>
+<meta name="description" content="A free, visual, engineering-first course on measuring whether an LLM system's outputs are actually good: metric validity, golden-set construction, human evaluation, LLM-as-judge design, statistical rigor, task-type evaluation, and evaluation infrastructure.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="#chapters">All Chapters</a>
+      <a href="docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="page">
+    <span class="hero-eyebrow">Free · in progress · open-source by default</span>
+    <h1>Measure whether the model's output is actually good.</h1>
+    <p class="lede">
+      A 13-chapter course on the discipline that starts exactly where a
+      working prompt and a working pipeline stop: metric validity,
+      golden-set and eval-dataset construction, human evaluation and
+      inter-annotator agreement, LLM-as-judge design and bias mitigation,
+      statistical rigor for comparing prompts and models, evaluation by
+      task type (classification, generation/RAG, multi-turn, agents), and
+      evaluation infrastructure -- closing with a capstone that designs a
+      complete evaluation system.
+    </p>
+    <div class="hero-badges">
+      <span>Plain-language first</span>
+      <span>Every practice tied to a real failure mode</span>
+      <span>Zero-cost by default</span>
+      <span>Interview-ready</span>
+    </div>
+    <div class="action-row">
+      <a href="chapters/chapter-01-why-evaluation-is-its-own-discipline/lesson.html" class="btn-primary">Start Chapter 1</a>
+      <a href="#chapters" class="btn-secondary">Browse chapters</a>
+    </div>
+    <div class="hero-stats">
+      <div><strong>1</strong><span>of 13 chapters live</span></div>
+      <div><strong>1</strong><span>of 6 modules started</span></div>
+      <div><strong>0</strong><span>API key required</span></div>
+      <div><strong>0</strong><span>signup required</span></div>
+    </div>
+  </div>
+</section>
+
+<main class="page">
+  <h2>Why This Course Is Different</h2>
+  <div class="feature-grid">
+    <div class="feature-card">
+      <h3>Depth, Not a Re-Introduction</h3>
+      <p>`ai-engineering-for-everyone` Module 3 teaches enough evaluation to ship one pipeline: a golden set, an LLM judge, a regression gate. This course assumes that's already understood, and goes deep on the theory, statistics, and task-type methodology a three-chapter module has no room for.</p>
+    </div>
+    <div class="feature-card">
+      <h3>Statistics, Not Eyeballing Two Numbers</h3>
+      <p>A score moving from 0.81 to 0.78 is either real or sampling noise. No sibling course teaches sample size, confidence intervals, or significance testing for LLM output comparison as a first-class subject -- this one does.</p>
+    </div>
+    <div class="feature-card">
+      <h3>Output Quality, Not Input Quality</h3>
+      <p>`context-engineering-for-everyone` Chapter 12 checks whether the context handed to the model was complete and well-ordered, before the model ever runs. This course checks the other half of the same request: whether what came back out is actually good.</p>
+    </div>
+  </div>
+
+  <section id="chapters" class="course-map" aria-labelledby="chapters-title">
+    <div class="section-heading-row">
+      <div>
+        <span class="section-kicker">Learning path, in progress</span>
+        <h2 id="chapters-title">All Chapters</h2>
+      </div>
+      <a href="docs/curriculum/index.html" class="section-link">Open roadmap</a>
+    </div>
+    <p class="section-intro">
+      Chapter 1 is live end to end -- lesson, quiz, exercises, practice
+      bank, interview prep, and a full graded L1 project -- and is the
+      reference chapter the rest of the course's structure and depth
+      will be built to match. Chapters 2-13 are planned and scaffolded
+      (see the roadmap), completing Module 1 (The Evaluation Mental
+      Model), Module 2 (Building Eval Datasets), Module 3 (LLM-as-Judge
+      in Depth), Module 4 (Statistical Rigor for Evaluation), Module 5
+      (Evaluation by Task Type), and Module 6 (Evaluation Infrastructure
+      and Capstone). The sidebar and this chapter map are connected to
+      the same course data. See
+      <a href="https://github.com/TechNaom/llm-evaluation-for-everyone/blob/main/PROJECT_STATE.md">PROJECT_STATE.md</a>
+      for build history and status.
+    </p>
+    <div id="chapter-map" class="module-list" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="assets/chapters-data.js"></script>
+<script src="assets/progress.js"></script>
+<script src="assets/sidebar.js"></script>
+<script src="assets/home.js"></script>
+</body>
+</html>

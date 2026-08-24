@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Why Evaluation Is Its Own Discipline Interview Questions — LLM Evaluation for Everyone</title>
+<meta name="description" content="Interview questions for Why Evaluation Is Its Own Discipline.">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-01">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="practice/index.html">&larr; Back to practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 1 Interview Questions</span>
+    <span class="reading-time">~18 min</span>
+  </div>
+  <h1>Interview Questions: Why Evaluation Is Its Own Discipline</h1>
+  <p>Grouped by level — beginner, intermediate, senior, architect. Each includes a strong answer, a red flag, a follow-up, and what the question actually proves.</p>
+
+  <div class="lesson-card">
+    <h2>1. (Beginner) What's the difference between a metric being "reliable" and a metric being "valid"?</h2>
+    <p><strong>Strong answer:</strong> Reliable means the metric gives the same score on the same input every time. Valid means the score actually tracks the quality a human would recognize. A metric can be perfectly reliable and almost entirely invalid at once — exact-match scoring on an open-ended generation task returns the same low score every time, consistently, while telling you almost nothing about whether the output is actually good.</p>
+    <p><strong>Red flag:</strong> Treats "the script runs the same way every time" as proof the score means something.</p>
+    <p><strong>Follow-up:</strong> "Give an example of a metric that's valid but not reliable — noisy but roughly on-target."</p>
+    <p><strong>What this proves:</strong> Understands this course's central distinction between two genuinely different properties both casually called "accuracy."</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>2. (Beginner) In the lesson's hook, why did ClaimBrief's outputs score 0% even though most of them were genuinely good summaries?</h2>
+    <p><strong>Strong answer:</strong> The team scored the outputs with exact string matching against a single reference summary, but summarization doesn't have one correct string — a faithful paraphrase is just as correct. Exact match demanded character-for-character identity, which almost never happens even between two equally good summaries.</p>
+    <p><strong>Red flag:</strong> Assumes the 0% score means the model was actually broken, without questioning whether the metric fit the task.</p>
+    <p><strong>Follow-up:</strong> "What would you check before trusting any evaluation score, even one that looks dramatic?"</p>
+    <p><strong>What this proves:</strong> Separates "the number is bad" from "the metric measuring it is wrong for this task."</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>3. (Intermediate) Walk through why a word-overlap metric like a ROUGE-style F1 score is an improvement over exact match, but still isn't enough on its own.</h2>
+    <p><strong>Strong answer:</strong> Word-overlap gives partial credit for shared vocabulary instead of demanding an identical string — real progress. But it still measures shared words, not shared meaning: this chapter's own live example showed a claim with a fabricated hospital-visit detail scoring 0.61, indistinguishable from several genuinely faithful claims in the 0.59-0.80 range, because it reused enough ordinary words to look unremarkable.</p>
+    <p><strong>Red flag:</strong> Treats a higher, more reasonable-looking average score as proof the metric is now valid.</p>
+    <p><strong>Follow-up:</strong> "What would you add to the eval dataset to actually test whether a metric catches a fabrication?"</p>
+    <p><strong>What this proves:</strong> Understands "better than the last metric" and "actually valid" are different claims.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>4. (Intermediate) A teammate says "we switched from exact match to an LLM judge, so our evaluation is solid now." What's the gap in that reasoning?</h2>
+    <p><strong>Strong answer:</strong> An LLM judge is a real improvement, but isn't automatically trustworthy just because it "understands" language better. This chapter's own live judge run scored a claim with a fabricated detail 4 out of 5, and its stated reason never mentioned the fabrication at all — a real miss from an unvalidated judge given no calibration against human labels.</p>
+    <p><strong>Red flag:</strong> Treats "we use an LLM now" as inherently more trustworthy without asking whether it was ever checked against human judgment.</p>
+    <p><strong>Follow-up:</strong> "What's the minimum you'd want to see before trusting an LLM judge with a rollout decision?"</p>
+    <p><strong>What this proves:</strong> Understands judge design and validation is its own discipline, not an automatic upgrade.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>5. (Senior) A team reports "our metric agreed with human reviewers on 89% of examples" and wants to ship based on that number. How do you respond?</h2>
+    <p><strong>Strong answer:</strong> Ask whether that's raw agreement or a chance-corrected statistic like Cohen's kappa — they aren't the same. This chapter's own live example showed 89% raw agreement producing a kappa of 0.00, because the judge almost never varied its verdict, matching a mostly-one-sided human distribution by default rather than by tracking judgment on the cases that mattered.</p>
+    <p><strong>Red flag:</strong> Accepts a raw agreement percentage at face value as sufficient evidence to ship.</p>
+    <p><strong>Follow-up:</strong> "If kappa came back near zero despite high raw agreement, what would you do next before shipping?"</p>
+    <p><strong>What this proves:</strong> Can apply real statistical skepticism instead of repeating back "89% sounds good."</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>6. (Senior) How would you explain to a skeptical engineering manager why "we have an evaluation harness now" doesn't automatically mean it's trustworthy?</h2>
+    <p><strong>Strong answer:</strong> A harness makes evaluation repeatable and automated, not automatically valid. It can run the exact same broken metric a thousand times a day, producing a clean dashboard full of confidently wrong numbers. Trustworthy evaluation requires checking, on purpose, that the metric computes what you actually care about, testing it against cases designed to break it, and measuring — not assuming — agreement with real human judgment.</p>
+    <p><strong>Red flag:</strong> Argues that having any automated evaluation process is sufficient on its own.</p>
+    <p><strong>Follow-up:</strong> "Give a concrete example of a well-built harness running an invalid metric in production."</p>
+    <p><strong>What this proves:</strong> Can communicate the real, structural difference between evaluation infrastructure and evaluation validity.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>7. (Architect) Design an org-wide "metric readiness" gate that any team's evaluation metric must pass before it's trusted for a rollout decision. What does it check, and why?</h2>
+    <p><strong>Strong answer:</strong> Frame the gate around the Metric Validity Checklist as concrete, checkable criteria: a written statement of the target quality property; a precise definition of what the metric computes; an explicit check that the two match; evidence the metric was run against breaking cases (fabrications, edge cases) with results reviewed; and a computed, chance-corrected agreement statistic against a real human-labeled sample with a minimum threshold. Make it a self-attested checklist with evidence, not a subjective sign-off, with a documented exception process for low-stakes uses.</p>
+    <p><strong>Red flag:</strong> Proposes a vague "review board" with no concrete, checkable criteria.</p>
+    <p><strong>Follow-up:</strong> "How would this gate differ for a low-stakes internal tool versus a customer-facing rollout?"</p>
+    <p><strong>What this proves:</strong> Architect-level judgment — turns a mental model into an enforceable, proportionate process.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>8. (Architect) A leadership team asks: "we already have a working evaluation harness from `ai-engineering-for-everyone`'s playbook — isn't our evaluation handled?" How do you explain what that doesn't cover?</h2>
+    <p><strong>Strong answer:</strong> That playbook teaches enough evaluation discipline to ship one pipeline safely — a real, necessary foundation. It doesn't teach the statistical rigor for knowing whether a score delta is real or noise, a developed taxonomy of judge bias beyond a first-pass warning, golden-set sampling methodology, inter-annotator agreement statistics, or task-type-specific methodology. This chapter's own comparison would have passed a basic "harness exists" check while still missing a fabricated detail and resting on an agreement number that fell apart once computed properly.</p>
+    <p><strong>Red flag:</strong> Claims a working harness already covers statistical rigor, judge validation depth, or task-type methodology.</p>
+    <p><strong>Follow-up:</strong> "Where in your org's evaluation process would you insert a metric-validity check, and who owns re-validating it as the model or prompt changes?"</p>
+    <p><strong>What this proves:</strong> Can position this course's discipline correctly relative to its closest neighbor.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="practice/index.html">&larr; Practice Bank</a>
+    <a href="project/index.html">Build the Project &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>
