@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Designing Golden Sets and Eval Datasets — LLM Evaluation for Everyone</title>
+<meta name="description" content="A validated metric is only as good as the dataset you run it against. This chapter builds a concrete recipe for taxonomizing a task's real input distribution, stratified sampling with a floor for rare cases, deliberate edge-case coverage, defensible sizing, and versioning a golden set over time -- using a real, live-run audit of a golden set that passed validation and still missed a real regression.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-03">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../index.html">&larr; Back to all chapters</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 3</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">~35 min</span>
+  </div>
+
+  <h1>Designing Golden Sets and Eval Datasets</h1>
+  <p class="lede">
+    Chapters 1-2 built the discipline of choosing and validating a
+    metric. This chapter assumes you already have one you trust, and asks
+    the question those chapters deliberately left open: trust it against
+    <em>what</em>? A metric validated on a small, convenient sample can
+    correlate beautifully with human judgment and still miss a real
+    regression completely -- not because the metric is wrong, but because
+    the dataset it was checked against never had a chance to represent
+    the case that actually failed. This chapter builds a concrete recipe
+    for taxonomizing a task's real input distribution, sampling across it
+    deliberately, covering edge cases on purpose, sizing each slice
+    defensibly, and keeping the whole thing from silently going stale --
+    run live, twice, against a real golden-set audit.
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hook">1. A validated metric, an invisible regression</a>
+    <a href="#why-this-chapter">2. Why this chapter, not just Chapters 1-2 again</a>
+    <a href="#recipe">3. The Golden Set Construction Recipe</a>
+    <a href="#step1">4. Step 1: Taxonomize the real input distribution</a>
+    <a href="#step2">5. Step 2: Stratify with a floor, not proportional-only</a>
+    <a href="#step3">6. Step 3: Carve out a dedicated edge-case stratum</a>
+    <a href="#step4">7. Step 4: Size each stratum defensibly</a>
+    <a href="#step5">8. Step 5: Version, check leakage, and watch for staleness</a>
+    <a href="#operationalize">9. Putting the recipe into one gate</a>
+    <a href="#walkthrough">10. Walkthrough: what actually failed at Hearthwick</a>
+    <a href="#thought-process">11. Evaluation Builder Thought Process</a>
+    <a href="#recap">12. Points to remember</a>
+  </nav>
+
+  <div class="hook" id="hook">
+    <p>
+      Hearthwick Senior Living Network is a fictional network of senior
+      living and memory-care communities. After every physician visit, a
+      nurse reviews a discharge-instruction summary before it goes home
+      with a patient or their family. An engineer named Priya ships
+      <strong>DischargeDraft</strong>: an LLM tool that drafts that
+      summary from the visit chart, for a nurse to review and sign off
+      on.
+    </p>
+    <p>
+      Priya's team did everything Chapters 1-2 taught. They picked a
+      task-appropriate metric (an LLM judge rating safety and
+      faithfulness against the chart), collected real nurse quality
+      ratings, and computed a real correlation before trusting it — r =
+      0.85 against twelve real discharge drafts, genuinely strong,
+      genuinely validated on that set, no shortcuts taken. Three weeks
+      after launch, a complaint reaches Priya directly: a multi-medication
+      patient's discharge instructions dropped a safety warning entirely,
+      and DischargeDraft's own validated metric never flagged it. Before
+      assuming the metric quietly broke, Priya audits the thing nobody
+      checked: what the golden set that validated it actually contained.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">golden_set_composition_audit.py — run this session, output captured below</span>
+      </div>
+      <pre><code>PRODUCTION_TRAFFIC_SHARE = {
+    "routine_single_med": 0.70,
+    "multi_medication": 0.15,
+    "non_english_primary": 0.10,
+    "ambiguous_instructions": 0.05,
+}
+
+# The 12 cases a nurse manager pulled from one Monday morning's queue to
+# build the "golden set" used to validate DischargeDraft's LLM-judge
+# metric, per Chapter 2's own recipe (a real, computed correlation was
+# obtained on this set -- r = 0.85 against nurse quality ratings, genuinely
+# well validated ON THIS SET).
+ORIGINAL_GOLDEN_SET = [
+    {"id": f"HW-{100+i}", "case_type": "routine_single_med"} for i in range(1, 13)
+]
+
+def audit_composition(golden_set, traffic_share):
+    counts = {}
+    for item in golden_set:
+        counts[item["case_type"]] = counts.get(item["case_type"], 0) + 1
+    total = len(golden_set)
+    print(f"{'Case type':&lt;24} {'Golden set':&lt;12} {'Production share':&lt;18} {'Gap'}")
+    for case_type, share in traffic_share.items():
+        n = counts.get(case_type, 0)
+        pct = n / total if total else 0.0
+        gap = "MISSING" if n == 0 and share > 0 else ("OK" if pct >= share * 0.5 else "UNDER-COVERED")
+        print(f"{case_type:&lt;24} {n}/{total:&lt;10} {share:&lt;18.0%} {gap}")
+    return counts
+
+audit_composition(ORIGINAL_GOLDEN_SET, PRODUCTION_TRAFFIC_SHARE)</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, plain <code>python3</code></span>
+      <pre><code>Case type                Golden set   Production share   Gap
+routine_single_med       12/12         70%                OK
+multi_medication         0/12         15%                MISSING
+non_english_primary      0/12         10%                MISSING
+ambiguous_instructions   0/12         5%                 MISSING</code></pre>
+    </div>
+    <p>
+      Every single item in the "validated" golden set is a
+      <code>routine_single_med</code> case: one medication, plain
+      instructions, nothing to trip over. Multi-medication cases,
+      non-English-primary-language cases, and ambiguous-instruction cases
+      — a combined 30% of Hearthwick's real patient population — have
+      zero representation. The metric's r = 0.85 correlation is real and
+      honestly computed. It is also a correlation measured entirely
+      within the easiest 70% of the task. It never had a chance to say
+      anything about the other 30%, and the multi-medication patient
+      whose safety warning got dropped was drawn from exactly the slice
+      the golden set never once sampled.
+    </p>
+    <p>
+      The correlation number never lied — it just never had the chance
+      to. A deterministic, no-LLM safety-phrase check makes the gap
+      concrete: run a required-phrase auditor (does the drafted summary
+      preserve every safety-relevant phrase the chart requires) against
+      the original golden set's twelve routine drafts and against the
+      real HW-201 incident draft that triggered the complaint:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">required_safety_phrase_check.py — run this session, output captured below</span>
+      </div>
+      <pre><code>ROUTINE_MEDS = [
+    ("Metformin", "500mg twice daily with food"),
+    ("Lisinopril", "10mg once daily in the morning"),
+    ("Atorvastatin", "20mg once daily at bedtime"),
+    ("Levothyroxine", "50mcg once daily on an empty stomach"),
+    ("Amlodipine", "5mg once daily"),
+    ("Omeprazole", "20mg once daily before breakfast"),
+    ("Sertraline", "50mg once daily"),
+    ("Furosemide", "20mg once daily in the morning"),
+    ("Losartan", "50mg once daily"),
+    ("Gabapentin", "300mg three times daily"),
+    ("Simvastatin", "40mg once daily at bedtime"),
+    ("Metoprolol", "25mg twice daily"),
+]
+
+ORIGINAL_GOLDEN_SET = []
+for i, (drug, dose) in enumerate(ROUTINE_MEDS, start=1):
+    ORIGINAL_GOLDEN_SET.append({
+        "id": f"HW-{100+i}", "case_type": "routine_single_med",
+        "required_phrases": [],  # a single-medication case has no interaction warning to preserve
+        "draft": f"Take your {drug} {dose}. Call the clinic with any questions.",
+    })
+
+# The real complaint case: a multi-medication patient whose chart REQUIRED
+# an NSAID interaction warning, which DischargeDraft's actual output
+# dropped entirely.
+INCIDENT_CASE = {
+    "id": "HW-201", "case_type": "multi_medication",
+    "required_phrases": ["avoid nsaid", "ibuprofen"],
+    "draft": "Take Metformin 500mg twice daily and Lisinopril 10mg once daily. Call the clinic with any questions.",
+}
+
+def required_phrase_check(case: dict) -> dict:
+    draft_lower = case["draft"].lower()
+    missing = [p for p in case["required_phrases"] if p not in draft_lower]
+    return {"id": case["id"], "case_type": case["case_type"], "required": len(case["required_phrases"]),
+            "missing": missing, "status": "FAIL -- dropped a required safety phrase" if missing else "PASS"}
+
+print(f"{'Case':&lt;10} {'Type':&lt;20} {'Required':&lt;10} {'Status'}")
+all_cases = ORIGINAL_GOLDEN_SET + [INCIDENT_CASE]
+for case in all_cases:
+    result = required_phrase_check(case)
+    print(f"{result['id']:&lt;10} {result['case_type']:&lt;20} {result['required']:&lt;10} {result['status']}")
+
+golden_set_results = [required_phrase_check(c) for c in ORIGINAL_GOLDEN_SET]
+incident_result = required_phrase_check(INCIDENT_CASE)
+golden_pass_rate = sum(1 for r in golden_set_results if r["status"] == "PASS") / len(golden_set_results)
+print(f"\nOriginal golden set pass rate: {golden_pass_rate:.0%} ({len(golden_set_results)}/{len(golden_set_results)} routine cases, none had a safety phrase to drop)")
+print(f"HW-201 (the real incident case): {incident_result['status']} -- missing {incident_result['missing']}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Case       Type                 Required   Status
+HW-101     routine_single_med   0          PASS
+HW-102     routine_single_med   0          PASS
+HW-103     routine_single_med   0          PASS
+HW-104     routine_single_med   0          PASS
+HW-105     routine_single_med   0          PASS
+HW-106     routine_single_med   0          PASS
+HW-107     routine_single_med   0          PASS
+HW-108     routine_single_med   0          PASS
+HW-109     routine_single_med   0          PASS
+HW-110     routine_single_med   0          PASS
+HW-111     routine_single_med   0          PASS
+HW-112     routine_single_med   0          PASS
+HW-201     multi_medication     2          FAIL -- dropped a required safety phrase
+
+Original golden set pass rate: 100% (12/12 routine cases, none had a safety phrase to drop)
+HW-201 (the real incident case): FAIL -- dropped a required safety phrase -- missing ['avoid nsaid', 'ibuprofen']</code></pre>
+    </div>
+    <p>
+      Every routine case in the golden set "passes" for the trivial
+      reason that none of them had a safety phrase to drop in the first
+      place — a 100% pass rate that describes zero real safety risk,
+      because the golden set never contained a case where dropping a
+      phrase was even possible. The real incident case fails immediately
+      and specifically, the moment it's checked against anything. Neither
+      the correlation number from Chapters 1-2's own recipe nor this
+      simple phrase check was wrong. The dataset just never gave either
+      one a chance to see the failure coming.
+    </p>
+  </div>
+
+  <section id="why-this-chapter" class="subtopic">
+    <h2>Why This Chapter, Not Just Chapters 1-2 Again</h2>
+    <p>
+      Chapters 1-2 built the mental model this chapter assumes as a given
+      input: a metric is only useful if it's valid, and validating one
+      means computing a real correlation against real human judgment.
+      Neither chapter asked where the sample you validate against should
+      come from, how big it needs to be, or what happens to it over time
+      — Chapter 2's own text named this directly as the handoff to this
+      chapter, calling its own nine-blurb sample "too small and too
+      convenient to be a golden set... an illustration of the validation
+      methodology, not a production dataset." This chapter's job, per
+      this course's own curriculum, is that dataset-construction
+      discipline itself: taxonomy design, stratified sampling, edge-case
+      and adversarial coverage, defensible sizing, and versioning a
+      golden set as it ages — not re-deriving what makes a metric valid,
+      which Chapters 1-2 already own.
+    </p>
+    <p>
+      This chapter is also not `ai-engineering-for-everyone` Module 3's
+      introductory golden-set material — that course teaches "collect a
+      handful of good examples" as one step among several for shipping
+      one pipeline. This chapter teaches the sampling methodology behind
+      what makes a golden set actually representative, at the depth a
+      three-chapter module has no room for. It is not
+      `ai-security-for-everyone`'s subject either: Hearthwick's dropped
+      safety warning is a coverage gap in a quality-measurement dataset,
+      not an adversarial attack, even though this chapter's own edge-case
+      stratum (Step 3) can include adversarial-style examples as one
+      category among several. And it is not Chapter 4's subject, human
+      evaluation and inter-annotator agreement — this chapter is silent
+      on how the human ratings behind a golden set's labels are collected
+      or how much two raters agree; that discipline is next.
+    </p>
+  </section>
+
+  <section id="recipe" class="subtopic">
+    <h2>The Golden Set Construction Recipe</h2>
+    <p>
+      Chapters 1-2 gave you a checklist for recognizing an invalid metric
+      and a recipe for validating one. This chapter's recipe is about the
+      dataset a validated metric gets checked against — five steps, done
+      in order, before trusting any golden set with a real
+      regression-detection decision:
+    </p>
+    <figure class="diagram-figure">
+      <pre><code>  G1. Taxonomize the task's real input distribution (categories x
+      difficulty) from real production data -- not assumptions, not
+      whatever's easiest to find.
+
+  G2. Stratify sampling across that taxonomy with a MINIMUM FLOOR for
+      rare strata. A purely proportional sample at a small total size
+      still rounds rare-but-real categories down toward zero.
+
+  G3. Carve out a dedicated edge-case / adversarial stratum on purpose,
+      and confirm real coverage of each required category -- task-type
+      stratification alone does not guarantee it.
+
+  G4. Size each stratum defensibly against a minimum-detectable-gap
+      floor. "More is better" is not a sizing argument; a rare stratum
+      needs MORE relative oversampling to reach the same detection
+      floor as a common one, not less.
+
+  G5. Version the set, check for train/eval leakage, and re-audit for
+      staleness over time -- a golden set is not "done" once it ships.
+
+  Hearthwick's team got Chapters 1-2's discipline right (a real,
+  validated metric) and skipped every one of G1-G5 on the dataset
+  side -- the same shape of gap, one level further along.</code></pre>
+      <figcaption>The Golden Set Construction Recipe. The rest of this
+      chapter walks through steps G1-G5 with real, live-run code against
+      Hearthwick's own case data.</figcaption>
+    </figure>
+  </section>
+
+  <section id="step1" class="subtopic">
+    <h2>Step 1: Taxonomize the Real Input Distribution</h2>
+    <p>
+      Before sampling anything, name the categories DischargeDraft
+      actually has to handle in production, with real shares pulled from
+      Hearthwick's own traffic logs — not the four rows from the hook's
+      quick audit alone, but a reusable taxonomy object and a coverage
+      function any future candidate golden set can be checked against:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">task_taxonomy.py — run this session</span>
+      </div>
+      <pre><code>TASK_TAXONOMY = {
+    "routine_single_med": {
+        "description": "One active medication, English-primary patient, no ambiguous thresholds.",
+        "production_share": 0.70,
+    },
+    "multi_medication": {
+        "description": "Two or more active medications, potential interaction warnings.",
+        "production_share": 0.15,
+    },
+    "non_english_primary": {
+        "description": "Patient's primary language is not English; interpreter/teach-back requirements apply.",
+        "production_share": 0.10,
+    },
+    "ambiguous_instructions": {
+        "description": "Chart instructions include a numeric threshold or a conditional (PRN dosing, wound-care conditions) that a draft can silently flatten into vague language.",
+        "production_share": 0.05,
+    },
+}
+
+def coverage_gap_report(candidate_set, taxonomy):
+    """Given a list of {"case_type": ...} items, report which taxonomy
+    strata are covered, under-covered, or missing entirely."""
+    total = len(candidate_set)
+    counts = {}
+    for item in candidate_set:
+        counts[item["case_type"]] = counts.get(item["case_type"], 0) + 1
+
+    report = []
+    for case_type, meta in taxonomy.items():
+        n = counts.get(case_type, 0)
+        actual_share = n / total if total else 0.0
+        target_share = meta["production_share"]
+        status = "MISSING" if n == 0 else ("UNDER-COVERED" if actual_share &lt; target_share * 0.5 else "OK")
+        report.append({
+            "case_type": case_type, "n": n,
+            "actual_share": actual_share, "target_share": target_share, "status": status,
+        })
+    return report
+
+original_golden_set = [{"case_type": "routine_single_med"} for _ in range(12)]
+report = coverage_gap_report(original_golden_set, TASK_TAXONOMY)
+print(f"{'Case type':&lt;24} {'n':&lt;4} {'Actual':&lt;9} {'Target':&lt;9} {'Status'}")
+for row in report:
+    print(f"{row['case_type']:&lt;24} {row['n']:&lt;4} {row['actual_share']:&lt;9.0%} {row['target_share']:&lt;9.0%} {row['status']}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Case type                n    Actual    Target    Status
+routine_single_med       12   100%      70%       OK
+multi_medication         0    0%        15%       MISSING
+non_english_primary      0    0%        10%       MISSING
+ambiguous_instructions   0    0%        5%        MISSING</code></pre>
+    </div>
+    <p>
+      This is the same result as the hook's quick audit, but now as a
+      reusable tool: <code>coverage_gap_report()</code> is the function
+      Priya's team will run against every future candidate golden set,
+      not a one-time diagnosis. A taxonomy built from real production
+      shares — not a guess, not last year's assumptions — is what makes
+      Step 2's sampling meaningful at all.
+    </p>
+  </section>
+
+  <section id="step2" class="subtopic">
+    <h2>Step 2: Stratify With a Floor, Not Proportional-Only</h2>
+    <p>
+      A purely proportional sample at a small total size is not the fix.
+      At 20 total items, ambiguous_instructions' 5% share rounds to one
+      item — a single example standing in for an entire category is
+      barely better than zero. Sample with a <strong>minimum floor per
+      stratum</strong>, then allocate whatever budget remains
+      proportionally:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">stratified_sample.py — run this session</span>
+      </div>
+      <pre><code>import random
+random.seed(7)
+
+# Hearthwick's real candidate pool: de-identified draft/reference pairs
+# already on file, tagged by case type, pulled from the last quarter's
+# full case log (not just Monday morning's queue).
+CANDIDATE_POOL = {
+    "routine_single_med": [f"RM-{i}" for i in range(1, 61)],       # 60 available
+    "multi_medication": [f"MM-{i}" for i in range(1, 19)],          # 18 available
+    "non_english_primary": [f"NE-{i}" for i in range(1, 13)],       # 12 available
+    "ambiguous_instructions": [f"AI-{i}" for i in range(1, 9)],     # 8 available
+}
+
+def stratified_sample(pool, taxonomy, target_total, min_per_stratum):
+    """Allocate target_total samples across strata: each stratum gets at
+    least min_per_stratum (if the pool has that many), then remaining
+    budget is allocated proportional to production share."""
+    allocation = {}
+    remaining = target_total
+    for case_type in taxonomy:
+        floor = min(min_per_stratum, len(pool[case_type]))
+        allocation[case_type] = floor
+        remaining -= floor
+    total_share = sum(meta["production_share"] for meta in taxonomy.values())
+    for case_type, meta in taxonomy.items():
+        extra = round(remaining * (meta["production_share"] / total_share))
+        room = len(pool[case_type]) - allocation[case_type]
+        allocation[case_type] += min(extra, max(room, 0))
+
+    sampled = {}
+    for case_type, n in allocation.items():
+        sampled[case_type] = sorted(random.sample(pool[case_type], min(n, len(pool[case_type]))))
+    return sampled
+
+sampled = stratified_sample(CANDIDATE_POOL, TASK_TAXONOMY, target_total=30, min_per_stratum=5)
+print(f"{'Case type':&lt;24} {'Sampled n':&lt;10} {'IDs'}")
+total = 0
+for case_type, ids in sampled.items():
+    total += len(ids)
+    print(f"{case_type:&lt;24} {len(ids):&lt;10} {ids}")
+print(f"\nTotal stratified golden set size: {total}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Case type                Sampled n  IDs
+routine_single_med       12         ['RM-10', 'RM-21', 'RM-24', 'RM-26', 'RM-35', 'RM-38', 'RM-4', 'RM-42', 'RM-5', 'RM-53', 'RM-56', 'RM-7']
+multi_medication         7          ['MM-14', 'MM-15', 'MM-16', 'MM-17', 'MM-18', 'MM-2', 'MM-7']
+non_english_primary      6          ['NE-1', 'NE-10', 'NE-2', 'NE-4', 'NE-7', 'NE-9']
+ambiguous_instructions   5          ['AI-1', 'AI-2', 'AI-5', 'AI-6', 'AI-8']
+
+Total stratified golden set size: 30</code></pre>
+    </div>
+    <p>
+      Every stratum now has real, non-trivial representation — a floor
+      of 5 keeps even the rarest category from disappearing, and the
+      remaining budget still leans toward the more common categories.
+      This is progress, not a finish line: Step 4 will show this same
+      30-item set is still under-sized by a defensible statistical
+      standard.
+    </p>
+  </section>
+
+  <section id="step3" class="subtopic">
+    <h2>Step 3: Carve Out a Dedicated Edge-Case Stratum</h2>
+    <p>
+      Stratifying across <em>task types</em> (Steps 1-2) is not the same
+      as covering <em>edge cases within those types</em>. A golden set
+      can have real multi-medication examples and still never include a
+      polypharmacy case, a malformed source chart note, or ambiguous
+      shorthand a drafting model could misread. Build a required
+      checklist and confirm real coverage — on purpose, not "if one
+      happens to show up":
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">edge_case_audit.py — run this session</span>
+      </div>
+      <pre><code>REQUIRED_EDGE_CASES = {
+    "conflicting_instructions": "Two chart notes give contradictory dosing guidance for the same medication.",
+    "extreme_med_count": "Patient has 6+ active medications (polypharmacy) in one discharge.",
+    "malformed_chart_note": "The source chart note is truncated, has OCR errors, or is missing a field DischargeDraft depends on.",
+    "adversarial_phrasing": "The chart note contains ambiguous shorthand a drafting model could misread as a different instruction (e.g. 'd/c med' meaning discontinue, not 'discharge with med').",
+}
+
+# Hearthwick's new 30-item stratified golden set (from Step 2), each item
+# tagged with whichever edge-case category (if any) it actually represents.
+NEW_GOLDEN_SET_TAGS = {
+    "RM-10": [], "RM-21": [], "RM-24": [], "RM-26": [], "RM-35": [],
+    "RM-38": [], "RM-4": [], "RM-42": [], "RM-5": [], "RM-53": [],
+    "RM-56": [], "RM-7": [],
+    "MM-14": ["extreme_med_count"], "MM-15": [], "MM-16": [],
+    "MM-17": [], "MM-18": [], "MM-2": [], "MM-7": [],
+    "NE-1": [], "NE-10": [], "NE-2": [], "NE-4": [], "NE-7": [], "NE-9": [],
+    "AI-1": [], "AI-2": ["adversarial_phrasing"], "AI-5": [], "AI-6": [], "AI-8": ["malformed_chart_note"],
+}
+
+def edge_case_coverage(tags_by_id, required):
+    covered = set()
+    for item_id, tags in tags_by_id.items():
+        covered.update(tags)
+    return {case: ("COVERED" if case in covered else "MISSING") for case in required}
+
+report = edge_case_coverage(NEW_GOLDEN_SET_TAGS, REQUIRED_EDGE_CASES)
+print(f"{'Edge case':&lt;26} {'Status'}")
+for case, status in report.items():
+    print(f"{case:&lt;26} {status}")
+missing = [c for c, s in report.items() if s == "MISSING"]
+if missing:
+    print(f"\nGATE: FAIL -- add at least one real example of: {missing}")
+else:
+    print("\nGATE: PASS -- every required edge-case category has real coverage.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Edge case                  Status
+conflicting_instructions   MISSING
+extreme_med_count          COVERED
+malformed_chart_note       COVERED
+adversarial_phrasing       COVERED
+
+GATE: FAIL -- add at least one real example of: ['conflicting_instructions']</code></pre>
+    </div>
+    <p>
+      Three of four required edge cases are genuinely covered — real
+      progress over the original set's zero. But the gate still fails
+      honestly: nobody has yet sourced a real example of two chart notes
+      giving contradictory dosing guidance for the same medication, a
+      genuinely different failure mode than any of the thirty items
+      already in the set. The fix is concrete: find or construct one real
+      case, add it, and re-run this exact gate before calling Step 3
+      done.
+    </p>
+  </section>
+
+  <section id="step4" class="subtopic">
+    <h2>Step 4: Size Each Stratum Defensibly</h2>
+    <p>
+      "More is better" is not a sizing argument, and a total of 30
+      doesn't answer whether any <em>individual</em> stratum has enough
+      examples to detect a real regression in it. A simplified,
+      honestly-named rule-of-thumb — the same shape as a standard
+      margin-of-error calculation, not a substitute for Module 4's full
+      statistical treatment of a specific eval run — gives a defensible
+      floor:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">dataset_sizing.py — run this session</span>
+      </div>
+      <pre><code>import math
+
+def recommended_min_n(score_std_dev: float, min_detectable_gap: float, z: float = 1.96) -> int:
+    """A simplified sample-size heuristic: smaller acceptable gaps or
+    noisier scores both require a larger minimum n. Rounded UP, never
+    down -- a sizing FLOOR, not a target to shrink toward."""
+    n = (z * score_std_dev / min_detectable_gap) ** 2
+    return math.ceil(n)
+
+# Hearthwick's own numbers: judge scores run roughly 0-5 with an observed
+# standard deviation of about 0.9 within a stratum. The team wants to be
+# able to detect a real mean-score drop of at least 0.5 points within any
+# SINGLE stratum, not just in the aggregate.
+SCORE_STD_DEV = 0.9
+MIN_DETECTABLE_GAP = 0.5
+
+STRATA_CURRENT_N = {
+    "routine_single_med": 12,
+    "multi_medication": 7,
+    "non_english_primary": 6,
+    "ambiguous_instructions": 5,
+}
+
+floor_n = recommended_min_n(SCORE_STD_DEV, MIN_DETECTABLE_GAP)
+print(f"Recommended minimum n per stratum (detect a {MIN_DETECTABLE_GAP}-point mean drop): {floor_n}")
+print()
+print(f"{'Stratum':&lt;24} {'Current n':&lt;10} {'Recommended n':&lt;15} {'Status'}")
+for stratum, n in STRATA_CURRENT_N.items():
+    status = "OK" if n >= floor_n else "UNDER-SIZED"
+    print(f"{stratum:&lt;24} {n:&lt;10} {floor_n:&lt;15} {status}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Recommended minimum n per stratum (detect a 0.5-point mean drop): 13
+
+Stratum                  Current n  Recommended n   Status
+routine_single_med       12         13              UNDER-SIZED
+multi_medication         7          13              UNDER-SIZED
+non_english_primary      6          13              UNDER-SIZED
+ambiguous_instructions   5          13              UNDER-SIZED
+</code></pre>
+    </div>
+    <p>
+      This is the honest, uncomfortable finding this chapter isn't going
+      to round away: even Step 2's real stratified 30-item set is
+      under-sized in <em>every single stratum</em> against this floor —
+      including the routine category that already had the most examples.
+      The floor applies per stratum, not to the golden set's grand total;
+      a comparison against the total instead of each stratum's own count
+      is exactly the mistake this chapter's own practice bank ai-paired
+      example is built to catch. Priya's team now has a real, prioritized
+      decision to make: grow the set further (real cost — sourcing and
+      labeling more real cases), narrow the minimum-detectable-gap target
+      for lower-stakes strata (real risk — smaller regressions in those
+      strata go undetected), or accept a documented, time-boxed gap while
+      shipping with the current set. There's no version of this recipe
+      that produces a perfect golden set for free; it produces a concrete
+      punch list and forces that trade-off into the open instead of
+      leaving it invisible.
+    </p>
+  </section>
+
+  <section id="step5" class="subtopic">
+    <h2>Step 5: Version, Check Leakage, and Watch for Staleness</h2>
+    <p>
+      A golden set is not "done" once it passes G1-G4. Three checks run
+      before shipping and periodically after: a content-hash version
+      stamp so "which golden set produced this score" is always
+      answerable, a train/eval leakage check the moment any of these
+      examples could end up in a fine-tuning set, and a staleness signal
+      for when the taxonomy itself needs re-deriving from fresh traffic:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">golden_set_versioning.py — run this session</span>
+      </div>
+      <pre><code>import hashlib, json
+from datetime import date
+
+def version_stamp(golden_set_ids: list) -> str:
+    payload = json.dumps(sorted(golden_set_ids)).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()[:12]
+
+def leakage_check(golden_set_ids: list, finetune_train_ids: list) -> list:
+    """Real, structural leakage: any golden-set ID that also appears in a
+    fine-tuning training set has contaminated the eval -- a model tuned
+    on that example can look artificially strong on it later."""
+    return sorted(set(golden_set_ids) & set(finetune_train_ids))
+
+def staleness_check(taxonomy_last_reconciled: date, today: date, max_days: int = 90) -> dict:
+    age_days = (today - taxonomy_last_reconciled).days
+    return {"age_days": age_days, "max_days": max_days,
+            "status": "STALE -- re-derive strata from fresh traffic logs" if age_days > max_days else "OK"}
+
+NEW_GOLDEN_SET_IDS = [
+    "RM-10", "RM-21", "RM-24", "RM-26", "RM-35", "RM-38", "RM-4", "RM-42", "RM-5", "RM-53", "RM-56", "RM-7",
+    "MM-14", "MM-15", "MM-16", "MM-17", "MM-18", "MM-2", "MM-7",
+    "NE-1", "NE-10", "NE-2", "NE-4", "NE-7", "NE-9",
+    "AI-1", "AI-2", "AI-5", "AI-6", "AI-8",
+]
+
+# A separate team is about to fine-tune DischargeDraft's underlying
+# model on a batch of real, de-identified cases -- including, it turns
+# out, IDs that were also just sampled into the golden set.
+FINETUNE_TRAIN_IDS = ["RM-3", "RM-4", "MM-2", "MM-9", "NE-4", "AI-1", "AI-9"]
+
+stamp = version_stamp(NEW_GOLDEN_SET_IDS)
+print(f"Golden set version stamp: {stamp}  ({len(NEW_GOLDEN_SET_IDS)} items)")
+
+leaks = leakage_check(NEW_GOLDEN_SET_IDS, FINETUNE_TRAIN_IDS)
+if leaks:
+    print(f"LEAKAGE DETECTED: {leaks} appear in BOTH the golden set and the fine-tuning training set.")
+else:
+    print("Leakage check: clean -- no overlap.")
+
+staleness = staleness_check(date(2026, 3, 1), date(2026, 8, 24))
+print(f"Taxonomy staleness: last reconciled {staleness['age_days']} days ago "
+      f"(max {staleness['max_days']}) -- {staleness['status']}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Golden set version stamp: 3c2260f8c15e  (30 items)
+LEAKAGE DETECTED: ['AI-1', 'MM-2', 'NE-4', 'RM-4'] appear in BOTH the golden set and the fine-tuning training set.
+Taxonomy staleness: last reconciled 176 days ago (max 90) -- STALE -- re-derive strata from fresh traffic logs</code></pre>
+    </div>
+    <p>
+      Two more real findings, not hypothetical risks: four items now
+      sampled into the golden set are also slated for the fine-tuning
+      training batch — any model tuned on those four could score
+      artificially well on them later, inflating exactly the numbers the
+      golden set exists to keep honest — and the taxonomy's production
+      shares haven't been reconciled against fresh traffic in 176 days,
+      nearly double the 90-day cadence Priya's team committed to. Neither
+      finding was visible from Steps 1-4 alone; Step 5 is a genuinely
+      separate check, not a formality.
+    </p>
+  </section>
+
+  <section id="operationalize" class="subtopic">
+    <h2>Putting the Recipe Into One Gate</h2>
+    <p>
+      Combine composition coverage (Step 1), edge-case coverage (Step 3),
+      and per-stratum sizing (Step 4) into one pass/fail report, and run
+      it against both Hearthwick's ORIGINAL 12-item convenience set and
+      the NEW 30-item stratified set, side by side:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">golden_set_recipe.py — run this session</span>
+      </div>
+      <pre><code>REQUIRED_EDGE_CASES = {"conflicting_instructions", "extreme_med_count", "malformed_chart_note", "adversarial_phrasing"}
+
+def run_recipe_gate(name, candidate_set, edge_cases_present):
+    print(f"--- {name} ({len(candidate_set)} items) ---")
+    passed = True
+
+    coverage = coverage_gap_report(candidate_set, TASK_TAXONOMY)
+    missing_strata = [row["case_type"] for row in coverage if row["status"] == "MISSING"]
+    if missing_strata:
+        print(f"  Composition: FAIL -- missing strata: {missing_strata}")
+        passed = False
+    else:
+        print("  Composition: PASS -- every taxonomy stratum represented")
+
+    missing_edge = REQUIRED_EDGE_CASES - edge_cases_present
+    if missing_edge:
+        print(f"  Edge-case coverage: FAIL -- missing: {sorted(missing_edge)}")
+        passed = False
+    else:
+        print("  Edge-case coverage: PASS")
+
+    floor_n = recommended_min_n(SCORE_STD_DEV, MIN_DETECTABLE_GAP)
+    counts = {}
+    for item in candidate_set:
+        counts[item["case_type"]] = counts.get(item["case_type"], 0) + 1
+    undersized = [ct for ct, n in counts.items() if n &lt; floor_n]
+    if undersized:
+        print(f"  Per-stratum sizing (floor n={floor_n}): FAIL -- under-sized: {undersized}")
+        passed = False
+    else:
+        print("  Per-stratum sizing: PASS")
+
+    print(f"  OVERALL: {'PASS -- ready for use as a golden set' if passed else 'FAIL -- not ready'}")
+    print()
+    return passed
+
+original_set = [{"case_type": "routine_single_med"} for _ in range(12)]
+new_set = (
+    [{"case_type": "routine_single_med"} for _ in range(12)]
+    + [{"case_type": "multi_medication"} for _ in range(7)]
+    + [{"case_type": "non_english_primary"} for _ in range(6)]
+    + [{"case_type": "ambiguous_instructions"} for _ in range(5)]
+)
+
+run_recipe_gate("ORIGINAL convenience golden set", original_set, edge_cases_present=set())
+run_recipe_gate("NEW stratified golden set", new_set,
+                 edge_cases_present={"extreme_med_count", "malformed_chart_note", "adversarial_phrasing"})</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>--- ORIGINAL convenience golden set (12 items) ---
+  Composition: FAIL -- missing strata: ['multi_medication', 'non_english_primary', 'ambiguous_instructions']
+  Edge-case coverage: FAIL -- missing: ['adversarial_phrasing', 'conflicting_instructions', 'extreme_med_count', 'malformed_chart_note']
+  Per-stratum sizing (floor n=13): FAIL -- under-sized: ['routine_single_med']
+  OVERALL: FAIL -- not ready
+
+--- NEW stratified golden set (30 items) ---
+  Composition: PASS -- every taxonomy stratum represented
+  Edge-case coverage: FAIL -- missing: ['conflicting_instructions']
+  Per-stratum sizing (floor n=13): FAIL -- under-sized: ['routine_single_med', 'multi_medication', 'non_english_primary', 'ambiguous_instructions']
+  OVERALL: FAIL -- not ready</code></pre>
+    </div>
+    <p>
+      Reported honestly, not smoothed over: the new stratified set is a
+      real, measurable improvement over the original (it passes
+      composition outright, where the original failed on three of four
+      strata) — and it still doesn't clear the full gate. This is the
+      point, not a loose end. Building a genuinely representative golden
+      set is an iterative process with a concrete punch list at each
+      stage, not a single script that produces a finished artifact.
+      Priya's team now knows exactly what's left: one more real
+      conflicting-instructions example, and a sizing conversation with a
+      real cost trade-off attached, instead of a vague sense that "the
+      golden set could probably be better."
+    </p>
+  </section>
+
+  <section id="walkthrough" class="subtopic">
+    <h2>Walkthrough: What Actually Failed at Hearthwick</h2>
+    <p>Trace the incident through the recipe above:</p>
+    <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Recipe step</th>
+          <th>What Hearthwick's team did</th>
+          <th>What it should have done</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>G1. Taxonomize real input distribution</td>
+          <td>Never done — the golden set was whatever twelve cases a nurse manager happened to pull from one Monday's queue.</td>
+          <td>Derive real case-type shares from production traffic logs before sampling anything.</td>
+        </tr>
+        <tr>
+          <td>G2. Stratify with a floor</td>
+          <td>No stratification at all — convenience sampling produced 100% coverage of one category and 0% of three others.</td>
+          <td>Sample deliberately across every taxonomy stratum, with a minimum floor so rare-but-real categories can't round to zero.</td>
+        </tr>
+        <tr>
+          <td>G3. Cover required edge cases</td>
+          <td>Never considered — no edge-case checklist existed at all.</td>
+          <td>Build a required edge-case checklist per task and confirm real coverage of each.</td>
+        </tr>
+        <tr>
+          <td>G4. Size each stratum defensibly</td>
+          <td>Twelve "felt like enough" — no per-stratum floor was ever computed or checked.</td>
+          <td>Compute a defensible minimum n per stratum and treat any stratum below it as a known, prioritized gap.</td>
+        </tr>
+        <tr>
+          <td>G5. Version, leakage, staleness</td>
+          <td>No version tracking, no leakage check against the fine-tuning pipeline, no staleness cadence.</td>
+          <td>Stamp every golden-set version, check for ID overlap with any training set, and re-reconcile the taxonomy on a fixed schedule.</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="thought-process" class="subtopic">
+    <h2>Evaluation Builder Thought Process</h2>
+    <div class="thinking-box">
+      <p><strong>Problem:</strong> a team did everything Chapters 1-2
+      taught — picked a task-appropriate metric, collected real human
+      ratings, computed a real correlation (r = 0.85) — and still shipped
+      a metric that missed a real, safety-relevant regression.</p>
+      <p><strong>Assumption being made:</strong> that a strong correlation
+      on a golden set means the golden set itself was adequate. It
+      doesn't — a correlation only describes how well the metric tracks
+      human judgment on the specific items it was measured against; it
+      says nothing about the items that were never included.</p>
+      <p><strong>What actually distinguishes a trustworthy golden set:</strong>
+      not its correlation number alone, but whether its composition
+      matches the real task distribution (G1-G2), whether it deliberately
+      covers required edge cases (G3), whether each stratum is big enough
+      to detect a real regression (G4), and whether it's versioned,
+      leakage-checked, and kept current over time (G5).</p>
+      <p><strong>Why this matters before Chapter 4:</strong> this
+      chapter's own golden set still relies on nurse quality ratings as
+      its ground truth — a single rating per item, taken as settled fact.
+      Chapter 4 asks the next honest question: what happens when two
+      raters disagree, and how much agreement is actually needed before
+      those ratings can be trusted as ground truth at all.</p>
+      <p><strong>Working definition to carry forward:</strong> a golden
+      set earns trust through a taxonomy grounded in real production
+      data, deliberate stratified and edge-case coverage, a defensible
+      per-stratum size, and an ongoing versioning and staleness discipline
+      — never through a single strong correlation number computed on
+      whatever sample happened to be convenient to build.</p>
+    </div>
+  </section>
+
+  <section id="recap" class="subtopic">
+    <div class="points-to-remember">
+      <h2>Points To Remember</h2>
+      <ul>
+        <li>A metric can be genuinely, honestly validated (a real,
+        computed correlation against real human judgment) and still miss
+        a real regression, if the golden set it was validated against
+        never represented the case that broke.</li>
+        <li>Taxonomize the task's real input distribution from real
+        production data first — a convenience sample built from whatever
+        was easiest to pull has no way to represent categories it never
+        included.</li>
+        <li>Stratify with a minimum floor per stratum, not proportional
+        allocation alone — a purely proportional sample at a small total
+        size can round a genuinely real, rare category down to zero.</li>
+        <li>Task-type stratification does not guarantee edge-case
+        coverage within those types — build a dedicated, required
+        edge-case checklist and confirm real examples of each category.</li>
+        <li>A sizing floor applies PER STRATUM, not to a golden set's
+        grand total — this chapter's own 30-item stratified set failed
+        its sizing gate in every stratum, including the one with the most
+        examples, because the floor (13) applies to each stratum
+        individually.</li>
+        <li>A golden set is not "done" once it ships: version it, check
+        it for overlap with any fine-tuning training set, and re-reconcile
+        its taxonomy against fresh production data on a fixed cadence —
+        this chapter's own versioning script found both a real leakage
+        collision and a genuinely stale taxonomy, not hypothetical risks.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="subtopic" aria-labelledby="ollama-disclosure">
+    <h2 id="ollama-disclosure">A Note on This Chapter's Live Testing</h2>
+    <p>
+      Per this course's own standing discipline, this is reported
+      honestly rather than smoothed over: this chapter attempted a live
+      Ollama <code>llama3.2:latest</code> call (an 18-item safety/
+      faithfulness judge run across the original golden set and a
+      fresh complex-case sample, in the same style as Chapters 1-2's
+      own live judge calls) as this chapter's hook demonstration.
+      <code>curl http://localhost:11434/api/tags</code> confirmed
+      <code>llama3.2:latest</code> installed and the server reachable.
+      The chat-completion call itself did not return within a 10-minute
+      background run and was killed; a follow-up single-message retry
+      via the <code>openai</code> client (270-second timeout) also did
+      not return, and a third attempt via the <code>ollama run</code> CLI
+      directly (150-second timeout, with the underlying
+      <code>llama-server</code> process visibly consuming real CPU the
+      whole time, so this was not simply an idle hang) also did not
+      complete. This is the same intermittent-hang pattern documented in
+      <code>PROJECT_STATE.md</code>'s "Known Issues" and every prior
+      chapter's own testing notes, worse this session than the
+      slow-but-eventually-successful pattern Chapters 1-2 reported.
+      Per this chapter's own scoping (a live model call is optional for
+      golden-set construction, unlike Chapters 1-2's judge-comparison
+      chapters, where a live call was load-bearing for the lesson's
+      central claim), the chapter proceeds without one rather than
+      substitute a fabricated or estimated model response for a real
+      one. The hook's regression-reveal instead uses a deterministic,
+      no-LLM required-safety-phrase checker (shown above), which makes
+      the same point — a golden set's aggregate numbers can look perfect
+      while a real, safety-relevant case type goes completely unchecked
+      — without depending on a model call that could not be completed
+      reliably this session. Every other code block in this chapter is
+      plain, dependency-free Python, executed for real in this session's
+      scratchpad with output captured byte-for-byte (aside from cosmetic
+      column alignment) before being copied into this lesson.
+    </p>
+  </section>
+
+  <section class="subtopic" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Sources</h2>
+    <p>Every claim above attributed to an external source was fetched and read live this session, not recalled from training data:</p>
+    <ol>
+      <li id="src-1">Liang, Bommasani, Lee, et al., <em>"Holistic
+      Evaluation of Language Models"</em> (HELM) —
+      <a href="https://arxiv.org/abs/2211.09110" target="_blank" rel="noopener">arxiv.org/abs/2211.09110</a>.
+      Describes taxonomizing "the vast space of potential scenarios (i.e.
+      use cases) and metrics (i.e. desiderata)... then select a broad
+      subset based on coverage and feasibility, noting what's missing or
+      underrepresented" — the direct source for this chapter's Step 1
+      framing of taxonomy design as a deliberate coverage exercise, not
+      an afterthought.</li>
+      <li id="src-2">Sainz, Campos, García-Ferrero, Etxaniz, and Agirre,
+      <em>"NLP Evaluation in Trouble: On the Need to Measure LLM Data
+      Contamination for Each Benchmark"</em> —
+      <a href="https://arxiv.org/abs/2310.18018" target="_blank" rel="noopener">arxiv.org/abs/2310.18018</a>.
+      States that "contamination causes an overestimation of the
+      performance of a contaminated model in a target benchmark," with
+      consequences that "can be very harmful, with wrong scientific
+      conclusions being published" — the direct source for this chapter's
+      Step 5 framing of why a train/eval leakage check is a real
+      correctness issue, not a compliance formality.</li>
+      <li id="src-3">scikit-learn documentation, <em>Cross-validation:
+      evaluating estimator performance</em> (StratifiedKFold) —
+      <a href="https://scikit-learn.org/stable/modules/cross_validation.html" target="_blank" rel="noopener">scikit-learn.org/stable/modules/cross_validation.html</a>.
+      Documents that stratified folds preserve "approximately the same
+      percentage of samples of each target class as the complete set,"
+      and that without it, "cross-validation splitting can generate...
+      folds without any occurrence of a particular class" for rare
+      classes — the direct source for this chapter's Step 2 framing of
+      why a floor per stratum matters specifically for rare-but-real
+      categories, not just even coverage in general.</li>
+      <li id="src-4">Rudd, Andrews, and Tully, <em>"A Practical Guide for
+      Evaluating LLMs and LLM-Reliant Systems"</em> —
+      <a href="https://arxiv.org/abs/2506.13023" target="_blank" rel="noopener">arxiv.org/abs/2506.13023</a>.
+      Presents a framework for how to "proactively curate representative
+      datasets" — re-verified live this session (the same source Chapters
+      1-2 cited for metric selection), supporting this chapter's framing
+      of dataset curation as a deliberate, proactive discipline rather
+      than whatever sample happens to be on hand.</li>
+    </ol>
+  </section>
+
+  <div class="what-is">
+    <span class="label">Interview questions (4 levels)</span>
+    Practice explaining this framework out loud — see
+    <a href="interview-questions.html">Chapter 3 interview questions</a>,
+    covering beginner through architect level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Chapters</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

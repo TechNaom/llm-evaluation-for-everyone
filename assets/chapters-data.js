@@ -8,9 +8,9 @@
   `examPath`: set it to null until that module's written exam actually
   exists in assessments/written-exams/.
 
-  Chapters 1-2 (Module 1, complete) are live as of this build -- see
-  PROJECT_STATE.md for status. Chapters 3-13 are planned, `.gitkeep`'d,
-  not yet built.
+  Chapters 1-2 (Module 1, complete) and Chapter 3 (Module 2, opening) are
+  live as of this build -- see PROJECT_STATE.md for status. Chapters
+  4-13 are planned, `.gitkeep`'d, not yet built.
 */
 
 window.LEFE_MODULES = [
@@ -44,7 +44,8 @@ window.LEFE_MODULES = [
         id: "chapter-03",
         num: 3,
         title: "Designing Golden Sets and Eval Datasets",
-        description: "Taxonomy design, stratified sampling, edge-case and adversarial coverage, and defensible dataset sizing."
+        description: "Taxonomy design, stratified sampling, edge-case and adversarial coverage, and defensible dataset sizing.",
+        path: "chapters/chapter-03-designing-golden-sets-and-eval-datasets/lesson.html"
       },
       {
         id: "chapter-04",

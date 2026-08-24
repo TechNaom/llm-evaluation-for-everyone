@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Designing Golden Sets and Eval Datasets Exercises — LLM Evaluation for Everyone</title>
+<meta name="description" content="Hands-on exercises for Designing Golden Sets and Eval Datasets.">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-03">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 3 Exercises</span>
+    <span class="reading-time">~40 min, hands-on</span>
+  </div>
+  <h1>Exercises: Designing Golden Sets and Eval Datasets</h1>
+  <p>
+    These exercises use a second scenario, deliberately different from the
+    lesson's Hearthwick Senior Living Network/DischargeDraft hook:
+    <strong>Cragmoor Volunteer Fire Corps</strong>, a fictional volunteer
+    wildland-fire department. After every incident, a battalion chief
+    files a report with the state fire marshal, drafted from radio
+    dispatch logs. <strong>BurnReport</strong> drafts that report
+    automatically, for the chief to review. Applying the Golden Set
+    Construction Recipe to a fresh scenario is the point; recalling the
+    lesson's answers by heart won't get you through these.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Exercise standard</span>
+    Eight tasks total. Five are marked production-gear — composition
+    matching, sizing arithmetic, choosing a real first fix, recipe step
+    assignment, and naming a concrete staleness action, not just concept
+    recall.
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run these</span>
+    Download <code>starter.py</code>, fill in every <code>&#35; TODO</code>,
+    then run <code>python3 starter.py</code> to see an automated score
+    report. Compare against <code>solution.py</code>, which scores a
+    perfect total.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Map failures to recipe steps</h3>
+    <p>Assign the correct Recipe step ID (e.g. <code>G1</code>) to five BurnReport golden-set-construction failures.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Recipe dependency reasoning</h3>
+    <p>For three pairs of recipe-gap conditions, decide whether the first genuinely makes the second more likely, or whether the two are independent.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> <span class="badge-coming-soon">Production-gear</span> Composition matching</h3>
+    <p>Given four BurnReport incident categories and their actual vs. target production shares, decide whether each is adequately covered.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> <span class="badge-coming-soon">Production-gear</span> Sizing arithmetic</h3>
+    <p>Compute a recommended per-stratum minimum n using the lesson's own sizing formula.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> <span class="badge-coming-soon">Production-gear</span> Choosing the right first fix</h3>
+    <p>Pick the correct next step from four options after a golden set fails its edge-case-coverage gate.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">6</span> <span class="badge-coming-soon">Production-gear</span> Recipe step assignment</h3>
+    <p>Name the recipe step most directly missing for three fresh gaps.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">7</span> <span class="badge-coming-soon">Production-gear</span> Concrete staleness action</h3>
+    <p>Name one concrete step (an action plus an artifact or signal) that keeps a golden set from silently going stale.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">8</span> <span class="badge-coming-soon">Production-gear</span> Full-recipe completeness check</h3>
+    <p>Confirm all five recipe steps were at least considered while working through Exercises 1&ndash;7 — the same completeness gate a real team runs before trusting a golden set with a regression-detection decision.</p>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Next: pair with an AI</span>
+    See <a href="ai-paired.html">ai-paired.html</a> — diagnose a fresh
+    scenario yourself first, then critique a plausible-but-flawed
+    AI-generated diagnosis of the same scenario.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

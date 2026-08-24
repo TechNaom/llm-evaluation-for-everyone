@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 3: Practice Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Wickford Maritime Museum's ArtifactBrief golden-set setup yourself, then critique an AI's plausible-but-flawed diagnosis — catching a sample-size argument that treats the whole golden set's total as evidence for a specific rare stratum.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-03">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 3 Practice &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">15 min</span>
+  </div>
+  <h1>One More: Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You worked all eight practice scenarios solo. Here's a ninth, fresh one — <strong>Wickford Maritime Museum</strong> (a fictional regional maritime museum) and its donated-artifact cataloging tool <strong>ArtifactBrief</strong> — diagnosed a second way: by prompting an AI, then reviewing its answer with the same skepticism you'd bring to a coworker's draft before it goes into a board report.</p>
+  </div>
+
+  <h2>Step 1: The prompt</h2>
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>ArtifactBrief drafts catalog-entry descriptions for donated maritime
+artifacts (ship models, logbooks, navigation instruments, photographs),
+for a curator to review before publishing. The team taxonomized the
+collection into those four artifact-type strata and built a stratified
+golden set of 40 items sized proportionally to the collection's real
+composition. The rarest stratum, navigation instruments, makes up 6% of
+the collection and got 3 examples in the golden set. The team ran the
+sizing check using the chapter's own formula with a score standard
+deviation of 0.9 and a minimum-detectable-gap of 0.5, computed a
+recommended floor of 13, and noted "our TOTAL golden set has 40 items,
+comfortably above 13, so we're well past the sizing floor."
+
+Using the Golden Set Construction Recipe (G1: taxonomize, G2: stratify
+with a floor, G3: cover required edge cases, G4: size each stratum
+defensibly, G5: version/leakage/staleness), diagnose the single biggest
+gap and name one concrete fix.</code></pre>
+  </div>
+
+  <h2>Step 2: A plausible AI response</h2>
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>The team applied the sizing formula correctly and the golden set's total
+size (40) is well above the recommended floor of 13, so G4 is
+satisfied. The remaining gap worth flagging is G3: nobody has confirmed
+the golden set covers required edge cases within each artifact type
+(e.g. a damaged or partially-provenanced navigation instrument). Fix:
+build an edge-case checklist per artifact type and confirm at least one
+real example of each.</code></pre>
+  </div>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+      <span class="qa-section-label flags">Flaw — the sizing floor applies PER STRATUM, and the AI's own math compares it against the wrong number</span>
+      <p><strong>What it looks like it does:</strong> "the golden set's total size (40) is well above the recommended floor of 13, so G4 is satisfied" reads as a real, computed comparison — a number checked against a number.</p>
+      <p><strong>What it actually does:</strong> re-read the prompt's own sizing formula section closely: the floor of 13 is the recommended MINIMUM PER STRATUM, needed to detect a real quality drop WITHIN that stratum specifically -- exactly the way this chapter's own lesson used it (checking each individual stratum's count against the floor, not the golden set's grand total). The navigation-instruments stratum has 3 examples, not 40 -- comparing the floor against the golden set's overall size conflates "enough evidence somewhere in the dataset" with "enough evidence about navigation instruments specifically." A model could draft flawless ship-model and logbook entries while badly mangling navigation-instrument entries, and a golden set with only 3 navigation-instrument examples has nowhere near enough power to reliably catch that regression, no matter how large the other three strata are.</p>
+      <p><strong>Why it matters:</strong> this is the exact same shape of error this chapter's own hook was built around -- a number that looks like it settles the question (a total of 40, a floor of 13) without checking whether it's being compared at the right level of granularity. A team that accepts "G4 satisfied" here will keep trusting navigation-instrument scores that no reasonably-sized sample has actually validated.</p>
+      <p><strong>The fix:</strong> compare the recommended floor against EACH stratum's own count, not the golden set's total -- navigation instruments (3 examples) is under-sized against a floor of 13 and needs real additional examples sourced for that specific stratum, independent of how large the other three strata already are.</p>
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'A sizing floor computed per stratum is not satisfied by comparing it against the dataset's grand total'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to Practice Bank</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

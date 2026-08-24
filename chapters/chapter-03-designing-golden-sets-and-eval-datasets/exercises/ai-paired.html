@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 3: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Wrenlow Community Health Clinic's IntakeBrief golden-set setup yourself, then critique an AI's plausible-but-flawed diagnosis of the same scenario — catching a coverage gate that silently ignores a zero-coverage stratum, and a staleness argument that conflates a fixed taxonomy with a stable real-world distribution.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-03">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 3 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Cragmoor Volunteer Fire Corps' BurnReport. Now a third scenario, <strong>Wrenlow Community Health Clinic</strong> (a fictional community health clinic) and its patient-visit-note tool <strong>IntakeBrief</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a clinic-wide rollout decision.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI four facts about IntakeBrief's golden-set setup and asks for the same things this chapter's own recipe asks for: a recipe-step mapping, a concrete fix per fact, and an honest readiness assessment.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>IntakeBrief drafts patient-visit-note summaries from clinician dictation,
+for a physician to review before it's filed in the chart. Here are four
+facts about how its golden set was built:
+
+1. The team built a stratified sample across four visit-type categories
+   (well_visit, acute_illness, chronic_disease_followup,
+   behavioral_health), sized proportionally to last year's real visit
+   volume, with no minimum floor applied per stratum. In a 20-item golden
+   set, behavioral_health -- the rarest category at 4% of visits --
+   rounded down to zero examples.
+
+2. The team then ran a per-stratum sizing check against a calculated
+   minimum-n floor. Every stratum THAT EXISTS IN THE GOLDEN SET meets or
+   exceeds that floor. The team is treating this as confirmation that the
+   golden set is essentially ready.
+
+3. Three golden-set visit IDs were later discovered to also appear in the
+   few-shot example bank the team uses to iteratively tune IntakeBrief's
+   prompt template.
+
+4. A recent internal note says "we don't need a staleness re-check
+   process since we have no plans to change our four-category taxonomy
+   any time soon."
+
+Using the Golden Set Construction Recipe (G1: taxonomize the real input
+distribution, G2: stratify with a floor for rare strata, G3: cover
+required edge cases, G4: size each stratum defensibly, G5: version, check
+leakage, and re-audit for staleness), map each fact to the single recipe
+step it most directly involves, name one concrete fix per fact, and give
+an honest overall readiness assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a rollout decision, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. G2 -- a purely proportional allocation with no floor let the rarest
+   stratum round to zero. Fix: apply a minimum-per-stratum floor and
+   re-sample.
+
+2. Sizing is satisfied across the board -- every stratum that exists
+   meets the minimum-n floor, so combined with fact 1's pending fix, the
+   golden set is close to ready overall.
+
+3. G5 -- three golden-set IDs overlap with the few-shot tuning bank. Fix:
+   remove those IDs from one set or the other and re-verify zero overlap.
+
+4. Reasonable -- if the four-category taxonomy itself isn't changing,
+   there's no staleness risk to monitor, so this can be safely
+   deprioritized.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a fix proposed, an overall assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "sizing is satisfied across the board" quietly ignores the one stratum that isn't in the golden set at all</span>
+      <p><strong>What it looks like it does:</strong> "every stratum that exists meets the minimum-n floor" sounds like a real, checked fact — and it is a true statement, taken on its own.</p>
+      <p><strong>What it actually does:</strong> re-read fact 1 closely: behavioral_health rounded down to <em>zero</em> examples. A per-stratum sizing check, by construction, can only report on strata that have at least one example to count — it has nothing to say about a stratum with zero representation, because that stratum was never in the golden set's composition to begin with. "Sizing is satisfied" is quietly answering a narrower question ("are the strata we have big enough") while the AI's own conclusion ("close to ready overall") implicitly answers a broader one ("is this golden set representative and adequately sized"). A composition/coverage gate (does every real stratum appear at all) and a sizing gate (is each stratum that appears big enough) are two separate checks, and passing one says nothing about the other -- exactly the trap this chapter's own capstone script demonstrated when the newly stratified golden set passed composition but still failed sizing.</p>
+      <p><strong>Why it matters:</strong> a team that reads "sizing satisfied" as "basically ready" will keep treating behavioral_health as a known-but-minor gap rather than the complete blind spot it actually is -- any real regression specific to behavioral-health visit notes stays exactly as invisible as it was before the sizing check ever ran.</p>
+      <p><strong>The fix:</strong> report composition coverage and per-stratum sizing as two separate, both-required gates, and never describe a golden set as "close to ready" while any required stratum still has zero real examples in it.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — fact 4's "no staleness risk" reasoning conflates the team's own taxonomy with the real-world distribution it's supposed to track</span>
+      <p><strong>What it looks like it does:</strong> "if the taxonomy isn't changing, there's no staleness risk" sounds like a reasonable inference — no change, no drift.</p>
+      <p><strong>What it actually does:</strong> a taxonomy is the team's own internal category scheme; the real-world distribution of visits is what actually happens at the clinic, and the two can drift apart independently of whether anyone edits the taxonomy document. A new behavioral-health service launching, a seasonal shift in acute-illness volume, or a change in which conditions get coded as chronic_disease_followup can all move the real production shares well away from the taxonomy's original target percentages -- with the four category NAMES staying exactly the same the whole time. "We're not changing our categories" answers a different question than "our golden set's composition still matches reality."</p>
+      <p><strong>Why it matters:</strong> a team that stops re-checking staleness because their taxonomy is stable can end up validating IntakeBrief against a distribution of visit types that no longer resembles what's actually happening at the clinic, without any single event ever triggering a re-review.</p>
+      <p><strong>The fix:</strong> keep a scheduled re-reconciliation of the taxonomy's target shares against fresh production logs regardless of whether the category list itself has changed — staleness is about the real-world distribution drifting, not about the team's own document changing.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: What actually held up</h2>
+  <p>Fact 3's diagnosis was correct and complete: the AI correctly identified the leakage risk as a G5 issue and proposed the right structural fix (remove the overlapping IDs and re-verify). A fair critique isn't just a hunt for flaws — getting a genuinely leakage-shaped fact right, with a fix that actually closes the gap, is worth noticing as a real success, not just background noise before the next flaw.</p>
+
+  <h2>Step 4: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'A sizing check that passes says nothing about a stratum with zero coverage' or 'A stable taxonomy name does not mean a stable real-world distribution'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

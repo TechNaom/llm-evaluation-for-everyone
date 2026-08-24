@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Designing Golden Sets and Eval Datasets Interview Questions — LLM Evaluation for Everyone</title>
+<meta name="description" content="Interview questions for Designing Golden Sets and Eval Datasets.">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-03">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="practice/index.html">&larr; Back to practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 3 Interview Questions</span>
+    <span class="reading-time">~18 min</span>
+  </div>
+  <h1>Interview Questions: Designing Golden Sets and Eval Datasets</h1>
+  <p>Grouped by level — beginner, intermediate, senior, architect. Each includes a strong answer, a red flag, a follow-up, and what the question actually proves.</p>
+
+  <div class="lesson-card">
+    <h2>1. (Beginner) A teammate says "our metric correlated at r = 0.85 with human ratings, so our evaluation is solid." What question would you ask first?</h2>
+    <p><strong>Strong answer:</strong> What was that correlation computed against? This chapter's own example showed a real, honestly-computed r = 0.85 that still missed a real, safety-relevant regression, because the golden set behind that number was 12/12 routine cases with zero representation of three real case types making up 30% of production traffic. A strong correlation only describes how well a metric tracks human judgment on the specific items it was measured against — it says nothing about the cases that were never included.</p>
+    <p><strong>Red flag:</strong> Treats a correlation number as sufficient evidence on its own, without asking what dataset produced it.</p>
+    <p><strong>Follow-up:</strong> "How would you check whether that golden set actually represents your real task distribution?"</p>
+    <p><strong>What this proves:</strong> Separates "the metric is valid" from "the dataset it was validated against is representative."</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>2. (Beginner) Why isn't "we have 30 examples now instead of 12" enough to call a golden set fixed?</h2>
+    <p><strong>Strong answer:</strong> Total size alone says nothing about composition. This chapter's own 30-item stratified set passed its composition check but still failed its edge-case-coverage check and its per-stratum sizing check, including in the largest stratum. More examples only help if they're distributed across what the task actually needs covered.</p>
+    <p><strong>Red flag:</strong> Equates "more examples" with "better golden set" without checking composition, edge-case coverage, or per-stratum sizing.</p>
+    <p><strong>Follow-up:</strong> "What would you check besides total count before calling a golden set ready?"</p>
+    <p><strong>What this proves:</strong> Understands that dataset quality is multi-dimensional, not a single number.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>3. (Intermediate) Walk through how you'd build a golden set for a new LLM feature from scratch.</h2>
+    <p><strong>Strong answer:</strong> Taxonomize the task's real input distribution from actual production data. Stratify sampling across it with a minimum floor per stratum. Build a required edge-case/adversarial checklist and confirm real coverage. Size each stratum against a defensible minimum-n floor for the smallest quality difference you want to detect. Version the set, check for training-data overlap, and set a re-reconciliation cadence.</p>
+    <p><strong>Red flag:</strong> Describes "collect a bunch of good examples" without naming taxonomy, stratification, edge cases, sizing, or versioning as distinct steps.</p>
+    <p><strong>Follow-up:</strong> "Which of those steps would you prioritize first if you only had budget for two?"</p>
+    <p><strong>What this proves:</strong> Can operationalize "build a golden set" into a concrete, ordered, repeatable procedure.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>4. (Intermediate) A stratified sample allocated proportionally to production traffic still let a rare category round to zero examples. What went wrong, and how do you fix it?</h2>
+    <p><strong>Strong answer:</strong> Pure proportional allocation at a small total size mathematically rounds small shares toward zero. The fix is a minimum floor per stratum: allocate a fixed minimum to every required stratum first, then distribute remaining budget proportionally to production share.</p>
+    <p><strong>Red flag:</strong> Proposes simply increasing the total sample size without addressing the allocation rule itself.</p>
+    <p><strong>Follow-up:</strong> "How would you decide what the minimum floor should be for a given stratum?"</p>
+    <p><strong>What this proves:</strong> Understands stratified sampling as a two-part decision, not just a total-size number.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>5. (Senior) Your team's golden set passes every check you've built except one edge-case category is still missing. Ship now, or wait?</h2>
+    <p><strong>Strong answer:</strong> Depends on what that edge case represents and the cost of sourcing a real example versus a time-boxed known gap. The wrong answer is either extreme: automatically blocking regardless of stakes, or silently shipping without documenting what's still unverified. Report the gap explicitly, make the trade-off visible, and set a deadline for closing it.</p>
+    <p><strong>Red flag:</strong> Treats "ship" and "wait" as the only two options, without considering a documented, time-boxed gap as a real third path.</p>
+    <p><strong>Follow-up:</strong> "How would your answer change if the missing edge case were the exact failure mode that caused a prior incident?"</p>
+    <p><strong>What this proves:</strong> Balances coverage completeness against real shipping pressure without pretending either doesn't matter.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>6. (Senior) How would you explain to a skeptical engineering lead why a fine-tuning/eval leakage check matters, in one clear example?</h2>
+    <p><strong>Strong answer:</strong> If an example lives in both your fine-tuning training set and your evaluation golden set, a model tuned on it can perform artificially well during evaluation just from having already seen it. This chapter's own versioning script found four real ID collisions between a 30-item golden set and a fine-tuning batch — any score computed on that golden set would be inflated by exactly those four items.</p>
+    <p><strong>Red flag:</strong> Treats leakage as a theoretical concern rather than a concrete, checkable structural property (ID overlap).</p>
+    <p><strong>Follow-up:</strong> "What would you do if you found leakage in a golden set that's already been used to make three past ship/no-ship decisions?"</p>
+    <p><strong>What this proves:</strong> Can translate an abstract methodology concern into a specific, checkable mechanism.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>7. (Architect) Design a golden-set governance standard for an organization maintaining a dozen different LLM features, each with its own golden set.</h2>
+    <p><strong>Strong answer:</strong> Require, per feature: a documented taxonomy re-derived on a fixed cadence; a stratified sampling policy with an explicit minimum floor per stratum; a required edge-case checklist with a pass/fail gate; a documented per-stratum sizing floor with under-sized strata tracked as known gaps; a version stamp on every revision, a mandatory leakage check before any training-data use, and an automatic staleness flag past the reconciliation cadence. Make it self-attested with evidence attached, with a lighter-weight path for low-stakes features.</p>
+    <p><strong>Red flag:</strong> Proposes a single fixed golden-set size as an org-wide default regardless of task complexity, or no re-reconciliation cadence.</p>
+    <p><strong>Follow-up:</strong> "How would this standard change for a feature where a single missed edge case has caused a real incident before?"</p>
+    <p><strong>What this proves:</strong> Architect-level judgment — turns the recipe into an enforceable, proportionate, org-wide process.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>8. (Architect) A stakeholder says "our golden set passed every check the last time we reviewed it, six months ago — we're covered." What's the gap?</h2>
+    <p><strong>Strong answer:</strong> A golden set's composition is only as current as the production distribution it represents. If real usage has shifted since the last review, the taxonomy's target shares can drift out of sync with reality even though every file-level check would still report "pass" if naively re-run. This chapter's own Step 5 staleness check exists precisely to catch this with a fixed re-reconciliation cadence, independent of whether anyone remembers to ask. "Passed once" answers whether the golden set was representative then, not whether it still is.</p>
+    <p><strong>Red flag:</strong> Treats a past passing review as a permanent guarantee with no re-reconciliation trigger tied to real distribution drift.</p>
+    <p><strong>Follow-up:</strong> "What signal in your production traffic would tell you a golden set needs re-reconciliation right now?"</p>
+    <p><strong>What this proves:</strong> Understands golden-set representativeness as time-bound evidence, not a one-time certificate.</p>
+  </div>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Ground every answer in a specific, computed number from this chapter's own results (the 30% coverage gap, the sizing floor of 13, the 4-item leakage collision, the 176-day staleness), not just the word "representative."</li>
+    <li>For senior/architect questions, always distinguish "passed a check once" from "still representative right now."</li>
+    <li>If you're new to engineering interviews: it's fine to start by naming the taxonomy first, then asking whether the sample actually covers it — the same order this chapter's recipe uses.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

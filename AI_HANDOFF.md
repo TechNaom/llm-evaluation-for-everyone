@@ -59,11 +59,12 @@ auth error — neither a content problem). It built Discovery
 (`docs/curriculum/CURRICULUM_MAP.md` + `docs/curriculum/index.html`),
 the full repository scaffold (13 chapter directories under `chapters/`,
 `templates/`, `assessments/`, `.github/`, root docs), **Chapter 1 ("Why
-Evaluation Is Its Own Discipline")**, and now **Chapter 2 ("Metrics
-That Measure What You Think They Measure") built and live, closing
-Module 1**. On each resumption, everything already on disk was verified
-present and correct (by full read where content correctness mattered,
-not just `ls`/`find`) before continuing, not redone.
+Evaluation Is Its Own Discipline")**, **Chapter 2 ("Metrics That
+Measure What You Think They Measure"), closing Module 1**, and now
+**Chapter 3 ("Designing Golden Sets and Eval Datasets") built and live,
+opening Module 2**. On each resumption, everything already on disk was
+verified present and correct (by full read where content correctness
+mattered, not just `ls`/`find`) before continuing, not redone.
 
 - Directory skeleton (`.gitkeep` in every not-yet-built chapter
   directory from the start — the bootstrap bug found in prior sibling
@@ -137,6 +138,39 @@ not just `ls`/`find`) before continuing, not redone.
   `quality-audits/chapter-02-audit.md`'s "L1-project-timing decision"
   for the full reasoning and the running convention it sets for future
   modules.
+- **Chapter 3 ("Designing Golden Sets and Eval Datasets") is built and
+  live, opening Module 2**. See `quality-audits/chapter-03-audit.md`.
+  Hook: Hearthwick Senior Living Network's DischargeDraft, whose team did
+  everything Chapters 1-2 taught correctly (a task-appropriate LLM-judge
+  metric, real nurse ratings, a real computed correlation, r = 0.85) and
+  still shipped a safety-relevant regression, because their 12-item
+  golden set was 100% routine single-medication cases with zero coverage
+  of the 30% of real traffic (multi-medication, non-English-primary,
+  ambiguous-instruction cases) the failure came from. Builds the
+  five-step **Golden Set Construction Recipe** (taxonomize the real
+  input distribution; stratify with a floor per stratum; carve out a
+  dedicated edge-case stratum; size each stratum against a
+  minimum-detectable-gap floor; version, check leakage, and watch for
+  staleness). Runs 8 real, executed code blocks: a composition audit, a
+  deterministic (no-LLM) required-safety-phrase checker, a reusable
+  taxonomy/coverage tool, a stratified sampler with a minimum-floor
+  allocation rule, an edge-case coverage gate, a per-stratum sizing
+  calculator, a versioning/leakage/staleness script, and a combined
+  recipe-gate capstone — honestly reported as still FAILING the full
+  gate even after real improvement, not engineered toward a tidy
+  ending. **A live Ollama call was attempted and genuinely failed this
+  session** after three separate, well-budgeted attempts (a worse
+  instance of the intermittent-hang pattern below) — disclosed directly
+  in `lesson.html`'s own "A Note on This Chapter's Live Testing" section
+  and `quality-audits/chapter-03-audit.md`; the hook's live-code
+  requirement was satisfied instead with the deterministic safety-phrase
+  checker. 8 exercises (Cragmoor Volunteer Fire Corps/BurnReport), 8
+  practice scenarios, two `ai-paired.html` pages, 8 interview questions,
+  and a real quiz. **No project shipped** — the curriculum map's L2
+  project needs both this chapter's dataset-construction discipline AND
+  Chapter 4's human-evaluation/agreement discipline to be complete, so it
+  ships after Chapter 4 as the map states; see
+  `quality-audits/chapter-03-audit.md`'s "Project-timing decision."
 
 ## Naming conventions
 
@@ -163,16 +197,21 @@ not just `ls`/`find`) before continuing, not redone.
   courses referenced a different repo, but `python-for-everyone` is now
   the canonical structural template for this and future courses, being
   the ecosystem's deepest build to date).
-- Don't assume Ollama's `/api/chat` endpoint will respond quickly.
-  `/api/tags` responded normally this session (`llama3.2:latest`
-  installed). A first `/api/chat` call did not return within a
-  2-minute foreground timeout; re-run in the background with no fixed
-  timeout, it completed in roughly 90 seconds. This is the same
-  intermittent slow-first-call pattern every sibling TechNaom course has
-  independently reported in this sandbox. Budget for a background run
-  with a generous (2+ minute) timeout for any future live capture, and
-  disclose honestly whatever actually happens — don't round to "it's
-  fixed now" or "it's always slow."
+- Don't assume Ollama's `/api/chat` endpoint will respond quickly, or
+  that it will respond AT ALL. `/api/tags` responded normally every
+  session so far (`llama3.2:latest` installed, server reachable). Actual
+  inference calls have ranged from "slow but succeeds" (Chapters 1-2:
+  90 seconds to ~2 minutes on a background retry) to "genuinely fails"
+  (Chapter 3: three separate attempts — a 10+ minute backgrounded script,
+  a 280-second single-call retry, and a 150-second CLI call during which
+  `llama-server` was confirmed actively using 100% CPU — all failed to
+  return a response). Budget for a background run with a generous (2+
+  minute, ideally longer) timeout for any future live capture, have a
+  real fallback plan (a deterministic, disclosed substitute, as Chapter
+  3 used) for when it doesn't come back at all, and disclose honestly
+  whatever actually happens — don't round to "it's fixed now," "it's
+  always slow," or silently retry until it happens to work without
+  recording the failed attempts.
 - Every code example — every metric implementation, judge call,
   statistical computation, evaluation harness — must be run for real
   before being written into a lesson. A claimed number that wasn't
@@ -198,68 +237,85 @@ not just `ls`/`find`) before continuing, not redone.
   restarted from scratch, exactly the discipline `context-engineering-
   for-everyone` Sessions 7 and 9 modeled for the same situation.
 - **Check every fictional org against the running exclusion list before
-  naming a new one.** See `quality-audits/chapter-01-audit.md` for the
-  current, full list (13 orgs, checked against every sibling repo's own
-  compiled exclusion list — 2 real collisions were found and fixed
+  naming a new one.** See `quality-audits/chapter-03-audit.md` for the
+  current, full, running list (36 orgs across Chapters 1-3, checked
+  against every sibling repo's own compiled exclusion list — the
+  original 2 real collisions from Chapter 1 were found and fixed
   mid-session: Thornbury→Corvasse, Kestrel→Talbrook, Wrenfield→Ashmere,
-  Brindlewood→Millhaven, Hollowmere→Frostgate). Any future chapter
-  should extend this list, not restart it.
+  Brindlewood→Millhaven, Hollowmere→Frostgate; zero collisions found in
+  Chapters 2-3). Any future chapter should extend this list, not restart
+  it.
 - **State explicitly, in each new chapter's own lesson text, what it is
   NOT re-teaching** from `ai-engineering-for-everyone`,
   `context-engineering-for-everyone`, or `ai-security-for-everyone`
   wherever its subject sits close to theirs — Chapter 1 modeled this
   directly in its "Why This Course Exists" section.
 
-## Current task: Chapter 3
+## Current task: Chapter 4
 
-**Build Chapter 3 — "Designing Golden Sets and Eval Datasets" — opening
-Module 2.**
+**Build Chapter 4 — "Human Evaluation and Inter-Annotator Agreement" —
+closing Module 2, and opening the L2 Assisted project's scaffold.**
 
 Full detail is in `PROJECT_STATE.md`'s "Next Recommended Task" section;
 summarized here:
 
-- Uses Chapters 1-2's validated-metric mental model as a given input —
-  Module 1 already established *that* a metric must be valid and *how*
-  to validate one against human judgment. Chapter 3's own job (per the
-  curriculum map's Module 2 outcome "design a stratified, sized eval
-  dataset") is a different discipline: given a metric you already
-  trust, how do you build the dataset you run it against — taxonomy
-  design, stratified sampling, edge-case/adversarial coverage, and
-  defensible sizing. Chapter 2's own lesson text names this handoff
-  directly (its nine-blurb sample was "too small and too convenient" to
-  be a real golden set).
-- Needs a fresh fictional org (check the 24-org exclusion list in
-  `quality-audits/chapter-02-audit.md` first, and re-avoid "Corrigan,"
+- Uses Chapter 3's golden-set-construction discipline as a given input —
+  Chapter 3 already established *how* to build a representative dataset
+  (taxonomy, stratified sampling, edge-case coverage, sizing,
+  versioning). Chapter 4's own job (per the curriculum map's Module 2
+  outcome "run a human evaluation process and measure agreement") is a
+  different discipline: rater guidelines, rater calibration, and
+  inter-annotator agreement statistics — not re-deriving dataset
+  construction. Chapter 3's own lesson text names this handoff directly
+  ("this chapter's own golden set still relies on nurse quality ratings
+  as its ground truth... Chapter 4 asks the next honest question: what
+  happens when two raters disagree").
+- Needs a fresh fictional org (check the 36-org exclusion list in
+  `quality-audits/chapter-03-audit.md` first, and re-avoid "Corrigan,"
   "Thistledown," and "Larkhollow," confirmed used in sibling repos)
-  whose hook is a dataset-construction gap, not a metric-choice gap — a
-  team with a valid, well-correlated metric whose eval dataset itself is
-  unrepresentative (all-easy-cases, no edge cases, too small a sample),
-  so a real regression is invisible until it's already shipped.
-- A live Ollama call is optional for this chapter (dataset construction
-  isn't inherently model-calling the way Chapters 1-2's judge
-  comparisons were) — if included, budget for the documented
-  intermittent-hang pattern; if not included, say so explicitly in the
-  quality audit rather than silently dropping the live-testing
-  disclosure section both prior chapters included.
-- Build the same file structure Chapters 1-2 used: `lesson.html`,
+  whose hook is a rating-process gap, not a dataset-construction gap — a
+  team with a well-built, representative golden set (Chapter 3's own
+  discipline applied correctly) whose human ratings come from an
+  uncalibrated single rater with no written guidelines and no agreement
+  check, so biased or noisy ground truth goes undetected.
+- A live Ollama call is optional here too — if included, budget
+  generously and expect the documented intermittent-hang pattern
+  (Chapter 3's own session saw three separate well-budgeted attempts
+  genuinely fail to return a response; re-check Ollama fresh rather than
+  assume either outcome generalizes); if not included, say so explicitly
+  in the quality audit rather than silently dropping the live-testing
+  disclosure section every prior chapter has included.
+- Build the same file structure Chapters 1-3 used: `lesson.html`,
   `quiz.html`, `interview-questions.md`+`.html`, `practice/`
   (`README.md`, `starter.py`, `solution.py`, `index.html`,
   `ai-paired.html`), `exercises/` (`README.md`, `starter.py`,
-  `solution.py`, `index.html`, `ai-paired.html`). No `project/` unless
-  Chapter 3's own material is judged sufficient to support one early
-  (apply the same test Chapters 1-2 used) — the curriculum map's L2
-  project ships after Chapter 4, judge layer by Chapter 6.
+  `solution.py`, `index.html`, `ai-paired.html`). **This chapter DOES
+  need a `project/`**: the curriculum map's L2 Assisted project ships
+  after Chapter 4 (golden set + calibrated judge for a provided
+  pipeline, partial scaffold, judge layer added later by Chapter 6) —
+  Chapter 4 is the first chapter with both halves of the golden-set
+  story (construction + human ratings) in place, so the project's
+  golden-set-and-ratings portion should ship here, scaffolded to leave
+  room for Chapter 6 to add judge calibration on top. Document this
+  scoping decision explicitly in this chapter's own quality audit, the
+  way Chapters 2 and 3 each documented their own project-timing
+  reasoning.
 - Update registration in the same session: `assets/chapters-data.js`
-  (Chapter 3's `path`), root `index.html` (hero-stats "3 of 13"),
-  `docs/curriculum/index.html` (Chapter 3's card "Live", Module 2's
-  feature card updated).
+  (Chapter 4's `path`), root `index.html` (hero-stats "4 of 13," Module 2
+  marked complete), `docs/curriculum/index.html` (Chapter 4's card
+  "Live", Module 2's feature card updated from "In Progress" to
+  "Complete").
 - Run `scripts/local_check.sh` clean before committing.
 
 ## Next task after that
 
-Chapter 4, "Human Evaluation and Inter-Annotator Agreement," closing
-Module 2 and opening the L2 Assisted project's scaffold — not started,
-no detail worked out yet. Do not build ahead of Chapter 3.
+Chapter 5, "Designing and Validating an LLM Judge," opening Module 3
+(LLM-as-Judge in Depth) — not started, no detail worked out yet. Do not
+build ahead of Chapter 4. Note: Chapter 5 is expected to have a
+load-bearing live-model dependency (unlike Chapters 3-4's optional live
+calls), so budget real session time for Ollama testing and have a
+disclosed fallback plan ready given Chapter 3's own session saw a
+genuine, multi-attempt live-call failure.
 
 ## Important architectural decisions (see PROJECT_STATE.md for full detail)
 
