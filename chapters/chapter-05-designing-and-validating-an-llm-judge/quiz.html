@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Designing and Validating an LLM Judge Quiz — LLM Evaluation for Everyone</title>
+<meta name="description" content="Interactive quiz for Designing and Validating an LLM Judge.">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-05" data-chapter-id="chapter-05">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Chapter 5 Quiz</span>
+  <h1>Designing and Validating an LLM Judge</h1>
+  <p>Fill in each blank, then check your answers. A perfect score marks this chapter complete.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> Pikeshire's deployed vague-prompt judge's raw exact agreement with human gold labels was 5/10, but its Pearson r came out to only ______.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="0.156,.156" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> The Step J1 specificity check found the deployed prompt named ______ of the 2 required criteria, versus 2/2 for the rubric-grounded rewrite.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="0,zero,0/2" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> After rebuilding the judge prompt with concrete scoring anchors, Pearson r against human gold nearly quadrupled from 0.156 to ______.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="0.593,.593" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> Despite the correlation gain, the rebuilt judge's raw exact agreement actually went DOWN, from 5/10 to ______.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="4/10,4,40%" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> The Step J4 self-consistency check found ______ of the 4 sampled items showed a same-item, same-prompt range of 2+ points across three repeated calls.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="2/4,2,50%" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> On item PIK-109, three repeated calls to the SAME rubric-grounded judge prompt produced the scores 3, 2, then ______, landing closest to the human gold score only on the last run.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="1,one" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> The Step J5 bias preview found the deployed judge's scores were the only one of three raters whose correlation with draft length was ______ (positive/negative), the direction real verbosity bias would predict.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="positive" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> On the combined recipe gate, the NEW judge process passed 4 of the 5 J1-J5 steps, failing only ______ -- flagged as a preview, not yet mitigated, which is Chapter 6's job.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="J5,j5" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      Perfect score. Chapter complete.
+    </div>
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

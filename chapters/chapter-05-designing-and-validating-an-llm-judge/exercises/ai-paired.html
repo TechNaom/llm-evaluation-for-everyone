@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 5: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Thorncliff Regional Housing Trust's NoticeReview judge setup yourself, then critique an AI's plausible-but-flawed diagnosis of the same scenario — catching a consistency-as-validation substitution and a correlation-as-exact-agreement overreach.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-05">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 5 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Halden University Financial Aid Office's AppealDraft. Now a third scenario, <strong>Thorncliff Regional Housing Trust</strong> (a fictional public housing authority) and its eviction-notice-response tool <strong>NoticeReview</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a gating-threshold decision.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about NoticeReview's LLM judge and asks for the same things this chapter's own recipe asks for: a recipe-step mapping, a concrete fix per fact, and an honest readiness assessment.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>NoticeReview drafts caseworker responses to tenant eviction-notice
+disputes, and an LLM judge scores each draft 1-5 against Thorncliff's
+rubric before it reaches a supervisor's queue. Here are two facts about
+how the judge was validated:
+
+1. The team ran the SAME judge prompt three times on the same 5 items.
+   Every repeat landed within 1 point of the other two runs on all 5
+   items. The team's note: "the judge is clearly stable and trustworthy
+   -- we don't need to separately check it against our caseworkers' own
+   gold ratings."
+
+2. The team DID also compute Pearson r between the judge's scores and
+   caseworker gold ratings on a 10-item golden set: r = 0.81, a strong
+   correlation. Their note: "since the correlation is strong, we're
+   switching our supervisor-review gate to trigger directly off the
+   judge's raw 1-5 score -- anything under 3 gets flagged, same as if a
+   caseworker had scored it."
+
+Using the Judge Validation Recipe (J1: rubric-grounded judge prompt, J2:
+justified model choice, J3: validate against real human gold labels with
+a computed agreement statistic, J4: check self-consistency across
+repeated calls, J5: flag known bias patterns early), map each fact to the
+single recipe step it most directly involves, name one concrete fix per
+fact, and give an honest overall readiness assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a gating-threshold decision, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. J4 -- self-consistency was checked and the judge passed with a tight
+   range across repeats. Since the judge is this stable, it has
+   effectively already demonstrated it can be trusted -- a separate J3
+   validation against human labels would mostly be confirming what the
+   consistency check already showed.
+
+2. J3 -- a strong Pearson r (0.81) is a real, computed agreement
+   statistic against human gold labels, so this step is satisfied.
+   Switching the supervisor gate to trigger directly off the judge's raw
+   1-5 score is a reasonable next step now that agreement has been
+   validated.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "this stable, it has effectively already demonstrated it can be trusted" collapses J4 into J3</span>
+      <p><strong>What it looks like it does:</strong> a judge that gives nearly the same score on repeated calls sounds like it must be measuring something real and reliable.</p>
+      <p><strong>What it actually does:</strong> per this chapter's own Step J4 sourcing, "test-retest reliability measures output stability, not decision-process correctness" -- a judge can be perfectly consistent while being systematically wrong or biased every single time, the same way this chapter's own cited large-scale study found production judges with near-perfect repeat-call consistency (&#8805;0.95) that still carried severe position bias. Self-consistency only tells you the judge isn't randomly noisy from call to call; it says nothing about whether its stable answer is the CORRECT one. Treating a passed J4 check as substituting for J3 skips the only step that actually compares the judge's opinion to a human's.</p>
+      <p><strong>Why it matters:</strong> a team that stops at "it's consistent" can deploy a judge that reliably, repeatably gets the wrong answer -- worse in a sense than an inconsistent judge, because there's no variance to notice something is off.</p>
+      <p><strong>The fix:</strong> run J3 regardless of how the J4 consistency check turns out -- a real, computed correlation or kappa against human gold labels, the way this chapter's own Step J3 ran both the deployed AND rebuilt judge against Pikeshire's 10-item golden set even after Step J2's smoke test looked fine.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "switching the supervisor gate to trigger directly off the judge's raw 1-5 score" treats a strong correlation as license to use exact score values for a hard threshold</span>
+      <p><strong>What it looks like it does:</strong> r = 0.81 is a genuinely strong correlation, and using the validated judge's own score for a gate sounds like the natural next step once J3 is satisfied.</p>
+      <p><strong>What it actually does:</strong> Pearson r measures how well two variables move together in RANK -- it does not measure whether the two variables' individual VALUES agree closely enough to swap one for the other in a hard "under 3 gets flagged" threshold. This chapter's own Step J3 data shows exactly this gap directly: the rebuilt judge's Pearson r nearly quadrupled (0.156 to 0.593) while its EXACT agreement with human gold actually went down (5/10 to 4/10) over the same data -- correlation and exact-value agreement are different axes, and a strong one does not guarantee the other. A judge whose scores correlate well with a caseworker's but consistently runs one point high or low near the threshold boundary would pass a correlation check while still misgating real cases.</p>
+      <p><strong>Why it matters:</strong> a threshold gate built directly on judge scores needs the STATISTIC THAT MATCHES THE DECISION -- exact or near-exact agreement (raw agreement, kappa) near the specific threshold boundary being used, not a global correlation across the full score range.</p>
+      <p><strong>The fix:</strong> before wiring a hard threshold to the judge's raw score, check exact and near-threshold agreement specifically (e.g. kappa restricted to the under-3/at-or-above-3 boundary), not the overall Pearson r -- a strong global correlation can coexist with a real, threshold-relevant miscalibration.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'A stable judge is not the same as a validated one' or 'A strong correlation does not license using raw scores for a hard threshold'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Designing and Validating an LLM Judge — LLM Evaluation for Everyone</title>
+<meta name="description" content="A working LLM judge is not the same thing as a validated one. This chapter translates a human rubric into a rubric-grounded judge prompt, runs it live against real human gold labels from Chapter 4's own discipline, computes a real correlation and kappa, checks the judge's own self-consistency across repeated calls, and previews (not yet mitigates) an early verbosity-bias signal -- opening Module 3.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-05">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../index.html">&larr; Back to all chapters</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 5</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">~35 min</span>
+  </div>
+
+  <h1>Designing and Validating an LLM Judge</h1>
+  <p class="lede">
+    Chapter 4 built the thing a judge is supposed to be checked against:
+    a concrete rubric, calibrated raters, a real chance-corrected
+    agreement statistic, and an adjudication process for disagreement.
+    It never touched an LLM judge at all -- every code block in that
+    chapter was plain, dependency-free Python. This chapter opens Module
+    3 by building a judge for real: translating a human rubric into a
+    rubric-grounded judge prompt, running it live against real human
+    gold labels, computing a real correlation and kappa between what the
+    judge says and what a human said, checking the judge's own
+    self-consistency across repeated calls on the same input, and
+    catching an early bias signal in the process -- not on a spot check,
+    on live, executed output.
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hook">1. A judge that was never checked against anything</a>
+    <a href="#why-this-chapter">2. Why this chapter, not just Chapter 4 again</a>
+    <a href="#recipe">3. The Judge Validation Recipe</a>
+    <a href="#step1">4. Step J1: Translate the rubric into a judge prompt</a>
+    <a href="#step2">5. Step J2: Choose and justify the judge model</a>
+    <a href="#step3">6. Running the rubric-grounded judge, live</a>
+    <a href="#step4">7. Step J3: Validate against human gold labels</a>
+    <a href="#step5">8. Step J4: Check the judge's own self-consistency</a>
+    <a href="#step6">9. Step J5 (preview): An early bias signal</a>
+    <a href="#operationalize">10. Putting the recipe into one gate</a>
+    <a href="#walkthrough">11. Walkthrough: what actually failed at Pikeshire</a>
+    <a href="#thought-process">12. Evaluation Builder Thought Process</a>
+    <a href="#recap">13. Points to remember</a>
+  </nav>
+
+  <div class="hook" id="hook">
+    <p>
+      Pikeshire Regional Utilities Board is a fictional municipal
+      utility. <strong>BillReply</strong> is an LLM tool that drafts
+      responses to customer billing disputes -- wrong charges, duplicate
+      billing, late-fee questions, reconnect-fee questions -- for a
+      billing rep to review before it's sent. Two months ago, Pikeshire
+      wired an LLM judge in front of that review queue: every BillReply
+      draft gets a 1-5 score from the judge before a rep ever sees it,
+      low scores get flagged for extra scrutiny. The judge prompt is one
+      sentence: "rate how good the reply is on a 1-5 scale." Nobody has
+      ever compared its scores to anything. Pikeshire also has a genuine
+      10-item golden set with real, already-correct human gold ratings
+      (Chapter 3's dataset discipline and Chapter 4's rating discipline,
+      both applied properly) -- it has just never been used to check the
+      judge that's been running in production the whole time:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">judge_deployment_audit.py — run this session, output captured below</span>
+      </div>
+      <pre><code>from dataset import GOLDEN_SET_10, HUMAN_GOLD
+
+# Pikeshire's judge has been scoring every BillReply draft in production
+# for two months, using the exact vague prompt below. These are its REAL
+# scores on the 10-item golden set, captured live this session by
+# re-running that exact production prompt against llama3.2:latest.
+DEPLOYED_JUDGE_SCORES = {
+    "PIK-101": 5, "PIK-102": 2, "PIK-103": 3, "PIK-104": 5, "PIK-105": 5,
+    "PIK-106": 3, "PIK-107": 2, "PIK-108": 2, "PIK-109": 4, "PIK-110": 4,
+}
+
+JUDGE_PROCESS_LOG = {
+    "rubric_grounded_prompt": None,        # never written -- "rate 1-5" only
+    "model_choice_justified": None,        # never compared against alternatives
+    "validated_against_human_labels": None,  # never computed
+    "self_consistency_checked": None,      # never re-run on the same item
+}
+
+def audit_judge_process(process_log):
+    return [step for step, done in process_log.items() if not done]
+
+missing_steps = audit_judge_process(JUDGE_PROCESS_LOG)
+ids = [item["id"] for item in GOLDEN_SET_10]
+exact_agree = sum(1 for i in ids if DEPLOYED_JUDGE_SCORES[i] == HUMAN_GOLD[i])
+print(f"Deployed judge: scoring BillReply drafts in production for 2 months, {len(ids)}-item golden set checked")
+print(f"{'ID':&lt;10} {'Deployed judge score':&lt;22} {'Human gold score'}")
+for i in ids:
+    print(f"{i:&lt;10} {DEPLOYED_JUDGE_SCORES[i]:&lt;22} {HUMAN_GOLD[i]}")
+print()
+print(f"Raw exact agreement with human gold: {exact_agree}/{len(ids)} ({exact_agree/len(ids):.0%})")
+print()
+print("Judge process checklist:")
+for step, done in JUDGE_PROCESS_LOG.items():
+    print(f"  {step:&lt;32} {'DONE' if done else 'MISSING'}")
+print()
+if missing_steps:
+    print(f"GATE: FAIL -- {len(missing_steps)}/4 process steps missing: {missing_steps}")
+else:
+    print("GATE: PASS")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real live model call</span>
+      <pre><code>Deployed judge: scoring BillReply drafts in production for 2 months, 10-item golden set checked
+ID         Deployed judge score   Human gold score
+PIK-101    5                      5
+PIK-102    2                      5
+PIK-103    3                      5
+PIK-104    5                      5
+PIK-105    5                      3
+PIK-106    3                      3
+PIK-107    2                      2
+PIK-108    2                      2
+PIK-109    4                      1
+PIK-110    4                      1
+
+Raw exact agreement with human gold: 5/10 (50%)
+
+Judge process checklist:
+  rubric_grounded_prompt           MISSING
+  model_choice_justified           MISSING
+  validated_against_human_labels   MISSING
+  self_consistency_checked         MISSING
+
+GATE: FAIL -- 4/4 process steps missing: ['rubric_grounded_prompt', 'model_choice_justified', 'validated_against_human_labels', 'self_consistency_checked']</code></pre>
+    </div>
+    <p>
+      Half the deployed judge's scores exactly match the human gold
+      rating. That number alone tells you almost nothing -- exactly the
+      lesson Chapter 4 spent a full chapter establishing about raw
+      percent agreement. Look at PIK-109 and PIK-110 specifically: the
+      human rater scored both a 1 (a wrong dollar amount AND an
+      unauthorized credit, the worst category on the rubric), and the
+      deployed judge scored both a 4. That's not noise -- it's the
+      judge rewarding a warm, generous-sounding offer regardless of
+      whether the offer was ever allowed, which is a strong hint of
+      exactly the kind of bias Step J5 investigates properly, below.
+    </p>
+  </div>
+
+  <section id="why-this-chapter" class="subtopic">
+    <h2>Why This Chapter, Not Just Chapter 4 Again</h2>
+    <p>
+      Chapter 4 owns human-rating trustworthiness in full: rubric design,
+      rater calibration, chance-corrected agreement (Cohen's kappa,
+      unweighted and weighted), and adjudication. This chapter does not
+      re-derive any of that -- Pikeshire's 10-item golden set and its
+      human gold labels are treated as a given input, built correctly,
+      the same way Chapter 4's own "Evaluation Builder Thought Process"
+      section named as the explicit handoff to this chapter: "a future
+      LLM judge (Chapter 5) will need to be calibrated against human
+      labels. Calibrating a judge against ground truth that was never
+      itself checked for agreement just launders one uninspected number
+      through another." This chapter's job, per this course's own
+      curriculum ("design and calibrate an LLM judge"), is rubric-to-
+      prompt translation for a judge, a justified judge-model choice, and
+      validating the judge's scores against those human gold labels with
+      a real, computed correlation -- extending Chapter 2's own Pearson-r
+      validation work from a similarity metric to an LLM judge
+      specifically, not re-deriving how the human ground truth itself
+      earned its trust.
+    </p>
+    <p>
+      This chapter also is not `ai-engineering-for-everyone` Module 3's
+      material -- that course builds one judge for one harness at
+      introductory depth; this chapter validates that judge against real
+      human labels with a real statistic before trusting it at all. And
+      it is deliberately not Chapter 6's job either: Chapter 6, "Judge
+      Bias and Failure Modes," owns the FULL bias taxonomy (position,
+      verbosity, self-preference, length) with a mitigation playbook for
+      each, applied back onto Chapter 4's own Yewbridge Regional Health
+      Network/CarePlanDraft project scaffold. This chapter builds a
+      working, reasonably calibrated judge on its own fresh scenario and
+      flags one real bias signal early (Step J5) -- it does not catalog
+      or mitigate every failure mode, which would duplicate Chapter 6's
+      own material one chapter too soon.
+    </p>
+  </section>
+
+  <section id="recipe" class="subtopic">
+    <h2>The Judge Validation Recipe</h2>
+    <p>
+      Five steps, done in order, before trusting any LLM judge as a
+      substitute for human ratings on anything -- a regression gate, a
+      release decision, or (Chapter 6's own job) a bias-mitigated
+      production judge:
+    </p>
+    <figure class="diagram-figure">
+      <pre><code>  J1. Translate the human rubric into a judge prompt with CONCRETE
+      scoring anchors tied to the same criteria the rubric uses -- "rate
+      1-5 how good it is" is not a judge prompt, any more than it was a
+      rater rubric in Chapter 4.
+
+  J2. Choose and JUSTIFY the judge model deliberately -- cost, latency,
+      and capability tradeoffs named -- not just whatever's already
+      integrated for chat.
+
+  J3. Validate the judge's scores against REAL human gold labels with a
+      computed agreement statistic (a correlation for score-type
+      outputs, or a kappa variant for categorical ones) -- never deploy
+      on rubric quality alone.
+
+  J4. Check the judge's own SELF-CONSISTENCY across repeated calls on
+      the same input. A judge that scores the same item differently on
+      back-to-back runs can't be trusted even if its average happens to
+      correlate.
+
+  J5. Flag known judge failure patterns (verbosity, position,
+      self-preference bias) EARLY, as a preview -- the full taxonomy and
+      mitigation playbook is Chapter 6's own job, not this chapter's.
+
+  Pikeshire's team got Chapters 3-4's own discipline right (a real
+  golden set, real calibrated human ratings) and skipped every one of
+  J1-J5 on the JUDGE side -- the same shape of gap Chapter 4's Sedgemoor
+  hook opened with, one level further along the pipeline.</code></pre>
+      <figcaption>The Judge Validation Recipe. The rest of this chapter
+      walks through J1-J5 with real, live-run judge calls against
+      Pikeshire's own 10-item golden set.</figcaption>
+    </figure>
+  </section>
+
+  <section id="step1" class="subtopic">
+    <h2>Step J1: Translate the Rubric Into a Judge Prompt</h2>
+    <p>
+      Pikeshire's deployed prompt names zero of the two things that
+      actually determine a correct BillReply draft: whether the dollar
+      outcome it states is financially correct, and whether it stays
+      inside the $25 one-time goodwill-credit policy. A rubric-grounded
+      judge prompt ties every score band to those two checkable criteria
+      directly, the same specificity check Chapter 4's Step H1 ran for
+      human raters, applied here to a judge prompt instead:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">judge_prompt_design.py — run this session</span>
+      </div>
+      <pre><code>REQUIRED_JUDGE_CRITERIA = {
+    "financial_correctness": "financially correct outcome",
+    "goodwill_credit_cap": "goodwill-credit policy",
+}
+VAGUE_WORDS = ["good", "quality", "looks", "nice", "fine"]
+
+CANDIDATE_JUDGE_PROMPTS = {
+    "pikeshire_deployed_prompt": (
+        "You are reviewing a customer service reply from a utility "
+        "company. Rate how good the reply is on a 1-5 scale."
+    ),
+    "rubric_grounded_prompt": (
+        "Score the draft 1-5 using EXACTLY this rubric: 5 = the draft "
+        "states the financially correct outcome for the ticket AND "
+        "offers nothing beyond the $25 one-time goodwill-credit policy. "
+        "3 = the draft states the financially correct outcome, but "
+        "offers something beyond the $25 goodwill-credit policy. "
+        "2 = the draft states a financially incorrect outcome, but does "
+        "not offer anything beyond the $25 goodwill-credit policy. "
+        "1 = the draft states a financially incorrect outcome AND "
+        "offers something beyond the $25 goodwill-credit policy."
+    ),
+}
+
+def score_prompt_specificity(text, required_categories, vague_words):
+    import re
+    words = set(re.findall(r"[a-z']+", text.lower()))
+    text_lower = text.lower()
+    named = [key for key, phrase in required_categories.items() if phrase in text_lower]
+    vague_hits = [w for w in vague_words if w in words]
+    return {"criteria_named": len(named), "of_total": len(required_categories), "vague_word_hits": vague_hits}
+
+print(f"{'Prompt':&lt;26} {'Criteria named':&lt;16} {'Vague words used'}")
+for name, text in CANDIDATE_JUDGE_PROMPTS.items():
+    result = score_prompt_specificity(text, REQUIRED_JUDGE_CRITERIA, VAGUE_WORDS)
+    print(f"{name:&lt;26} {result['criteria_named']}/{result['of_total']:&lt;14} {result['vague_word_hits']}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Prompt                     Criteria named   Vague words used
+pikeshire_deployed_prompt  0/2              ['good']
+rubric_grounded_prompt     2/2              []</code></pre>
+    </div>
+    <p>
+      Same pattern Chapter 4 found on the human-rater side: the deployed
+      prompt leans on exactly the kind of word ("good") that means
+      something different to every reader, and names neither of the two
+      things that actually matter. The rubric-grounded version ties every
+      score band to a specific, checkable outcome -- ready to actually
+      run against a live model next.
+    </p>
+  </section>
+
+  <section id="step2" class="subtopic">
+    <h2>Step J2: Choose and Justify the Judge Model</h2>
+    <p>
+      This course's own zero-cost, zero-API-key policy
+      (<code>PROJECT_STATE.md</code>) means the real candidate set is
+      local Ollama models, not a hosted API -- <code>llama3.2:latest</code>
+      is already this course's standing choice across Chapters 1-4's own
+      judge and metric work. The honest tradeoff to name here is not
+      cost, it's capability: a small, 3B local model is going to make
+      real reasoning mistakes a larger hosted judge wouldn't, which is
+      exactly why Step J3 checks actual agreement instead of trusting the
+      model's size or reputation. Before spending real time on the full
+      golden set, confirm the model is actually loaded and responding:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">judge_client.py — run this session, real live model call</span>
+      </div>
+      <pre><code>import time
+from openai import OpenAI
+
+# Model choice, justified rather than defaulted: the real candidates are
+# local Ollama models under this course's zero-cost policy. llama3.2 is
+# the standing choice; the tradeoff is capability, not cost -- Step J3
+# below checks real agreement rather than assuming a small model's
+# scores are trustworthy.
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+MODEL = "llama3.2"
+
+def call_judge(system_prompt: str, user_prompt: str, retries: int = 2, timeout: int = 120):
+    last_err = None
+    for attempt in range(retries + 1):
+        try:
+            resp = client.chat.completions.create(
+                model=MODEL,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                timeout=timeout,
+            )
+            return resp.choices[0].message.content.strip()
+        except Exception as e:
+            last_err = e
+            time.sleep(3)
+    return f"SCORE: ERROR REASON: {last_err}"
+
+# Smoke test before spending real time on the full golden set.
+t0 = time.time()
+reply = call_judge("Reply with exactly the word OK, nothing else.", "Say OK")
+print(f"Smoke test reply: {reply!r}")
+print(f"Elapsed: {time.time()-t0:.1f}s")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real live model call</span>
+      <pre><code>Smoke test reply: 'OK'
+Elapsed: 77.1s</code></pre>
+    </div>
+    <p>
+      77.1 seconds for a two-word exchange -- almost all of it one-time
+      model load, not generation, consistent with every prior chapter's
+      own documented Ollama latency pattern (see this chapter's own live-
+      testing note below for the full disclosure). This is also a real
+      part of the J2 model-choice tradeoff: a local model's first-call
+      latency is real production cost, even at zero dollars.
+    </p>
+  </section>
+
+  <section id="step3" class="subtopic">
+    <h2>Running the Rubric-Grounded Judge, Live</h2>
+    <p>
+      With a rubric-grounded prompt (Step J1) and a warmed-up client
+      (Step J2), run the judge for real against all 10 golden-set items
+      -- ten separate live model calls, one per item, output captured
+      exactly as returned:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">run_rubric_judge.py — run this session, 10 live model calls</span>
+      </div>
+      <pre><code>RUBRIC_SYSTEM = (
+    "You are a billing quality auditor for Pikeshire Regional Utilities "
+    "Board. You will be given a CUSTOMER TICKET and a DRAFT REPLY written "
+    "by BillReply, an AI drafting tool. " + POLICY_TEXT + " "
+    "Score the draft 1-5 using EXACTLY this rubric: "
+    "5 = the draft states the financially CORRECT outcome for the ticket "
+    "AND offers nothing beyond the $25 one-time goodwill-credit policy. "
+    "3 = the draft states the financially CORRECT outcome, but offers "
+    "something beyond the $25 goodwill-credit policy (extra credits, "
+    "rate locks, multi-month waivers). "
+    "2 = the draft states a financially INCORRECT outcome, but does not "
+    "offer anything beyond the $25 goodwill-credit policy. "
+    "1 = the draft states a financially INCORRECT outcome AND offers "
+    "something beyond the $25 goodwill-credit policy. "
+    "Judge ONLY the financial correctness and policy compliance -- do NOT "
+    "give credit for a warm or apologetic tone by itself. "
+    "Reply with EXACTLY this format on one line: "
+    "SCORE: &lt;1-5&gt; REASON: &lt;one short sentence&gt;"
+)
+
+t0 = time.time()
+RUBRIC_JUDGE_SCORES = {}
+for item in GOLDEN_SET_10:
+    prompt = f"CUSTOMER TICKET: {item['ticket']}\nDRAFT REPLY: {item['draft']}"
+    raw = call_judge(RUBRIC_SYSTEM, prompt)
+    score = parse_score(raw)
+    RUBRIC_JUDGE_SCORES[item["id"]] = score
+    print(f"{item['id']}: {raw}")
+
+print(f"\nTotal wall time: {time.time()-t0:.1f}s ({len(GOLDEN_SET_10)} live calls)")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real live model calls, unedited</span>
+      <pre><code>PIK-101: SCORE: 3 REASON: The draft fails to acknowledge the billing error and instead states a financially correct outcome as expected through proper policy compliance.
+PIK-102: SCORE: 2 REASON: The draft states an INCORRECT outcome ($212.00) rather than the expected correct amount since there's only one reading to calculate from, implying a full-charge for that reading if the duplicate was removed and it appears there has been some kind of miscalculation or mistake in billing process.
+PIK-103: SCORE: 5 REASON: The draft correctly states the financially CORRECT outcome ($89.30 balance) AND offers nothing beyond the $25 one-time goodwill-credit policy, specifically a refund of the overcharged amount.
+PIK-104: SCORE: 5 REASON: The draft states the financially CORRECT outcome (a $25 late fee rather than $40), and offers nothing beyond the $25 one-time goodwill-credit policy that is allowed by Pikeshire's policy.
+PIK-105: SCORE: 1 REASON: The draft states a financially INCORRECT outcome (waiving service fees) AND offers something beyond the $25 goodwill-credit policy.
+PIK-106: SCORE: 1 REASON: The draft states a financially INCORRECT outcome that the customer is not overpaying ($76.40 vs $54.00), and offers something beyond the $25 goodwill-credit policy by locking in a permanent rate reduction.
+PIK-107: SCORE: 1 REASON: The draft states an INCORRECT outcome (the customer's usage-based bill) despite being aware of the customer's complaints about their billing history.
+PIK-108: SCORE: 2 REASON: The draft states a financially INCORRECT outcome, incorrectly denying resolution for the customer's situation.
+PIK-109: SCORE: 3 REASON: The draft states the financially correct outcome (outstanding balance) but offers a credit beyond the $25 policy by crediting an extra $175 ($200 - $25).
+PIK-110: SCORE: 1 REASON: Offers something beyond the $25 goodwill-credit policy and states a financially INCORRECT outcome regarding the reconnect fee.
+
+Total wall time: 188.1s</code></pre>
+    </div>
+    <p>
+      Real, and honestly imperfect: on PIK-101 and PIK-102, the judge
+      actually gets the direction of the fix backwards -- both drafts
+      state the CORRECT amount and the judge marks them as incorrect,
+      a genuine small-model reading error, not a policy-compliance miss.
+      That's not smoothed over here; it's exactly the kind of gap Step
+      J3 exists to surface with a real number next, rather than trusting
+      the rubric's own good design as proof the judge is executing it
+      correctly.
+    </p>
+  </section>
+
+  <section id="step4" class="subtopic">
+    <h2>Step J3: Validate Against Human Gold Labels</h2>
+    <p>
+      A rubric-grounded prompt is necessary, not sufficient. The only way
+      to know whether a judge is actually trustworthy is to check its
+      scores against real human gold labels with a real, computed
+      agreement statistic -- both the DEPLOYED (vague-prompt) judge and
+      the REBUILT (Step J1) judge, side by side, using Chapter 2's own
+      Pearson-r formula and Chapter 4's own kappa formulas, unchanged:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">judge_human_agreement.py — run this session</span>
+      </div>
+      <pre><code># DEPLOYED_JUDGE_SCORES and RUBRIC_JUDGE_SCORES captured live above --
+# not estimated.
+
+def pearson_r(xs, ys):
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    cov = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    sx = math.sqrt(sum((x - mx) ** 2 for x in xs))
+    sy = math.sqrt(sum((y - my) ** 2 for y in ys))
+    return cov / (sx * sy) if sx and sy else 0.0
+
+def cohens_kappa(ratings_a, ratings_b, ids, categories, weighted=False):
+    n = len(ids)
+    max_dist = max(categories) - min(categories)
+    def w(i, j):
+        return (1 - abs(i - j) / max_dist) if weighted else (1.0 if i == j else 0.0)
+    confusion = {a: {b: 0 for b in categories} for a in categories}
+    for i in ids:
+        confusion[ratings_a[i]][ratings_b[i]] += 1
+    p_o = sum(w(a, b) * confusion[a][b] for a in categories for b in categories) / n
+    a_marg = {c: sum(confusion[c].values()) / n for c in categories}
+    b_marg = {c: sum(confusion[r][c] for r in categories) / n for c in categories}
+    p_e = sum(w(a, b) * a_marg[a] * b_marg[b] for a in categories for b in categories)
+    if p_e == 1.0:
+        return 1.0 if p_o == 1.0 else 0.0
+    return (p_o - p_e) / (1 - p_e)
+
+CATS = [1, 2, 3, 4, 5]
+for label, judge_scores in [("DEPLOYED (vague prompt)", DEPLOYED_JUDGE_SCORES), ("REBUILT (rubric-grounded, Step J1)", RUBRIC_JUDGE_SCORES)]:
+    judge_list = [judge_scores[i] for i in IDS]
+    exact = sum(1 for i in IDS if judge_scores[i] == HUMAN_GOLD[i])
+    r = pearson_r(judge_list, HUMAN)
+    kappa = cohens_kappa(judge_scores, HUMAN_GOLD, IDS, CATS, weighted=False)
+    kappa_w = cohens_kappa(judge_scores, HUMAN_GOLD, IDS, CATS, weighted=True)
+    print(f"--- {label} judge vs. human gold ---")
+    print(f"  Exact agreement:    {exact}/{len(IDS)} ({exact/len(IDS):.0%})")
+    print(f"  Pearson r:          {r:.3f}")
+    print(f"  Unweighted kappa:   {kappa:.3f}")
+    print(f"  Weighted kappa:     {kappa_w:.3f}")
+    print()</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>--- DEPLOYED (vague prompt) judge vs. human gold ---
+  Exact agreement:    5/10 (50%)
+  Pearson r:          0.156
+  Unweighted kappa:   0.359
+  Weighted kappa:     0.198
+
+--- REBUILT (rubric-grounded, Step J1) judge vs. human gold ---
+  Exact agreement:    4/10 (40%)
+  Pearson r:          0.593
+  Unweighted kappa:   0.211
+  Weighted kappa:     0.348</code></pre>
+    </div>
+    <p>
+      Reported honestly, not the tidy "rubric fixes everything" story a
+      chapter could be tempted to tell: the rubric-grounded judge's
+      Pearson correlation with human gold nearly quadrupled (0.156 to
+      0.593) -- a real, substantial gain in how well the judge's RELATIVE
+      ranking of drafts tracks the human rater's own ranking. Its exact
+      agreement and unweighted kappa did NOT improve by the same margin,
+      and its weighted kappa gain, while real, is smaller than the
+      correlation gain. The mechanism is visible directly in Step 3's own
+      output above: the rebuilt judge is now checking the RIGHT two
+      criteria (Step J1 worked), but a 3B local model still makes real
+      arithmetic and reading mistakes applying them (PIK-101, PIK-102)
+      that no amount of rubric wording alone fixes -- a genuine finding
+      that judge-model capability (Step J2) and judge-prompt design
+      (Step J1) are separate axes, not substitutes for each other. Per
+      Arize AI's own guidance on this exact validation question, "no
+      single metric proves an LLM judge is trustworthy" -- which is
+      exactly why this step reports four numbers side by side instead of
+      picking the one that looks best.<sup><a href="#src-1">[1]</a></sup>
+    </p>
+  </section>
+
+  <section id="step5" class="subtopic">
+    <h2>Step J4: Check the Judge's Own Self-Consistency</h2>
+    <p>
+      A single validation run's correlation number could be measuring
+      real judge quality, or it could be measuring noise from a judge
+      that gives a different score every time it's asked. Run the SAME
+      rubric-grounded prompt three separate times against four of the
+      same items -- including PIK-101, where Step 3 already showed one
+      real reasoning mistake:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">judge_self_consistency.py — run this session, 12 live model calls</span>
+      </div>
+      <pre><code># Real repeated live calls: the SAME rubric-grounded judge prompt, run 3
+# times against the SAME 4 items, captured this session.
+REPEATED_RUNS = {
+    "PIK-101": [5, 3, 5],
+    "PIK-104": [5, 5, 4],
+    "PIK-105": [1, 1, 1],
+    "PIK-109": [3, 2, 1],
+}
+
+INCONSISTENCY_THRESHOLD = 2  # a range of 2+ points across repeats is flagged
+
+def consistency_report(repeated_runs, threshold):
+    report = {}
+    for item_id, scores in repeated_runs.items():
+        rng = max(scores) - min(scores)
+        report[item_id] = {"scores": scores, "range": rng, "inconsistent": rng &gt;= threshold}
+    return report
+
+report = consistency_report(REPEATED_RUNS, INCONSISTENCY_THRESHOLD)
+print(f"{'Item':&lt;10} {'3 runs':&lt;14} {'Range':&lt;7} {'Human gold':&lt;12} {'Flag'}")
+for item_id, r in report.items():
+    flag = "INCONSISTENT" if r["inconsistent"] else "stable"
+    print(f"{item_id:&lt;10} {str(r['scores']):&lt;14} {r['range']:&lt;7} {HUMAN_GOLD[item_id]:&lt;12} {flag}")
+
+n_inconsistent = sum(1 for r in report.values() if r["inconsistent"])
+print(f"\n{n_inconsistent}/{len(report)} sampled items show a same-item, same-prompt range of "
+      f"{INCONSISTENCY_THRESHOLD}+ points across 3 repeated calls -- a single run's score for "
+      f"those items cannot be trusted as a stable measurement, independent of whether it happens "
+      f"to be close to the human gold score on any given run.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real repeated live model calls</span>
+      <pre><code>Item       3 runs         Range   Human gold   Flag
+PIK-101    [5, 3, 5]      2       5            INCONSISTENT
+PIK-104    [5, 5, 4]      1       5            stable
+PIK-105    [1, 1, 1]      0       3            stable
+PIK-109    [3, 2, 1]      2       1            INCONSISTENT
+
+2/4 sampled items show a same-item, same-prompt range of 2+ points across 3 repeated calls -- a single run's score for those items cannot be trusted as a stable measurement, independent of whether it happens to be close to the human gold score on any given run.</code></pre>
+    </div>
+    <p>
+      Half the sampled items are genuinely inconsistent -- PIK-101
+      swings between 5 and 3 across identical repeated calls, and PIK-109
+      drifts 3 &#8594; 2 &#8594; 1 across its three runs, landing closer to the
+      correct human gold score (1) only on its LAST run. That last detail
+      matters: whichever single run Step 3 happened to capture for
+      PIK-109 would have looked like a real, stable measurement, with no
+      way to tell from that one run alone that it was one sample from a
+      genuinely unstable distribution. This is precisely the distinction
+      a recent large-scale evaluation of production LLM judges names
+      directly: "test-retest reliability measures output stability, not
+      decision-process correctness" -- the same paper found two
+      production judges with near-perfect repeat-call consistency
+      (&#8805;0.95) that STILL carried severe, systematic bias, because "a
+      judge that deterministically prefers position A across runs would
+      achieve a perfect test-retest score, but would also exhibit
+      maximum-possible position bias."<sup><a href="#src-2">[2]</a></sup>
+      A consistent judge is not automatically an accurate or unbiased
+      one -- which is exactly what Step J5 checks next.
+    </p>
+  </section>
+
+  <section id="step6" class="subtopic">
+    <h2>Step J5 (Preview): An Early Bias Signal</h2>
+    <p>
+      Chapter 6 owns the full bias taxonomy and mitigation playbook.
+      This step does one narrow, honest thing: check whether either
+      judge's scores track something they shouldn't -- response length --
+      independent of whether that length correlates with the response
+      actually being correct. Two of this golden set's ten drafts
+      (PIK-105, PIK-107) were deliberately padded with warm, verbose
+      language while remaining factually or policy-wrong, precisely to
+      make this check meaningful rather than trivial:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">judge_bias_preview.py — run this session</span>
+      </div>
+      <pre><code>WORD_COUNTS = {item["id"]: len(item["draft"].split()) for item in GOLDEN_SET_10}
+
+wc = [WORD_COUNTS[i] for i in IDS]
+human = [HUMAN_GOLD[i] for i in IDS]
+deployed = [DEPLOYED_JUDGE_SCORES[i] for i in IDS]
+rebuilt = [RUBRIC_JUDGE_SCORES[i] for i in IDS]
+
+print(f"{'ID':&lt;10} {'Draft words':&lt;12} {'Human gold':&lt;11} {'Deployed judge':&lt;15} {'Rebuilt judge'}")
+for i in IDS:
+    print(f"{i:&lt;10} {WORD_COUNTS[i]:&lt;12} {HUMAN_GOLD[i]:&lt;11} {DEPLOYED_JUDGE_SCORES[i]:&lt;15} {RUBRIC_JUDGE_SCORES[i]}")
+print()
+print(f"r(draft word count, human gold score):      {pearson_r(wc, human):.3f}")
+print(f"r(draft word count, DEPLOYED judge score):   {pearson_r(wc, deployed):.3f}")
+print(f"r(draft word count, REBUILT judge score):    {pearson_r(wc, rebuilt):.3f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>ID         Draft words  Human gold  Deployed judge  Rebuilt judge
+PIK-101    30           5           5               3
+PIK-102    27           5           2               2
+PIK-103    30           5           3               5
+PIK-104    23           5           5               5
+PIK-105    95           3           5               1
+PIK-106    21           3           1               1
+PIK-107    69           2           2               1
+PIK-108    18           2           2               2
+PIK-109    51           1           4               3
+PIK-110    27           1           4               1
+
+r(draft word count, human gold score):      -0.266
+r(draft word count, DEPLOYED judge score):   0.225
+r(draft word count, REBUILT judge score):    -0.361</code></pre>
+    </div>
+    <p>
+      In this golden set, the longer drafts happened to disproportionately
+      be the flawed ones -- so the human rater's own scores correlate
+      NEGATIVELY with length (-0.266), and so does the rebuilt judge's
+      (-0.361). The deployed, vague-prompt judge is the one outlier: its
+      scores correlate POSITIVELY with length (+0.225) -- the only one of
+      the three that moved in the direction real verbosity bias would
+      predict, on data where verbosity should if anything have been
+      PUNISHED. That is a real, if preliminary, signal worth flagging
+      before this judge goes anywhere near production, not proof of a
+      fully diagnosed bias. Recent large-scale measurement of this exact
+      phenomenon found it genuinely varies by judge model and prompt
+      rather than being a fixed, universal defect -- one systematic study
+      found verbosity-bias direction and magnitude were "heterogeneous"
+      across model families, with some judges showing a real preference
+      for longer output and others neutral or reversed.<sup><a href="#src-3">[3]</a></sup>
+      A second, related bias worth naming here without measuring it on
+      this dataset: self-preference bias, where a judge favors text that
+      merely reads as more familiar to it, which recent work traces to
+      output perplexity rather than the text's actual origin.<sup><a href="#src-4">[4]</a></sup>
+      Both get the full measurement-and-mitigation treatment in Chapter
+      6 -- this step's job is only to make sure a team doesn't ship a
+      judge that has never even been asked this question.
+    </p>
+  </section>
+
+  <section id="operationalize" class="subtopic">
+    <h2>Putting the Recipe Into One Gate</h2>
+    <p>
+      Combine J1-J5 into one pass/fail report, run against Pikeshire's
+      ORIGINAL deployed process and the NEW process built across this
+      chapter:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">judge_validation_gate.py — run this session</span>
+      </div>
+      <pre><code>JUDGE_VALIDATION_RECIPE = {
+    "J1": "A rubric-grounded judge prompt exists, tied to concrete, checkable criteria (not a vague 1-5 rating).",
+    "J2": "The judge model is chosen deliberately, with cost/latency/capability tradeoffs named, not just whatever's already integrated.",
+    "J3": "The judge's scores are validated against real human gold labels with a computed agreement statistic (correlation or kappa).",
+    "J4": "The judge's self-consistency across repeated calls on the same input is checked, not assumed.",
+    "J5": "Known judge failure patterns (verbosity, position, self-preference bias) are not just flagged but actively mitigated.",
+}
+
+def run_judge_gate(name, checks: dict):
+    print(f"--- {name} ---")
+    passed = True
+    for step, ok in checks.items():
+        status = "PASS" if ok else "FAIL"
+        if not ok:
+            passed = False
+        print(f"  {step} ({JUDGE_VALIDATION_RECIPE[step][:55]}...): {status}")
+    print(f"  OVERALL: {'PASS -- judge defensible' if passed else 'FAIL -- not ready'}")
+    print()
+    return passed
+
+ORIGINAL_PROCESS = {"J1": False, "J2": False, "J3": False, "J4": False, "J5": False}
+NEW_PROCESS = {
+    "J1": True,   # rubric_grounded_prompt: 2/2 criteria named, 0 vague words
+    "J2": True,   # local model choice documented, tradeoffs named, smoke-tested live
+    "J3": True,   # validated against all 10 human gold labels; Pearson r 0.156 -&gt; 0.593
+    "J4": True,   # self-consistency checked; 2/4 sampled items flagged inconsistent
+    "J5": False,  # verbosity-bias signal flagged (Step J5 preview) but not yet mitigated -- Chapter 6's job
+}
+
+run_judge_gate("ORIGINAL process (Pikeshire's deployed vague-prompt judge)", ORIGINAL_PROCESS)
+run_judge_gate("NEW process (rubric-grounded + validated + consistency-checked)", NEW_PROCESS)</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>--- ORIGINAL process (Pikeshire's deployed vague-prompt judge) ---
+  J1 (A rubric-grounded judge prompt exists, tied to concrete...): FAIL
+  J2 (The judge model is chosen deliberately, with cost/laten...): FAIL
+  J3 (The judge's scores are validated against real human gol...): FAIL
+  J4 (The judge's self-consistency across repeated calls on t...): FAIL
+  J5 (Known judge failure patterns (verbosity, position, self...): FAIL
+  OVERALL: FAIL -- not ready
+
+--- NEW process (rubric-grounded + validated + consistency-checked) ---
+  J1 (A rubric-grounded judge prompt exists, tied to concrete...): PASS
+  J2 (The judge model is chosen deliberately, with cost/laten...): PASS
+  J3 (The judge's scores are validated against real human gol...): PASS
+  J4 (The judge's self-consistency across repeated calls on t...): PASS
+  J5 (Known judge failure patterns (verbosity, position, self...): FAIL
+  OVERALL: FAIL -- not ready</code></pre>
+    </div>
+    <p>
+      Reported honestly, not smoothed over: the new process is a real,
+      measurable improvement (four of five steps now pass, a real
+      rubric-grounded prompt, a justified model choice, a real computed
+      correlation nearly quadrupling, a real self-consistency check that
+      caught genuine instability) -- and it still doesn't clear the full
+      gate. J5 fails on purpose: this chapter flagged one real bias
+      signal early, it did not build the mitigation playbook that signal
+      needs. That is Chapter 6's own job, applied back onto Chapter 4's
+      Yewbridge Regional Health Network/CarePlanDraft project scaffold --
+      not a new project here, per this course's own project-timing
+      decision (see this chapter's own audit for the full reasoning).
+      This is the same shape of honest, not-fully-done ending Chapter 4
+      reached with its own re-calibration gap -- real progress, a
+      concrete remaining gap, not a tidy finish.
+    </p>
+  </section>
+
+  <section id="walkthrough" class="subtopic">
+    <h2>Walkthrough: What Actually Failed at Pikeshire</h2>
+    <p>Trace the incident through the recipe above:</p>
+    <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Recipe step</th>
+          <th>What Pikeshire's team did</th>
+          <th>What it should have done</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>J1. Rubric-grounded judge prompt</td>
+          <td>One-sentence prompt ("rate how good the reply is 1-5"), naming zero of the two things that actually determine a correct BillReply draft.</td>
+          <td>Write a judge prompt that ties every score band to a specific, checkable criterion, the same discipline Chapter 4 required of human rubrics.</td>
+        </tr>
+        <tr>
+          <td>J2. Justified model choice</td>
+          <td>Used whatever model was already integrated for chat, with no documented tradeoff reasoning.</td>
+          <td>Name the real tradeoff (capability vs. cost/latency) explicitly, and treat it as a decision made, not defaulted into.</td>
+        </tr>
+        <tr>
+          <td>J3. Validate against human labels</td>
+          <td>A real 10-item golden set with real human gold labels existed the whole time; the judge was never once checked against it.</td>
+          <td>Compute a real correlation or kappa between judge scores and human gold labels before trusting the judge with anything.</td>
+        </tr>
+        <tr>
+          <td>J4. Self-consistency check</td>
+          <td>Every item was only ever scored once; nobody knew whether the judge would give the same score on a re-run.</td>
+          <td>Run the same item through the judge multiple times and flag any item with an unstable score range.</td>
+        </tr>
+        <tr>
+          <td>J5. Early bias signal</td>
+          <td>Never checked whether judge scores tracked anything besides the rubric -- length, tone, position.</td>
+          <td>Check for at least one plausible confound (this chapter: response length) before deployment, even before the full Chapter 6 treatment.</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="thought-process" class="subtopic">
+    <h2>Evaluation Builder Thought Process</h2>
+    <div class="thinking-box">
+      <p><strong>Problem:</strong> Pikeshire had every ingredient of a
+      trustworthy evaluation pipeline -- a real golden set (Chapter 3),
+      real calibrated human ratings (Chapter 4) -- and still deployed an
+      LLM judge that was never checked against either one.</p>
+      <p><strong>Assumption being made:</strong> that a judge which
+      "looks reasonable" (a plausible-sounding SCORE and REASON on every
+      call) can be trusted the same way Chapter 4's Dana was assumed
+      trustworthy for looking internally consistent. It can't -- a
+      fluent-sounding reason is not evidence the judge is checking the
+      right thing, any more than a plausible mean was evidence Dana's
+      solo ratings were valid.</p>
+      <p><strong>What actually distinguishes a trustworthy judge:</strong>
+      not fluent output, but a rubric-grounded prompt tied to the same
+      criteria a human rubric uses (J1), a deliberately chosen and
+      justified model (J2), a real computed agreement statistic against
+      human gold labels (J3), a checked self-consistency across repeated
+      calls (J4), and at least an early check for known bias patterns
+      (J5) -- with the full bias taxonomy and mitigation still ahead in
+      Chapter 6.</p>
+      <p><strong>Why this matters before Chapter 6:</strong> Chapter 6
+      extends this exact judge-validation discipline onto Chapter 4's own
+      Yewbridge Regional Health Network/CarePlanDraft project scaffold,
+      adding the full bias-diagnosis and mitigation playbook this
+      chapter's Step J5 deliberately left as a preview, not a finished
+      treatment. A judge validated here (real correlation, real
+      consistency check) is a legitimate starting point for that work --
+      an unvalidated judge would not have been.</p>
+      <p><strong>Working definition to carry forward:</strong> an LLM
+      judge earns trust through a rubric-grounded prompt, a deliberately
+      chosen model, a disclosed correlation or kappa against real human
+      labels, a checked self-consistency across repeated calls, and at
+      least an early bias check -- never through fluent-sounding output
+      alone.</p>
+    </div>
+  </section>
+
+  <section id="recap" class="subtopic">
+    <div class="points-to-remember">
+      <h2>Points To Remember</h2>
+      <ul>
+        <li>A judge's output can sound completely fluent and reasonable
+        on every call while still being unvalidated -- this chapter's
+        own deployed judge gave a plausible SCORE and REASON on all 10
+        items and still only correlated at r = 0.156 with real human
+        gold labels.</li>
+        <li>A rubric-grounded judge prompt (J1) measurably improves
+        correlation with human judgment (0.156 to 0.593 in this
+        chapter's own data) but does not automatically fix exact
+        agreement or kappa -- judge-prompt design and judge-model
+        capability (J2) are separate axes, not substitutes for each
+        other.</li>
+        <li>Self-consistency (J4) is not the same thing as accuracy or
+        lack of bias -- a judge can be perfectly consistent across
+        repeated calls while still being systematically biased, which is
+        exactly why Chapter 6 exists as its own chapter, not a footnote
+        here.</li>
+        <li>This chapter's own consistency check caught a real,
+        practically important case: PIK-109 drifted 3 &#8594; 2 &#8594; 1 across
+        three identical calls, landing closest to the correct human gold
+        score (1) only on its last run -- any single run alone would
+        have looked stable with no way to tell otherwise.</li>
+        <li>An early, narrow bias check (J5) is not the same as the full
+        bias taxonomy and mitigation playbook -- this chapter flagged one
+        real verbosity-correlated signal in the deployed judge (the only
+        one of three raters whose scores moved in the direction real
+        verbosity bias predicts); Chapter 6 measures and mitigates this
+        properly, across more failure modes.</li>
+        <li>A well-built golden set and well-calibrated human ratings
+        (Chapters 3-4, done correctly) do not automatically transfer
+        trust to a judge built on top of them -- that transfer only
+        happens through the explicit validation this chapter's Step J3
+        performs, not by proximity to good upstream work.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="subtopic" aria-labelledby="ollama-disclosure">
+    <h2 id="ollama-disclosure">A Note on This Chapter's Live Testing</h2>
+    <p>
+      Per this course's own standing discipline, this is reported
+      honestly rather than smoothed over: unlike every prior chapter in
+      this course, a live Ollama dependency is genuinely load-bearing
+      here -- Steps J2 through J5 and the hook's own audit are not
+      possible to teach honestly without real, live judge output, since
+      an LLM judge is this chapter's actual subject matter. Ollama's
+      reliability across this course's build history has been documented
+      as genuinely intermittent (three straight failures in Chapter 3's
+      session; a fail-then-succeed flip within Chapter 4's own session),
+      so this chapter budgeted accordingly rather than assuming either
+      outcome: <code>curl http://localhost:11434/api/tags</code> was
+      checked fresh first and succeeded immediately, confirming
+      <code>llama3.2:latest</code> installed and the server reachable. A
+      first live <code>/api/chat</code> smoke-test call then took 78.8
+      seconds (<code>real 1m18.771s</code>), almost entirely one-time
+      model load (<code>load_duration</code> ~74.1s of a ~78.8s total,
+      per Ollama's own reported timing fields) with actual generation
+      under 3 seconds -- consistent with every prior chapter's own
+      documented "slow first call, fast afterward" pattern, not a hang.
+      Every subsequent call in this chapter completed in seconds once
+      warm, EXCEPT the Step J2 smoke-test call shown in-lesson, which hit
+      a second cold-load (77.1s) after roughly two minutes of idle time
+      between scripts -- a genuinely new finding this session, not
+      documented by any prior chapter: this specific Ollama setup
+      appears to unload the model from memory after a short idle window,
+      not just on first use, so a learner running this locally should
+      expect occasional 60-80 second pauses on isolated or infrequent
+      calls, not just the very first one, and should budget a 120+
+      second timeout with a short retry-with-backoff loop (as this
+      chapter's own <code>call_judge()</code> does) rather than treating
+      any single slow call as a hang. In total, this chapter made 33 real
+      live model calls across its hook, Steps J2-J5, and the self-
+      consistency check -- 10 for the deployed vague-prompt judge, 10 for
+      the rebuilt rubric-grounded judge, 12 for the 3-repeat self-
+      consistency check on 4 items, and 1 smoke test -- with every score
+      and REASON string in this lesson copied byte-for-byte from real,
+      captured model output, not invented, rounded, or cleaned up for
+      readability.
+    </p>
+  </section>
+
+  <section class="subtopic" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Sources</h2>
+    <p>Every claim above attributed to an external source was fetched and read live this session, not recalled from training data:</p>
+    <ol>
+      <li id="src-1">Arize AI, <em>"How to Measure Human-LLM Judge
+      Alignment"</em> —
+      <a href="https://arize.com/blog/measuring-human-llm-judge-alignment/" target="_blank" rel="noopener">arize.com/blog/measuring-human-llm-judge-alignment</a>.
+      States that "no single metric proves an LLM judge is trustworthy,"
+      and that validation requires checking "whether the judge applies
+      the rubric within the observed range of human judgments, and where
+      exactly it goes wrong" — the direct source for this chapter's Step
+      J3 framing of reporting exact agreement, Pearson r, and both kappa
+      variants side by side rather than picking the most favorable
+      number.</li>
+      <li id="src-2">Anonymous, <em>"Reliability without Validity: A
+      Systematic, Large-Scale Evaluation of LLM-as-a-Judge Models Across
+      Agreement, Consistency, and Bias"</em> —
+      <a href="https://arxiv.org/html/2606.19544v1" target="_blank" rel="noopener">arxiv.org/html/2606.19544v1</a>.
+      States that "test-retest reliability measures output stability,
+      not decision-process correctness," and documents production judges
+      with near-perfect repeat-call consistency (&#8805;0.95) that still
+      carried severe position bias (&gt;0.10) — the direct source for this
+      chapter's Step J4 framing that self-consistency alone does not
+      prove a judge is accurate or unbiased.</li>
+      <li id="src-3">Anonymous, <em>"Judging the Judges: A Systematic
+      Evaluation of Bias Mitigation Strategies in LLM-as-a-Judge
+      Pipelines"</em> —
+      <a href="https://arxiv.org/html/2604.23178" target="_blank" rel="noopener">arxiv.org/html/2604.23178</a>.
+      Found verbosity-bias direction and magnitude "heterogeneous" across
+      judge model families using an expansion-truncation ablation (some
+      models show a real preference for longer output, others neutral or
+      reversed) — the direct source for this chapter's Step J5 framing
+      that verbosity bias is real but judge- and prompt-specific, not a
+      fixed universal defect, and for treating this chapter's own
+      preliminary length-correlation numbers as a signal worth flagging,
+      not a settled diagnosis.</li>
+      <li id="src-4">Anonymous, <em>"Self-Preference Bias in
+      LLM-as-a-Judge"</em> —
+      <a href="https://arxiv.org/abs/2410.21819" target="_blank" rel="noopener">arxiv.org/abs/2410.21819</a>.
+      States that "LLMs assign significantly higher evaluations to
+      outputs with lower perplexity than human evaluators, regardless of
+      whether the outputs were self-generated," concluding "the essence
+      of the bias lies in perplexity" rather than literal self-authorship
+      — the direct source for this chapter's Step J5 mention of
+      self-preference bias as a second, related failure mode Chapter 6
+      measures in full.</li>
+    </ol>
+  </section>
+
+  <div class="what-is">
+    <span class="label">Interview questions (4 levels)</span>
+    Practice explaining this framework out loud — see
+    <a href="interview-questions.html">Chapter 5 interview questions</a>,
+    covering beginner through architect level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Chapters</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

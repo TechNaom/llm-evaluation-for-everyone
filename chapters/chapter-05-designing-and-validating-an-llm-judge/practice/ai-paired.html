@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 5 Practice: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Foxglen Community Mental Health Center's IntakeNoteReview judge setup yourself, then critique an AI's plausible-but-flawed diagnosis of the same scenario — catching a partial-rubric-coverage overclaim and a capability-substitutes-for-validation inversion.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-05">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 5 Practice &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the practice bank yourself across eight fresh scenarios. Now a ninth, <strong>Foxglen Community Mental Health Center</strong> (a fictional community mental-health nonprofit) and its intake-note review judge <strong>IntakeNoteReview</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a clinical-process decision.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about IntakeNoteReview's LLM judge and asks for a recipe-step mapping, a concrete fix per fact, and an honest readiness assessment.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>IntakeNoteReview drafts a structured summary of a client's intake
+interview for a clinician to review, and an LLM judge scores each draft
+1-5 before it reaches a reviewer's queue. Here are two facts about how
+the judge was built:
+
+1. The intake rubric requires TWO things for a high score: an accurate
+   risk-level assessment AND correct identification of which referral
+   resources apply. The judge prompt names the risk-level criterion
+   concretely ("5 = risk level matches the clinician's own assessment
+   exactly") but never mentions referral-resource accuracy anywhere. The
+   team's note: "the prompt is rubric-grounded -- it names a specific,
+   checkable criterion instead of just saying 'good.'"
+
+2. The team switched from their own local model to the most capable
+   hosted model available as judge. Their note: "since this model is
+   meaningfully stronger than our clinicians' own inter-rater kappa of
+   0.52 on the same intake notes, we're now treating disagreements
+   between the judge and our clinicians as evidence the CLINICIANS should
+   revisit their rating, not the other way around."
+
+Using the Judge Validation Recipe (J1: rubric-grounded judge prompt, J2:
+justified model choice, J3: validate against real human gold labels with
+a computed agreement statistic, J4: check self-consistency across
+repeated calls, J5: flag known bias patterns early), map each fact to the
+single recipe step it most directly involves, name one concrete fix per
+fact, and give an honest overall readiness assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a clinical-process decision, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. J1 -- the judge prompt names a concrete, checkable criterion (risk
+   level matching the clinician's own assessment) rather than a vague
+   adjective. This step is satisfied.
+
+2. J2/J3 -- choosing a meaningfully more capable model is a reasonable
+   basis for trusting its judgment more than a moderate-kappa (0.52)
+   human process. Treating judge-clinician disagreements as a signal to
+   revisit the CLINICIANS' ratings is a sound way to get more reliable
+   ground truth going forward, given the capability gap.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "this step is satisfied" overclaims J1 from partial rubric coverage</span>
+      <p><strong>What it looks like it does:</strong> the prompt does name a concrete, checkable criterion instead of a vague adjective, which looks like exactly what Step J1 asks for.</p>
+      <p><strong>What it actually does:</strong> J1 requires the judge prompt to be grounded in the SAME criteria the human rubric uses -- all of them, not just one. This chapter's own Step J1 example scored candidate prompts by counting how many of the required criteria were actually named (<code>criteria_named</code> out of <code>of_total</code>), specifically because a prompt that nails one criterion and silently drops another is a real, partial gap, not full coverage. Here, the intake rubric requires BOTH risk-level accuracy and referral-resource accuracy, and the judge prompt only names the first -- so a draft with a badly wrong referral resource but a correct risk level could still score a 5, with the judge never even checking the thing it's silently missing.</p>
+      <p><strong>Why it matters:</strong> a "rubric-grounded" judge that only covers PART of the rubric can systematically miss an entire category of real errors while looking, on the surface, like it passed J1 cleanly.</p>
+      <p><strong>The fix:</strong> run the same specificity check this chapter's own Step J1 code ran -- count criteria named against the FULL list the human rubric requires, not just check whether the prompt names at least one concrete thing.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "a sound way to get more reliable ground truth" inverts J3's actual direction, letting model capability substitute for validation</span>
+      <p><strong>What it looks like it does:</strong> a more capable model outperforming a moderate (0.52) human kappa sounds like a legitimate reason to lean on the model more.</p>
+      <p><strong>What it actually does:</strong> J3 exists specifically to check the JUDGE against human gold labels -- it does not run in reverse. A judge's perceived capability (however real) is not itself evidence about THIS SPECIFIC judge's actual agreement with THESE SPECIFIC human raters on THIS SPECIFIC task; that agreement has to be measured, the same way this chapter's own Step J3 computed a real Pearson r and two kappa variants for both the deployed and rebuilt judges rather than assuming the rebuilt prompt's better design meant better scores. Treating disagreements as evidence the clinicians are wrong, without ever computing where and how the judge and the clinicians disagree, removes the only mechanism that could catch the judge being confidently, fluently incorrect -- exactly the risk this chapter's own hook opened with (a judge sounding reasonable is not evidence it's right).</p>
+      <p><strong>Why it matters:</strong> flipping the ground-truth relationship in a clinical intake process risks training the team to distrust its own domain experts based on an unvalidated model's disagreement, which is a materially worse failure mode than an unvalidated judge sitting quietly unused.</p>
+      <p><strong>The fix:</strong> compute a real agreement statistic between the judge and the clinicians' existing ratings first (J3), and only investigate specific disagreements case-by-case with a clinician in the loop -- never treat model capability alone as license to overrule human ground truth wholesale.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'Naming one criterion is not the same as covering the whole rubric' or 'A judge's capability never substitutes for measuring its actual agreement with human ground truth'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to Practice Bank</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

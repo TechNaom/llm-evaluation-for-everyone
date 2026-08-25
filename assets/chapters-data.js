@@ -8,9 +8,9 @@
   `examPath`: set it to null until that module's written exam actually
   exists in assessments/written-exams/.
 
-  Chapters 1-4 (Modules 1-2, both complete) are live as of this build --
-  see PROJECT_STATE.md for status. Chapters 5-13 are planned,
-  `.gitkeep`'d, not yet built.
+  Chapters 1-5 (Modules 1-2 complete, Module 3 in progress) are live as
+  of this build -- see PROJECT_STATE.md for status. Chapters 6-13 are
+  planned, `.gitkeep`'d, not yet built.
 */
 
 window.LEFE_MODULES = [
@@ -65,7 +65,8 @@ window.LEFE_MODULES = [
         id: "chapter-05",
         num: 5,
         title: "Designing and Validating an LLM Judge",
-        description: "Rubric design, judge-model choice, and validating a judge against human gold labels with real correlation, not a spot check."
+        description: "Rubric design, judge-model choice, and validating a judge against human gold labels with real correlation, not a spot check.",
+        path: "chapters/chapter-05-designing-and-validating-an-llm-judge/lesson.html"
       },
       {
         id: "chapter-06",
