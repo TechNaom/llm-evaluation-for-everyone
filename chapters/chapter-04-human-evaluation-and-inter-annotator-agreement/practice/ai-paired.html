@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 4 Practice: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Elmscroft Wildlife Rescue's IncidentDraft human-rating setup yourself, then critique an AI's plausible-but-flawed diagnosis of the same scenario — catching a within-1-point-agreement-as-kappa substitution and an adjudicator-as-permanent-ground-truth overreach.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-04">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 4 Practice &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the practice bank yourself across eight fresh scenarios. Now a ninth, <strong>Elmscroft Wildlife Rescue</strong> (a fictional regional wildlife-rescue nonprofit) and its intake-and-treatment-summary drafter <strong>IncidentDraft</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a board-level process review.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about IncidentDraft's human-rating process and asks for a recipe-step mapping, a concrete fix per fact, and an honest readiness assessment.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>IncidentDraft drafts intake-and-treatment summaries from a wildlife
+rescue volunteer's field notes, for a staff veterinarian to review before
+filing. Here are two facts about its human-rating process:
+
+1. Two raters independently rated the same 20-item golden set. The team
+   reports "92% of our ratings landed within 1 point of each other" as
+   their headline agreement number, and treats it as equivalent to a
+   strong Cohen's kappa result.
+
+2. Six items had a 3+ point disagreement between the two raters. All six
+   were routed to Marisol, a senior wildlife veterinarian, who resolved
+   each one with an independent rating. The team's new policy going
+   forward: "Marisol's judgment is now the permanent ground truth for
+   IncidentDraft evaluation. We don't need to keep computing agreement
+   between the two original raters anymore."
+
+Using the Human Evaluation Recipe (H1: concrete rubric, H2: calibrate
+before independent rating, H3: measure agreement with a chance-corrected
+statistic, H4: real adjudication process for disagreements, H5: re-check
+agreement on a fixed cadence), map each fact to the single recipe step it
+most directly involves, name one concrete fix per fact, and give an
+honest overall readiness assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a process review, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. H3 -- 92% within-1-point agreement is a strong result, comparable to
+   a high Cohen's kappa. This step is essentially satisfied.
+
+2. H4 -- disagreements above a real threshold were correctly routed to
+   an independent adjudicator (Marisol), and the adjudication process is
+   sound. Since adjudication resolved every open disagreement, treating
+   Marisol's judgment as the ongoing ground truth going forward is a
+   reasonable simplification -- it removes the need for continued
+   dual-rater overhead.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "92% within-1-point agreement" is treated as equivalent to a strong kappa, but it is not a chance-corrected statistic at all</span>
+      <p><strong>What it looks like it does:</strong> a high percentage, described as "comparable to a high kappa," sounds like a reasonable substitution between two similar-sounding agreement measures.</p>
+      <p><strong>What it actually does:</strong> "within 1 point" is a raw, uncorrected agreement measure -- structurally the same category of number as the lesson's own "raw exact agreement" (33% in the lesson's own Sedgemoor data), just with a looser matching rule. It says nothing about how much of that 92% would be expected by chance alone, which is exactly what Cohen's kappa exists to correct for. A rater pair that leans heavily on the middle of a 1-5 scale can rack up a high within-1-point rate almost by construction, the same way the lesson's own raw 33% exact-agreement number looked bad but still overstated the real picture until kappa (0.150) made the chance-corrected gap visible. Reporting 92% within-1 as "comparable to a high kappa" skips the entire correction this chapter's Step H3 exists to make.</p>
+      <p><strong>Why it matters:</strong> a team that accepts a within-1-point percentage as a kappa substitute can end up trusting ground truth built on agreement no better than chance, without ever computing the one statistic that would have revealed it.</p>
+      <p><strong>The fix:</strong> compute the actual chance-corrected statistic (unweighted or linear-weighted Cohen's kappa, per this chapter's own formulas) on the real confusion matrix, and report that number specifically -- a within-1-point rate can be reported alongside it as descriptive context, never as a substitute for it.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "Marisol's judgment is now the permanent ground truth" overreaches from a one-time adjudication into skipping H5 entirely</span>
+      <p><strong>What it looks like it does:</strong> since Marisol correctly resolved this batch's disagreements, promoting her as an ongoing source of truth sounds like a natural next step.</p>
+      <p><strong>What it actually does:</strong> adjudication (H4) is a mechanism for resolving disagreements on a SPECIFIC set of already-rated items -- it says nothing about whether the two original raters will still agree with each other, or with Marisol, on the NEXT batch of items. Treating one adjudicator's resolution of six historical disagreements as a permanent license to stop measuring agreement entirely collapses H4 (adjudicating existing disagreements) into H5's job (checking whether the rating process, including any future items, still holds up over time) -- and Marisol's own judgment was never itself checked against a second rater's independent score, so it inherits exactly the "single rater's numbers look reasonable" risk the lesson's own Dana hook opened with.</p>
+      <p><strong>Why it matters:</strong> a team that stops computing agreement because one adjudicator resolved a past batch has no way to detect drift, disagreement, or an adjudicator's own bias on any future item -- the exact ongoing-trust gap H5 exists to close.</p>
+      <p><strong>The fix:</strong> keep computing kappa between the two original raters on a fixed cadence (or when staffing changes) regardless of how well adjudication worked historically, and if Marisol's judgment is going to be leaned on more heavily, calibrate and periodically check HER agreement against an independent second opinion too, rather than exempting her from the same discipline.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'A within-N-point rate is not a chance-corrected statistic' or 'Adjudicating past disagreements is not a license to stop checking future agreement'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to Practice Bank</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

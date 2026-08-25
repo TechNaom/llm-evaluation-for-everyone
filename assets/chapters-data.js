@@ -8,9 +8,9 @@
   `examPath`: set it to null until that module's written exam actually
   exists in assessments/written-exams/.
 
-  Chapters 1-2 (Module 1, complete) and Chapter 3 (Module 2, opening) are
-  live as of this build -- see PROJECT_STATE.md for status. Chapters
-  4-13 are planned, `.gitkeep`'d, not yet built.
+  Chapters 1-4 (Modules 1-2, both complete) are live as of this build --
+  see PROJECT_STATE.md for status. Chapters 5-13 are planned,
+  `.gitkeep`'d, not yet built.
 */
 
 window.LEFE_MODULES = [
@@ -51,7 +51,8 @@ window.LEFE_MODULES = [
         id: "chapter-04",
         num: 4,
         title: "Human Evaluation and Inter-Annotator Agreement",
-        description: "Rater guidelines, rater calibration, and measuring agreement (Cohen's kappa) instead of trusting a single labeler."
+        description: "Rater guidelines, rater calibration, and measuring agreement (Cohen's kappa) instead of trusting a single labeler.",
+        path: "chapters/chapter-04-human-evaluation-and-inter-annotator-agreement/lesson.html"
       }
     ]
   },

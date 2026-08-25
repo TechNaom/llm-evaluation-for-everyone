@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Human Evaluation and Inter-Annotator Agreement Quiz — LLM Evaluation for Everyone</title>
+<meta name="description" content="Interactive quiz for Human Evaluation and Inter-Annotator Agreement.">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-04" data-chapter-id="chapter-04">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Chapter 4 Quiz</span>
+  <h1>Human Evaluation and Inter-Annotator Agreement</h1>
+  <p>Fill in each blank, then check your answers. A perfect score marks this chapter complete.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> Sedgemoor's sole rater, Dana, had scored ______ of the 24-item golden set 4 or 5, with a mean of 4.21 -- numbers that looked reasonable with nothing to compare them against.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="79%,79" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> Dana's original one-line rubric named ______ of the five required legal-element categories, while the new rubric named all five.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="0,zero,0/5" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> After the calibration session's discussion round, Dana and Marcus's exact agreement on the 8-item calibration set rose from 50% to ______.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="88%,88" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> On the real 24-item golden set, raw exact agreement was 33% and the computed unweighted Cohen's kappa was ______.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="0.150,0.15,.15,.150" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> The linear-weighted kappa on the same data came out to ______, higher than the unweighted 0.150 because most disagreement was near-miss, not opposite-ends.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="0.405,0.41,.405,.41" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> Sedgemoor's adjudication rule routed items where raters disagreed by ______ or more points to Renata for an independent tie-break.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="2,two,2 points" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> After adjudication, ______ of the 24 items had their ground-truth score revised by 2+ points -- all moving in the same, downward direction.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="6,six,6/24,25%" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> The bias-correlation check found Dana's scores correlated at r = 0.892 with ______, a property that has nothing to do with the written rubric.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="tone_warm,tone,tone warmth,warm tone" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      Perfect score. Chapter complete.
+    </div>
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

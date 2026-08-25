@@ -1,18 +1,22 @@
 # PROJECT_STATE.md — LLM Evaluation for Everyone
 
-Last updated: 2026-08-24 (Session 1, continued — Discovery, the
+Last updated: 2026-08-25 (Session 1, continued — Discovery, the
 curriculum map, the full repository scaffold, Chapter 1 ("Why
 Evaluation Is Its Own Discipline"), Chapter 2 ("Metrics That Measure
-What You Think They Measure", closing Module 1), and now Chapter 3
-("Designing Golden Sets and Eval Datasets"), complete and live, opening
-Module 2. This session was interrupted twice by transient
-infrastructure errors (a connection error before Chapter 1's own
-handoff files were written, and a 403 "unable to verify organization
-membership" auth error partway into Chapter 2) — both were
-infrastructure errors, not content problems; everything already on disk
-at each resumption was verified intact before continuing, not redone.
-Chapter 3 additionally hit a genuine, honestly-disclosed live-Ollama
-failure — see its own "Known Issues" entry below.)
+What You Think They Measure", closing Module 1), Chapter 3 ("Designing
+Golden Sets and Eval Datasets", opening Module 2), and now Chapter 4
+("Human Evaluation and Inter-Annotator Agreement"), complete and live,
+**closing Module 2** and shipping the L2 Assisted project's
+golden-set-and-ratings half. This session was interrupted three times by
+transient infrastructure/account issues (a connection error before
+Chapter 1's own handoff files were written, a 403 "unable to verify
+organization membership" auth error partway into Chapter 2, and an
+account session/usage-limit cutoff partway into Chapter 4) — all were
+infrastructure/account issues, not content problems; everything already
+on disk at each resumption was verified intact before continuing, not
+redone. Chapter 3 hit a genuine, honestly-disclosed live-Ollama failure;
+Chapter 4's own fresh Ollama check this session succeeded — see "Known
+Issues" below for both.)
 
 ## Course Objective
 
@@ -83,7 +87,7 @@ interview-ready, original content only).
    Ch. 1-2 live.)*
 2. **Module 2 — Building Eval Datasets** (Ch. 3-4): golden-set
    construction methodology; human evaluation and inter-annotator
-   agreement. *(In progress — Ch. 3 live.)*
+   agreement. *(Complete — Ch. 3-4 live.)*
 3. **Module 3 — LLM-as-Judge in Depth** (Ch. 5-6): designing and
    validating a judge; judge bias and failure modes.
 4. **Module 4 — Statistical Rigor for Evaluation** (Ch. 7-8): sample
@@ -360,22 +364,121 @@ product).
       elements).
 - [x] **Step 5: Validation (Chapter 3)** — `scripts/local_check.sh`
       re-run at the end of this session — passed clean.
+- [x] **Chapter 4 built and live — "Human Evaluation and
+      Inter-Annotator Agreement," closing Module 2**. Hook: Sedgemoor
+      Legal Aid Collective's PlainNotice, a legal-notice-rewriting tool
+      whose team applied Chapter 3's recipe correctly (a real taxonomy,
+      a stratified 24-item golden set, a dedicated edge-case stratum) but
+      whose ground truth came from a single paralegal rating each item
+      1-5, with no written rubric beyond a one-line Slack message, no
+      second rater, no calibration, and no agreement check ever run.
+      Builds the five-step **Human Evaluation Recipe** (write a concrete,
+      example-anchored rubric; calibrate raters against a shared
+      reference set before independent rating; measure agreement with a
+      chance-corrected statistic, not raw percent; route real
+      disagreements to a defined adjudication process, not a silent
+      average; re-check agreement on a fixed cadence). Runs 8 real,
+      executed code blocks against the same Sedgemoor scenario: a rater-
+      process audit, a rubric-specificity scorer (0/5 vs. 5/5 required
+      categories named), a real calibration session (50% -> 88% exact
+      agreement after discussion), a general multiclass Cohen's kappa
+      extending Chapter 1's binary version (33% raw agreement, kappa =
+      0.150 -- "slight," on real two-rater data), a linear-weighted kappa
+      variant (0.405 -- "moderate," same data), an adjudication process
+      (6/24 items revised 2+ points, all moving the same direction -- a
+      real, systematic bias caught, not random noise), a bias-correlation
+      diagnostic (one rater's scores tracking tone at r=0.892 more
+      tightly than the rubric's own accuracy target at r=0.427), and a
+      combined recipe-gate capstone honestly reported as still FAILING
+      (no re-calibration cadence scheduled) even after real,
+      measurable improvement -- the same "real progress, not a finished
+      ending" discipline Chapter 3 modeled. **A live Ollama call was
+      checked fresh this session and succeeded** (13.4s round trip, a
+      real "OK" response) -- this genuinely contradicts the two-failed-
+      attempt result the interrupted prior part of this session had
+      already recorded in `lesson.html`; the lesson's own live-testing
+      note was corrected to report the fresh, successful finding
+      honestly rather than let the earlier failed-attempt text stand
+      uncorrected. See "Known Issues" below for the full disclosure.
+      `lesson.html` contains 8 code-window script blocks (17 total
+      `<pre><code>` elements), matching Chapters 2-3's own density
+      exactly. Grounded in 4 real, live-verified sources (McHugh's
+      "Interrater Reliability: The Kappa Statistic"; Pavlick and
+      Kwiatkowski's "Inherent Disagreements in Human Textual Inferences,"
+      aclanthology.org/Q19-1043; James's "Counting on Consensus,"
+      arXiv:2603.06865; and Davani, Díaz, and Prabhakaran's "Dealing with
+      Disagreements," arXiv:2110.05719). 8 exercises (Cresthaven Transit
+      Authority/RiderReply, scoring 25/25 on `solution.py` after a
+      genuine scoring-harness bug found and fixed this session -- see
+      below), 8 practice scenarios (8 fresh fictional orgs, scoring 8/8
+      on `solution.py`), plus two `ai-paired.html` solo-then-critique
+      pages (Nethergate Public Library Consortium/OverdueDraft for
+      exercises, Elmscroft Wildlife Rescue/IncidentDraft for practice), 8
+      interview questions across all 4 levels, a real quiz, and **the
+      L2 Assisted project's golden-set-and-ratings half** (Yewbridge
+      Regional Health Network/CarePlanDraft, a partial scaffold combining
+      Chapter 3's composition-audit discipline with this chapter's
+      kappa/adjudication discipline against one shared, real 18-item
+      two-rater dataset, scoring 10/10 on `solution.py`) -- see
+      `quality-audits/chapter-04-audit.md`'s "Project-timing decision"
+      for the full scoping reasoning; Chapter 6 adds the LLM-judge-
+      calibration half on top of this scaffold later.
+  - A genuine bug from the interrupted prior part of this session was
+    found and fixed: `exercises/starter.py`'s `score_exercise_4()`
+    checked for the wrong answer letter on the weighted-vs-unweighted
+    kappa reasoning question (verified against a standalone numerical
+    test on synthetic confusion matrices this session). Also, the
+    exercises' pre-existing "Farrow Creek Transit Authority" org (also
+    from before the interruption) was found to share its root word with
+    two unrelated sibling-repo orgs and was renamed to "Cresthaven
+    Transit Authority" across every file that referenced it -- see
+    `quality-audits/chapter-04-audit.md` for both fixes' full detail.
+  - Full file list this session built/completed under
+    `chapters/chapter-04-human-evaluation-and-inter-annotator-agreement/`:
+    `lesson.html` (8 code blocks, live-testing section corrected),
+    `quiz.html`, `interview-questions.md`, `interview-questions.html`,
+    `exercises/README.md`, `exercises/starter.py` (bug-fixed, renamed),
+    `exercises/solution.py`, `exercises/index.html`,
+    `exercises/ai-paired.html`, `practice/README.md`,
+    `practice/starter.py`, `practice/solution.py`, `practice/index.html`,
+    `practice/ai-paired.html`, `project/README.md`, `project/RUBRIC.md`,
+    `project/starter.py`, `project/solution.py`, `project/index.html`.
+    (`lesson.html`, `quiz.html`, `exercises/starter.py`, and
+    `exercises/README.md` were already on disk from before this
+    session's account-limit interruption, verified by full read and
+    execution rather than assumed correct; everything else was built or
+    corrected this resumed portion of the session.)
+- [x] **Chapter 4 quality audit** (`quality-audits/chapter-04-audit.md`)
+      — the project-timing decision stated explicitly (L2 project ships
+      here, partial scaffold), the fresh-and-successful Ollama finding
+      disclosed honestly alongside the correction it required to
+      `lesson.html`'s own prior text, an honest self-critique, a
+      fictional-org exclusion check (13 new orgs, one real collision
+      found and fixed mid-session -- "Farrow" -> "Cresthaven" -- against
+      every sibling repo on disk), full source-verification
+      documentation, a code-density confirmation matching Chapters 2-3's
+      own count exactly (8 code-window blocks, 17 total `<pre><code>`
+      elements), and documentation of the exercise-4 scoring-harness bug
+      found and fixed.
+- [x] **Step 5: Validation (Chapter 4)** — `scripts/local_check.sh`
+      re-run at the end of this session, including the new `project/`'s
+      own `solution.py` — passed clean.
 
 ## Pending / Not Started
 
-- [ ] **Chapter 4 — "Human Evaluation and Inter-Annotator Agreement"**
-      (Module 2, closing it, and opening the L2 Assisted project's
-      scaffold). Next recommended task — see below.
-- [ ] Chapters 5-13 (the rest of Modules 3-6) — not started, `.gitkeep`'d
+- [ ] **Chapter 5 — "Designing and Validating an LLM Judge"** (opening
+      Module 3, LLM-as-Judge in Depth). Next recommended task — see
+      below.
+- [ ] Chapters 6-13 (the rest of Modules 3-6) — not started, `.gitkeep`'d
       only.
 - [ ] **L1 Guided project** — already shipped with Chapter 1 (Talbrook
-      Freight Underwriters/RiskNote); Chapter 2 explicitly resolved not
-      to ship a second project (see `quality-audits/chapter-02-audit.md`
-      "L1-project-timing decision"); Chapter 3 explicitly resolved the
-      same question the same way, for a different reason (see
-      `quality-audits/chapter-03-audit.md` "Project-timing decision").
-      No further project work is outstanding until Chapter 4 opens the
-      L2 project, per the curriculum map's own ladder.
+      Freight Underwriters/RiskNote); Chapters 2-3 explicitly resolved
+      not to ship a second project (see each chapter's own quality
+      audit's project-timing decision). **L2 Assisted project** — the
+      golden-set-and-ratings half shipped with Chapter 4 (Yewbridge
+      Regional Health Network/CarePlanDraft, partial scaffold); the
+      judge-calibration half is Chapter 6's job, on top of this exact
+      scaffold, not a separate project.
 - [ ] Module assessments (`assessments/module-assessments/`,
       `assessments/written-exams/`, `assessments/architecture-challenges/`,
       `assessments/quizzes/`, `assessments/interview-questions/`,
@@ -456,6 +559,26 @@ product).
   failure or an earlier session's success generalizes, and should budget
   real contingency time for the possibility that live calls may not
   complete at all in a given session.
+- **Ollama live-call SUCCESS, Chapter 4's own session (resumed portion)**:
+  the interrupted prior portion of this same session had recorded two
+  failed live-call attempts in `lesson.html`'s own draft text before the
+  account-limit interruption. On resumption, a fresh check was run
+  rather than trusting that stale text: `curl .../api/tags` responded
+  immediately, and a single `curl -m 170` call to `/api/chat` ("Say OK")
+  returned a real response -- `{"content": "OK"}` -- in 13.4 seconds
+  total (about 12.1s one-time model load, under 200ms actual
+  generation), exit code 0. This directly contradicts the two-failure
+  result recorded earlier in the SAME session, which is itself the
+  clearest evidence yet that this sandbox's Ollama reliability is
+  genuinely intermittent within a session, not a stable state that
+  degrades or recovers permanently. `lesson.html`'s own live-testing
+  section was corrected to report this fresh finding rather than leave
+  the stale failed-attempt text uncorrected. A future chapter with a
+  load-bearing live-call requirement (Chapter 5 onward) should not
+  assume either a fail or a success from any prior chapter (including
+  this one) generalizes -- re-check fresh every session, and if a
+  session itself spans an interruption/resumption, re-check again on
+  resumption rather than trusting draft text written before the gap.
 
 ## Design Standards
 
@@ -540,80 +663,126 @@ product).
   see `quality-audits/chapter-03-audit.md`), registration was updated in
   `assets/chapters-data.js`/`index.html`/`docs/curriculum/index.html`,
   and `scripts/local_check.sh` was re-run clean before this file was
-  updated for handoff to Chapter 4.
+  updated for handoff to Chapter 4. Continuing the same session, Chapter
+  4 ("Human Evaluation and Inter-Annotator Agreement") was started — a
+  full `lesson.html`, `quiz.html`, `exercises/starter.py`, and
+  `exercises/README.md` were built before this session hit an account
+  session/usage-limit cutoff (the third interruption of this overall
+  session, an infrastructure/account condition, not a content problem).
+  On resumption, every pre-existing file was verified by full read (not
+  just presence) before continuing: `lesson.html` was read in full and
+  found complete and coherent (8 code-window blocks, matching Chapters
+  2-3's own density bar exactly), all 8 were independently re-extracted
+  and re-run (3 standalone, 5 cumulatively in lesson order) with output
+  matching byte-for-byte. A fresh Ollama check was run per this course's
+  own standing discipline and succeeded (13.4s round trip, real "OK"
+  response) — this contradicted the two-failed-attempt text the
+  interrupted prior portion had already written into `lesson.html`, so
+  that section was corrected to report the fresh, honest finding rather
+  than left stale (see "Known Issues" above). `exercises/solution.py`,
+  `exercises/index.html`, and `exercises/ai-paired.html` were built to
+  close out exercises; a genuine scoring-harness bug
+  (`score_exercise_4()` checking the wrong answer letter) was found via
+  independent numerical verification and fixed in both `starter.py` and
+  the newly-built `solution.py`. The full `practice/` directory
+  (`README.md`, `starter.py`, `solution.py`, `index.html`,
+  `ai-paired.html`), `interview-questions.md`/`.html`, and the full
+  `project/` directory (`README.md`, `RUBRIC.md`, `starter.py`,
+  `solution.py`, `index.html` — the L2 Assisted project's golden-set-
+  and-ratings half) were built new this resumed portion. A real
+  sibling-repo org collision ("Farrow Creek Transit Authority," already
+  on disk from before the interruption, sharing its root word with two
+  unrelated sibling-repo orgs) was found and fixed via a repo-wide
+  rename to "Cresthaven Transit Authority," re-verified clean, with
+  affected scoring harnesses re-run to confirm the rename didn't break
+  anything. The project-timing question was resolved explicitly (the
+  L2 project's golden-set-and-ratings half ships here, a partial
+  scaffold, per the curriculum map's own ladder — see
+  `quality-audits/chapter-04-audit.md`), registration was updated in
+  `assets/chapters-data.js`/`index.html`/`docs/curriculum/index.html`
+  (Chapter 4 live, Module 2 marked complete), and
+  `scripts/local_check.sh` was re-run clean, including the new
+  `project/solution.py`, before this file was updated for handoff to
+  Chapter 5.
 
 ## Next Recommended Task
 
-**Build Chapter 4 — "Human Evaluation and Inter-Annotator Agreement" —
-closing Module 2, and opening the L2 Assisted project's scaffold.**
+**Build Chapter 5 — "Designing and Validating an LLM Judge" — opening
+Module 3 (LLM-as-Judge in Depth).**
 
-- **Uses Chapter 3's golden-set-construction discipline as a given
-  input, not fresh material.** Chapter 3 built the recipe for
-  constructing a representative *dataset* (taxonomy, stratified
-  sampling, edge-case coverage, sizing, versioning) but left its ground
-  truth as a single nurse quality rating per item, taken as settled fact
-  — Chapter 3's own "Evaluation Builder Thought Process" section names
-  this directly as the handoff: "this chapter's own golden set still
-  relies on nurse quality ratings as its ground truth... Chapter 4 asks
-  the next honest question: what happens when two raters disagree, and
-  how much agreement is actually needed before those ratings can be
-  trusted as ground truth at all." Chapter 4's own job, per
-  `docs/curriculum/CURRICULUM_MAP.md`'s Module 2 outcome ("run a human
-  evaluation process and measure agreement"), is rater guidelines, rater
-  calibration, and inter-annotator agreement statistics (Cohen's kappa or
-  equivalent, building on Chapter 1's own kappa-paradox finding) — not
-  re-deriving dataset construction, which Chapter 3 already owns.
+- **Load-bearing live-model dependency — budget real session time for
+  this.** Unlike Chapters 3-4 (where a live call was explicitly
+  optional), Chapter 5's own subject — designing a judge, then
+  validating it against human gold labels with a real, computed
+  correlation — cannot be taught honestly without at least one real,
+  live judge call. Per `PROJECT_STATE.md`'s own long-standing note,
+  Chapter 5 is expected to have this load-bearing dependency; have a
+  disclosed fallback plan ready in case Ollama is unreliable again this
+  session (a documented but honestly-labeled hypothetical judge-output
+  example is the last resort, not a first choice — prefer waiting out a
+  slow-but-eventually-successful background run, per Chapters 1-2's own
+  pattern, before falling back).
+- **Re-check Ollama fresh at the very start of the session, don't trust
+  any prior chapter's finding.** This session's own Chapter 4 resumption
+  is the clearest evidence yet that reliability is genuinely
+  intermittent within a single session, not a stable state: the
+  interrupted prior portion of the SAME session recorded two failed
+  live-call attempts, and the resumed portion's fresh check succeeded in
+  13.4 seconds. Chapter 3's session saw three straight failures. Chapters
+  1-2 saw slow-but-eventually-successful results. None of these
+  outcomes predicts what Chapter 5's own session will see — check fresh,
+  budget a background run with a generous (2+ minute, ideally longer)
+  timeout, and disclose honestly whatever actually happens.
+- **Uses Chapter 4's human-rating discipline as a given input.** Chapter
+  4 built rater guidelines, calibration, chance-corrected agreement
+  statistics (Cohen's kappa, unweighted and linear-weighted), and a real
+  adjudication process — establishing what "trustworthy human ground
+  truth" actually requires before any judge gets calibrated against it.
+  Chapter 5's own job, per `docs/curriculum/CURRICULUM_MAP.md`'s Module
+  3 outcome ("design and calibrate an LLM judge"), is rubric-to-prompt
+  translation for a judge, judge-model choice, and validating the
+  judge's scores against those human gold labels with a real correlation
+  (extending Chapter 2's own Pearson-r validation work from a similarity
+  metric to an LLM judge specifically) — not re-deriving human-rating
+  methodology, which Chapter 4 already owns. State this handoff
+  explicitly in-lesson, the way Chapter 4 named its own debt to Chapter
+  3's material.
+- **This chapter extends, not replaces, the Chapter 4 project's
+  scaffold.** The L2 Assisted project's golden-set-and-ratings half
+  shipped with Chapter 4 (`chapters/chapter-04-.../project/`, Yewbridge
+  Regional Health Network/CarePlanDraft). Per the curriculum map, the
+  judge-calibration half is added by **Chapter 6** (Judge Bias and
+  Failure Modes), not Chapter 5 — Chapter 5 teaches judge design and
+  validation in the abstract first (its own fresh scenario/hook), and
+  Chapter 6 is where that skill gets applied back onto the existing
+  Yewbridge scaffold alongside bias mitigation. Do not build a `project/`
+  for Chapter 5 unless Chapter 5's own audit explicitly re-derives that
+  this timing should change — resolve the project-timing question
+  explicitly either way, the way every prior chapter has.
 - **Hook**: needs a fresh fictional org (check
-  `quality-audits/chapter-03-audit.md`'s running exclusion list first —
-  36 orgs used across Chapters 1-3; also re-check "Corrigan,"
+  `quality-audits/chapter-04-audit.md`'s running exclusion list first —
+  49 orgs used across Chapters 1-4; also re-check "Corrigan,"
   "Thistledown," and "Larkhollow," confirmed used elsewhere in sibling
-  repos and avoided every chapter so far) whose failure is a *rating
-  process* gap, not a dataset-construction gap — e.g. a team with a
-  well-built, representative golden set (Chapter 3's own discipline
-  applied correctly) whose human ratings come from a single rater with no
-  calibration, no written guidelines, and no agreement check against a
-  second rater, so a systematically biased or noisy ground truth goes
-  undetected until it's already been used to validate a metric or gate a
-  rollout.
-- **Live-code requirement**: per the Design Standards below, every code
-  example must be run for real. Cohen's kappa (or an equivalent
-  agreement statistic) computed on a real two-rater dataset is a natural
-  real, runnable example, extending Chapter 1's own from-scratch kappa
-  implementation rather than reintroducing it. A live Ollama call is
-  optional here too (human-rating-process design is not inherently
-  model-calling) — if one is included, budget generously and expect the
-  documented intermittent-hang pattern (Chapter 3's own session saw a
-  worse-than-usual failure — three separate attempts with 150-280+
-  second budgets each did not complete; re-check Ollama fresh rather
-  than assume either outcome); if one is not included, say so explicitly
-  rather than silently omitting the "live-code" disclosure section every
-  prior chapter has included.
-- **Structure to build, matching Chapters 1-3's own pattern exactly**:
-  `chapters/chapter-04-human-evaluation-and-inter-annotator-agreement/`
-  needs `lesson.html`, `quiz.html`, `interview-questions.md`+`.html`,
+  repos and avoided every chapter so far) whose failure is a *judge-
+  design/validation* gap, not a dataset or human-rating gap — e.g. a
+  team with a well-built golden set and calibrated human ratings
+  (Chapters 3-4's own disciplines applied correctly) whose LLM judge was
+  never actually validated against those human labels before being
+  trusted as a cheap, fast substitute for them.
+- **Structure to build, matching Chapters 1-4's own pattern exactly**:
+  `chapters/chapter-05-designing-and-validating-an-llm-judge/` needs
+  `lesson.html`, `quiz.html`, `interview-questions.md`+`.html`,
   `practice/` (`README.md`, `starter.py`, `solution.py`, `index.html`,
   `ai-paired.html`), `exercises/` (`README.md`, `starter.py`,
-  `solution.py`, `index.html`, `ai-paired.html`). **This chapter DOES
-  need a `project/`** per the curriculum map's own ladder: the L2
-  Assisted project ("build a golden set and a calibrated LLM judge for a
-  provided pipeline, partial scaffold") ships after Chapter 4, with the
-  judge layer added later by Chapter 6 — Chapter 4 is the first chapter
-  with both halves of the golden-set story (Chapter 3's construction
-  discipline plus this chapter's human-rating discipline) in place, so
-  the L2 project's golden-set-and-ratings portion should ship here, with
-  the project's own scaffold structured to leave room for Chapter 6 to
-  add the judge-calibration layer on top rather than treating the
-  project as fully complete at this stage. Document this scoping
-  decision explicitly in this chapter's own quality audit, the way
-  Chapters 2 and 3 each documented their own project-timing reasoning.
+  `solution.py`, `index.html`, `ai-paired.html`).
 - **Registration to update in the same session**: `assets/chapters-data.js`
-  (Chapter 4's `path`), root `index.html` (hero-stats "4 of 13 chapters
-  live," Module 2 marked complete), `docs/curriculum/index.html`
-  (Chapter 4's chapter-card "Live," Module 2's feature card updated from
-  "In Progress" to "Complete").
+  (Chapter 5's `path`), root `index.html` (hero-stats "5 of 13 chapters
+  live"), `docs/curriculum/index.html` (Chapter 5's chapter-card
+  "Live," Module 3's feature card updated from its current state toward
+  "In Progress").
 - **Validation**: run `scripts/local_check.sh` clean before committing,
   same as every sibling course's own per-chapter discipline.
-- **Fictional-org check**: extend the 36-org exclusion list in
-  `quality-audits/chapter-03-audit.md`, not restart it, and check
+- **Fictional-org check**: extend the 49-org exclusion list in
+  `quality-audits/chapter-04-audit.md`, not restart it, and check
   against every sibling repo's own compiled list (all 9 found on disk at
   `/home/dell/projects/`) before finalizing any new org name.

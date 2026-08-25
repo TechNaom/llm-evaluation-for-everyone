@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Human Evaluation and Inter-Annotator Agreement Project — LLM Evaluation for Everyone</title>
+<meta name="description" content="L2 Assisted project (partial scaffold): audit a provided golden set's composition and a provided pair of human ratings for a fictional health system's care-plan drafting tool, and produce an honest readiness memo -- the judge-calibration half ships in Chapter 6.">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-04">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../interview-questions.html">&larr; Back to interview questions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 4 Project &middot; L2 Assisted (partial scaffold)</span>
+    <span class="reading-time">~50 min</span>
+  </div>
+  <h1>Project: Golden Set + Human Ratings for Yewbridge Regional Health Network's CarePlanDraft</h1>
+  <p>
+    A junior data analyst at Yewbridge Regional Health Network, a
+    fictional multi-clinic health system, has already assembled an
+    18-item golden set for <strong>CarePlanDraft</strong> (a tool that
+    drafts post-visit care-plan summaries for a charge nurse to review)
+    and collected real ratings from two independent charge nurses on all
+    18 items. None of it has been audited. Your job: apply Chapter 3's
+    composition discipline and this chapter's agreement/adjudication
+    discipline to find out whether this golden set and its ground truth
+    are actually trustworthy, and write an honest readiness memo.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why "partial scaffold," and why this project spans two chapters</span>
+    This is the curriculum map's <strong>L2 Assisted</strong> project:
+    "build a golden set and a calibrated LLM judge for a provided
+    pipeline." Chapter 3 alone only supplies dataset construction;
+    trustworthy ground truth also needs this chapter's human-rating
+    discipline. This chapter ships the golden-set-and-ratings half, with
+    real pre-built structure you audit rather than build from zero;
+    Chapter 6 adds an LLM judge calibrated against exactly what you
+    validate here. Building or calibrating a judge is explicitly out of
+    scope in this project — see <code>README.md</code> for the full
+    scoping reasoning.
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run it</span>
+    Download <code>starter.py</code>, fill in the four TODOs, then run
+    <code>python3 starter.py</code> to see a score report (TODOs 1-3 are
+    graded exactly; TODO 4's readiness memo is graded structurally).
+    Compare against <code>solution.py</code>, then self-grade against
+    <code>RUBRIC.md</code>.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+    <a href="RUBRIC.md">RUBRIC.md</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <div class="lesson-card">
+    <h3>What you're given</h3>
+    <p>A visit-type taxonomy with real production target shares, an already-assembled 18-item golden set counted by category, and two charge nurses' real, independent 1-5 ratings on all 18 items — fixed data, not yours to edit.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h3>What you produce</h3>
+    <p>A composition audit (Chapter 3), a real computed Cohen's kappa (Chapter 4), an adjudication list under the lesson's own threshold rule, and a specific, honest readiness memo naming every concrete gap still blocking this golden set from being handed to Chapter 6 as an LLM judge's calibration target.</p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Passing bar</h2>
+    <p>16/20 (80%) or higher on <code>RUBRIC.md</code>'s five criteria, with no single criterion scoring 0. <code>solution.py</code> is one complete, valid reference solution scoring a full 20/20.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../interview-questions.html">&larr; Interview Questions</a>
+    <a href="../../../index.html">All Chapters &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

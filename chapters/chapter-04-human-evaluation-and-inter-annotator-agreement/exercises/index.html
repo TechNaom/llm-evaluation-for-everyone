@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Human Evaluation and Inter-Annotator Agreement Exercises — LLM Evaluation for Everyone</title>
+<meta name="description" content="Hands-on exercises for Human Evaluation and Inter-Annotator Agreement.">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-04">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 4 Exercises</span>
+    <span class="reading-time">~40 min, hands-on</span>
+  </div>
+  <h1>Exercises: Human Evaluation and Inter-Annotator Agreement</h1>
+  <p>
+    These exercises use a second scenario, deliberately different from the
+    lesson's Sedgemoor Legal Aid Collective/PlainNotice hook:
+    <strong>Cresthaven Transit Authority</strong>, a fictional public bus
+    transit agency. When a rider files a complaint (delay, safety,
+    accessibility, lost-item), a supervisor reviews an LLM-drafted response
+    before it goes out. <strong>RiderReply</strong> drafts that response.
+    Applying the Human Evaluation Recipe to a fresh scenario is the point;
+    recalling the lesson's answers by heart won't get you through these.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Exercise standard</span>
+    Eight tasks total. Six are marked production-gear — kappa arithmetic,
+    weighted-vs-unweighted reasoning, adjudication threshold decisions,
+    recipe step assignment, naming a concrete re-calibration action, and a
+    full-recipe completeness check, not just concept recall.
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run these</span>
+    Download <code>starter.py</code>, fill in every <code>&#35; TODO</code>,
+    then run <code>python3 starter.py</code> to see an automated score
+    report. Compare against <code>solution.py</code>, which scores a
+    perfect total.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Map failures to recipe steps</h3>
+    <p>Assign the correct Recipe step ID (e.g. <code>H1</code>) to five RiderReply rating-process failures.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Recipe dependency reasoning</h3>
+    <p>For three pairs of recipe-gap conditions, decide whether the first genuinely makes the second more likely, or whether the two are independent.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> <span class="badge-coming-soon">Production-gear</span> Kappa arithmetic</h3>
+    <p>Implement the general multiclass Cohen's kappa formula from the lesson and compute it on a fresh two-rater confusion matrix.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> <span class="badge-coming-soon">Production-gear</span> Weighted vs. unweighted reasoning</h3>
+    <p>Decide which of two disagreement patterns would show the bigger gap between unweighted and weighted kappa.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> <span class="badge-coming-soon">Production-gear</span> Adjudication threshold decision</h3>
+    <p>For five rater-pair scores, decide which items should be routed to adjudication under a defined threshold.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">6</span> <span class="badge-coming-soon">Production-gear</span> Recipe step assignment</h3>
+    <p>Name the recipe step most directly missing for three fresh gaps.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">7</span> <span class="badge-coming-soon">Production-gear</span> Concrete re-calibration action</h3>
+    <p>Name a real step (an action plus a cadence/trigger) that keeps a rating process from silently drifting.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">8</span> <span class="badge-coming-soon">Production-gear</span> Full-recipe completeness check</h3>
+    <p>Confirm all five recipe steps were at least considered while working through Exercises 1&ndash;7 — the same completeness gate a real team runs before trusting a set of human ratings as ground truth.</p>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Next: pair with an AI</span>
+    See <a href="ai-paired.html">ai-paired.html</a> — diagnose a fresh
+    scenario yourself first, then critique a plausible-but-flawed
+    AI-generated diagnosis of the same scenario.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

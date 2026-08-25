@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Human Evaluation and Inter-Annotator Agreement Interview Questions — LLM Evaluation for Everyone</title>
+<meta name="description" content="Interview questions for Human Evaluation and Inter-Annotator Agreement.">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-04">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="practice/index.html">&larr; Back to practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 4 Interview Questions</span>
+    <span class="reading-time">~18 min</span>
+  </div>
+  <h1>Interview Questions: Human Evaluation and Inter-Annotator Agreement</h1>
+  <p>Grouped by level — beginner, intermediate, senior, architect. Each includes a strong answer, a red flag, a follow-up, and what the question actually proves.</p>
+
+  <div class="lesson-card">
+    <h2>1. (Beginner) A teammate says "our sole rater's scores look totally reasonable -- a mean of 4.2, nothing weird" as proof the ground truth is solid. What's missing?</h2>
+    <p><strong>Strong answer:</strong> Internal plausibility isn't evidence of validity. This chapter's own Sedgemoor example showed a sole rater (Dana) with a mean of 4.21 and no wild outliers -- numbers that looked completely healthy with nothing to compare them against. A single rater's private, unwritten idea of "good" can produce a plausible-looking distribution while still being systematically wrong; there's no way to tell the difference without a second, independent rater's scores to check against.</p>
+    <p><strong>Red flag:</strong> Accepts a single rater's internal consistency as sufficient evidence without asking whether a second rater was ever involved.</p>
+    <p><strong>Follow-up:</strong> "What would you need in place before trusting that rater's scores as ground truth?"</p>
+    <p><strong>What this proves:</strong> Distinguishes "the numbers look fine" from "the numbers are valid" -- the same distinction Chapters 1-2 draw for metrics, applied here to human raters.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>2. (Beginner) Why is raw percent agreement between two raters not enough on its own?</h2>
+    <p><strong>Strong answer:</strong> Raw percent agreement doesn't correct for how much agreement would happen by chance given each rater's own scoring tendency. This chapter's own real data showed 33% raw exact agreement between two raters on a 24-item golden set -- and a computed Cohen's kappa of just 0.150, "slight" agreement on the standard interpretation scale, once chance agreement was subtracted out. A raw percentage alone can make a weak process look moderately reasonable.</p>
+    <p><strong>Red flag:</strong> Treats a raw percentage as interchangeable with a chance-corrected statistic, or doesn't know what "chance-corrected" means.</p>
+    <p><strong>Follow-up:</strong> "How would two raters who both lean heavily toward high scores inflate raw percent agreement without actually agreeing on content?"</p>
+    <p><strong>What this proves:</strong> Understands why kappa exists as a distinct concept from percent agreement, not just a fancier way to say the same thing.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>3. (Intermediate) Walk through how you'd stand up a trustworthy human-rating process for a new LLM feature, from scratch.</h2>
+    <p><strong>Strong answer:</strong> Write a concrete, example-anchored rubric that ties every point on the scale to specific, checkable criteria -- not vague adjectives. Run a calibration session where at least two raters independently rate a shared reference set first, then discuss and resolve disagreements before real, independent rating begins. Rate the real golden set with at least two independent raters and compute a chance-corrected agreement statistic (Cohen's kappa, or a weighted variant for ordinal scales), not just raw percent agreement. Define a disagreement threshold and route anything above it to a real, independent adjudicator -- never a silent average. Re-check agreement on a fixed cadence going forward.</p>
+    <p><strong>Red flag:</strong> Describes "get a couple of people to rate things" without naming rubric design, calibration, a chance-corrected statistic, adjudication, or ongoing re-checks as distinct steps.</p>
+    <p><strong>Follow-up:</strong> "Which of those steps would you prioritize first if you only had budget for two?"</p>
+    <p><strong>What this proves:</strong> Can operationalize "run a human evaluation process" into a concrete, ordered, repeatable procedure -- this course's own Human Evaluation Recipe (H1-H5).</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>4. (Intermediate) A calibration session raised two raters' agreement to 88% on a shared 8-item set. On the real 24-item golden set, they landed at 33% raw agreement. What happened?</h2>
+    <p><strong>Strong answer:</strong> Calibration on a small shared reference set doesn't automatically transfer to the full, real dataset. This chapter's own data showed exactly this pattern -- the same two raters reached 88% exact agreement after a structured discussion round on 8 calibration items, then only 33% raw agreement (kappa 0.150) on the real 24-item set they rated independently afterward with no further discussion. A short calibration session builds shared understanding on the items discussed; it doesn't guarantee the alignment generalizes.</p>
+    <p><strong>Red flag:</strong> Assumes a good calibration-session number is itself proof the real rating process will hold up, without treating the real dataset's own agreement as something that still has to be measured separately.</p>
+    <p><strong>Follow-up:</strong> "What would you change about the calibration process to make it generalize better?"</p>
+    <p><strong>What this proves:</strong> Understands that calibration and real-data agreement are two separate measurements, not one number standing in for the other.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>5. (Senior) A low kappa tells you disagreement is real. How do you find out WHY two raters disagree, not just that they do?</h2>
+    <p><strong>Strong answer:</strong> Correlate each rater's scores against the real underlying properties of the items being rated -- both the property the rubric is actually supposed to measure, and properties that have nothing to do with the rubric at all. This chapter's own bias-correlation check did exactly this: one rater's scores correlated at r = 0.892 with an unrelated property (how warm a rewrite's tone read) and only r = 0.427 with the rubric's own stated target (whether required legal elements were preserved) -- revealing that a rubric existing on paper isn't the same as a rater's actual behavior matching it. This only became possible once a second, independent rater's scores gave something real to check against.</p>
+    <p><strong>Red flag:</strong> Treats a low kappa as the end of the investigation rather than a signal to dig into WHAT's actually driving each rater's scores.</p>
+    <p><strong>Follow-up:</strong> "If you found this kind of bias in a production rating process, would you retrain the rater, replace them, or something else?"</p>
+    <p><strong>What this proves:</strong> Goes beyond "measure agreement" into "diagnose disagreement" -- distinguishes a metric-level check from a root-cause investigation.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>6. (Senior) Your adjudication process just revised 25% of a golden set's ground-truth scores by 2+ points, and every single revision moved the same direction. Is that a good sign or a bad one?</h2>
+    <p><strong>Strong answer:</strong> Both, and it's important to name both halves honestly. It's a good sign the adjudication process caught it at all -- a silent-average approach would have buried this pattern permanently. It's a genuinely concerning sign that the errors were systematic, not random: this chapter's own Sedgemoor data showed all six adjudicated items moving DOWN from the sole rater's original score, in exactly the case type where a warm tone was masking a real accuracy failure. The right response is to treat this as a signal to investigate the original rater's process, not just accept the adjudicated numbers and move on.</p>
+    <p><strong>Red flag:</strong> Reads "25% revised, adjudication worked" as a fully solved problem without asking why every revision moved the same direction.</p>
+    <p><strong>Follow-up:</strong> "Would you retroactively re-examine any decisions the team already made using the original, unadjudicated scores?"</p>
+    <p><strong>What this proves:</strong> Distinguishes "the process caught a problem" from "the underlying problem is fixed" -- adjudication resolves specific items, it doesn't retroactively fix decisions already made on bad ground truth.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>7. (Architect) Design an inter-annotator agreement standard for an organization running human ratings across a dozen different LLM features.</h2>
+    <p><strong>Strong answer:</strong> Require, per feature: a concrete, example-anchored rubric, versioned before any rating begins; a mandatory calibration session against a shared reference set before independent rating, with a documented before/after agreement number; at least two independent raters on every item, with both unweighted and (for ordinal scales) linear-weighted Cohen's kappa computed and reported; a defined disagreement threshold routing anything above it to an independent adjudicator, with adjudicated items periodically re-examined for systematic bias, not just resolved and forgotten; a fixed re-calibration cadence, time-based and triggered by staffing changes, with kappa recomputed on fresh reference items. Make kappa thresholds proportionate to stakes, and require the bias-correlation diagnostic whenever kappa comes in below a "moderate" threshold.</p>
+    <p><strong>Red flag:</strong> Proposes a single fixed kappa threshold for every feature regardless of stakes, or a standard with no re-calibration cadence or adjudication-pattern review.</p>
+    <p><strong>Follow-up:</strong> "How would this standard change for a feature where a rater bias has already caused a real incident, versus one that hasn't?"</p>
+    <p><strong>What this proves:</strong> Architect-level judgment — turns the recipe into an enforceable, stakes-proportionate, org-wide process, not a single project's habit.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>8. (Architect) A stakeholder says "our two raters hit kappa = 0.85 a year ago, so this feature's human ratings are settled." What's the gap?</h2>
+    <p><strong>Strong answer:</strong> Agreement measured a year ago describes THAT calibration, on THOSE raters, at THAT point in time -- it does not prove the same agreement holds today. Raters can drift for reasons that have nothing to do with whether the written rubric itself changed: staffing turnover, rating fatigue, familiarity effects, or forgetting calibration details discussed long ago. This chapter's own gate demonstrated the mechanism directly -- even a genuinely improved process still failed its own gate on exactly this point: no re-calibration cadence had been scheduled, so a strong result today would describe today's raters on today's data with no built-in signal for whether it holds in three months.</p>
+    <p><strong>Red flag:</strong> Treats a past kappa result as a permanent certificate with no re-check trigger tied to time or staffing changes.</p>
+    <p><strong>Follow-up:</strong> "What event, short of a scheduled re-check, should trigger an immediate re-calibration regardless of the calendar?"</p>
+    <p><strong>What this proves:</strong> Understands rater agreement as time-bound evidence, not a one-time certificate -- the same discipline Chapter 3 established for golden-set staleness, applied here to the raters themselves.</p>
+  </div>
+
+  <h2>Strategy Tips</h2>
+  <ul>
+    <li>Ground every answer in a specific, computed number from this chapter's own results (33% raw / 0.150 kappa, 0.405 weighted kappa, 88% calibration agreement that didn't transfer, 25% of items adjudicated all moving one direction), not just the word "agreement."</li>
+    <li>For senior/architect questions, always distinguish "agreement was measured once" from "agreement still holds now."</li>
+    <li>If you're new to engineering interviews: it's fine to start by naming the rubric first, then calibration, then the agreement statistic, then adjudication, then re-checking -- the same order this chapter's recipe uses.</li>
+  </ul>
+
+  <div class="chapter-nav">
+    <a href="practice/index.html">&larr; Practice Bank</a>
+    <a href="project/index.html">Build the Project &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

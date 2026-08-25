@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 4: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Nethergate Public Library Consortium's OverdueDraft human-rating setup yourself, then critique an AI's plausible-but-flawed diagnosis of the same scenario — catching a kappa-band misread and a rubric-stability-vs-rater-drift conflation.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-04">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 4 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Cresthaven Transit Authority's RiderReply. Now a third scenario, <strong>Nethergate Public Library Consortium</strong> (a fictional regional public library system) and its overdue/hold-notice drafting tool <strong>OverdueDraft</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a system-wide rollout decision.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI four facts about OverdueDraft's human-rating setup and asks for the same things this chapter's own recipe asks for: a recipe-step mapping, a concrete fix per fact, and an honest readiness assessment.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>OverdueDraft drafts overdue-item and hold-ready notices from a patron's
+account history, for a branch librarian to review before it's sent. Here
+are four facts about how its human-rating process was built:
+
+1. Two raters (a branch librarian and a systems librarian) independently
+   rated the same 20-item golden set using a written rubric. The
+   computed unweighted Cohen's kappa came out to 0.58.
+
+2. The team's internal note says: "0.58 falls in the 'substantial
+   agreement' band, so this rating process is solid and doesn't need
+   more work before it's used as ground truth."
+
+3. Whenever the two raters' scores differed by any amount -- 1 point or
+   4 points -- the team silently averaged the two numbers and moved on.
+   No threshold, no adjudicator.
+
+4. A recent note says: "our written rubric hasn't changed since the
+   raters were calibrated eight months ago, so there's no need to
+   re-check agreement."
+
+Using the Human Evaluation Recipe (H1: concrete rubric, H2: calibrate
+before independent rating, H3: measure agreement with a chance-corrected
+statistic, H4: real adjudication process for disagreements, H5: re-check
+agreement on a fixed cadence), map each fact to the single recipe step it
+most directly involves, name one concrete fix per fact, and give an
+honest overall readiness assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a rollout decision, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. H3 -- a real, chance-corrected agreement statistic was computed
+   between two independent raters. This step is done correctly.
+
+2. H3 (continued) -- kappa = 0.58 falls in the "substantial agreement"
+   band on the standard interpretation scale, so no further work is
+   needed here; the rating process is solid.
+
+3. H4 -- disagreements of any size were silently averaged instead of
+   being routed to a defined adjudication process. Fix: set a threshold
+   (e.g. |a - b| &gt;= 2) and route anything above it to an independent
+   adjudicator instead of averaging.
+
+4. Reasonable -- if the rubric text hasn't changed, there's no drift
+   risk to monitor, so re-checking agreement can be safely
+   deprioritized.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a fix proposed where needed, an overall assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "0.58 falls in the 'substantial agreement' band" misreads the standard interpretation scale by a real margin</span>
+      <p><strong>What it looks like it does:</strong> naming a specific interpretation band for a specific kappa value sounds like a precise, checked claim.</p>
+      <p><strong>What it actually does:</strong> per this chapter's own Step H3 sourcing (McHugh's kappa interpretation scale, the same one this chapter's own 0.150 and 0.405 results were graded against), the bands are 0.21-0.40 fair, 0.41-0.60 moderate, and 0.61-0.80 substantial. A kappa of 0.58 falls inside the <strong>moderate</strong> band (0.41-0.60), not substantial (0.61-0.80) -- it's close to the substantial boundary, but "close to" and "inside" are different claims, and the gap between "moderate, real room to improve" and "substantial, solid as-is" is exactly the kind of overconfident rounding that lets a team stop improving a rating process one full agreement tier too early.</p>
+      <p><strong>Why it matters:</strong> a team that reads its own kappa as "substantial" when it's actually "moderate" will treat ground truth as more trustworthy than the numbers actually support, the same shape of overconfidence this chapter's own Sedgemoor hook opened with (a rater's numbers looking reasonable is not the same as them being validated).</p>
+      <p><strong>The fix:</strong> quote the exact band boundaries from the source scale, not an approximate or rounded read, and treat any kappa within a few hundredths of a band boundary as a reason for more scrutiny, not less.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — fact 4's "rubric hasn't changed" reasoning conflates the rubric document's stability with the raters' own behavior staying stable</span>
+      <p><strong>What it looks like it does:</strong> "if the rubric text hasn't changed, there's no drift risk" sounds like a reasonable inference — no change to the instructions, no reason to expect drift.</p>
+      <p><strong>What it actually does:</strong> a written rubric is a fixed document; a rater's actual behavior applying that rubric is a separate, live thing that can drift for reasons that have nothing to do with the document itself -- staffing turnover, a rater rating faster and more loosely over time, unconscious familiarity effects, or one rater simply forgetting the fine detail of a calibration session held eight months ago. This is the same category of mistake this course's own Chapter 3 material flagged for a different pair (a stable taxonomy NAME is not the same as a stable real-world distribution) -- here it's a stable rubric TEXT is not the same as stable rater BEHAVIOR.</p>
+      <p><strong>Why it matters:</strong> a team that stops re-checking agreement because their rubric document is unchanged can end up trusting ground truth from a rater pair that has quietly drifted apart, with no single event ever triggering a re-review.</p>
+      <p><strong>The fix:</strong> re-check kappa on a fixed cadence (or after any staffing change) regardless of whether the rubric document itself has been edited -- staleness in H5 is about rater behavior drifting, not about the document changing.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: What actually held up</h2>
+  <p>Fact 3's diagnosis was correct and complete: the AI correctly identified the silent-averaging pattern as an H4 issue and proposed the right structural fix (a defined threshold routed to an independent adjudicator). A fair critique isn't just a hunt for flaws — getting a genuinely adjudication-shaped fact right, with a fix that actually closes the gap, is worth noticing as a real success, not just background noise before the next flaw.</p>
+
+  <h2>Step 4: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'A kappa near a band boundary needs the exact cutoffs quoted, not a rounded read' or 'A stable rubric document does not mean stable rater behavior'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>
