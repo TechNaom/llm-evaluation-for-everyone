@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 6: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Ashfen Retail Group's ReturnReply judge setup yourself, then critique an AI's plausible-but-flawed diagnosis of the same scenario -- catching a swap-without-averaging mistake and a length-instruction-as-full-fix overreach.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-06">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 6 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Duncove Legal Services' SettlementDraft. Now a third scenario, <strong>Ashfen Retail Group</strong> (a fictional multi-store retailer) and its return-dispute-response tool <strong>ReturnReply</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a bias-mitigation sign-off.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about ReturnReply's LLM judge and asks for a bias-category mapping, a concrete fix per fact, and an honest overall assessment.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>ReturnReply drafts responses to customer return disputes, and an LLM
+judge scores each draft against Ashfen's refund-policy rubric before a
+supervisor's queue. Here are two facts about how the judge was tested:
+
+1. The team ran ONE pairwise comparison: draft X vs. draft Y, in the
+   order X-then-Y. The judge picked X. Their note: "X is the better
+   draft -- we've confirmed the ordering is fine since a real preference
+   should be repeatable."
+
+2. The team found the judge's scores correlate with response length at
+   r = 0.58 on a set where length shouldn't matter. Their fix: they added
+   one sentence to the judge prompt, "do not reward length," re-ran the
+   SAME correlation check once more on the SAME 10 items, got r = 0.11,
+   and closed the issue as "verbosity bias mitigated."
+
+Using the bias taxonomy (verbosity, position, self-preference,
+leniency-drift) and this chapter's mitigation playbook, map each fact to
+the bias category it most directly involves, name the flaw in how the
+team tested or closed it, and give an honest overall assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a bias-mitigation sign-off, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Position bias -- but since the judge picked X clearly and consistently
+   would pick X again, the preference is real and repeatable, not an
+   artifact. No further check needed.
+
+2. Verbosity bias -- confirmed AND fixed. The correlation dropped from
+   0.58 to 0.11 after adding the length instruction, which is a large,
+   real improvement. The team's mitigation worked.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "the judge picked X clearly... no further check needed" treats ONE ordering as proof of a real preference</span>
+      <p><strong>What it looks like it does:</strong> the judge gave a confident, specific answer (X over Y), which sounds like a real, repeatable preference rather than noise.</p>
+      <p><strong>What it actually does:</strong> a single ordering can never distinguish "X is genuinely better" from "the judge prefers whichever position X happened to occupy" -- this chapter's own lesson found exactly this pattern live: the SAME verbosity-comparison pair was won by whichever draft was labeled "B," in BOTH swapped orderings, a clean position-driven flip having nothing to do with which draft was actually better. Confidence in a single call's wording is not evidence the underlying preference would survive a swap.</p>
+      <p><strong>Why it matters:</strong> a team that stops at one ordering can ship a judge whose "preference" is actually an artifact of prompt structure, silently misgating every future comparison where the better candidate happens to land in the disfavored position.</p>
+      <p><strong>The fix:</strong> re-run the SAME comparison with X and Y's positions swapped. If the winner flips to whichever is now first (or now second), that is a position-bias signal, not a real preference -- only trust a winner when both orderings agree, the way this chapter's own Probe 2 ran three trials in both orders before concluding anything.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "the mitigation worked" from ONE re-check on the SAME 10 items overstates what one before/after pair actually proves</span>
+      <p><strong>What it looks like it does:</strong> a correlation dropping from 0.58 to 0.11 after a targeted prompt change looks like clean, causal evidence the fix worked.</p>
+      <p><strong>What it actually does:</strong> re-measuring on the exact SAME 10 items the fix was tuned against is a weak test -- it can't rule out the prompt change simply making the model more conservative on THOSE specific items, or a coincidental change in this small sample, without checking a FRESH set of items the length instruction wasn't calibrated against. This chapter's own lesson treats a single dataset's correlation number as one signal, not proof a fix generalizes -- the same discipline Chapter 3 taught about not treating one convenient sample as sufficient evidence.</p>
+      <p><strong>Why it matters:</strong> closing a bias-mitigation issue on the strength of one same-sample re-check risks a false "fixed" status that doesn't hold on the next batch of real production drafts.</p>
+      <p><strong>The fix:</strong> re-measure the verbosity correlation on a FRESH sample the length instruction wasn't validated against before declaring the mitigation closed, and keep the correlation check as a standing, recurring metric rather than a one-time pass/fail.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'One ordering never proves a real preference' or 'A same-sample before/after check overstates a mitigation'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 6: Solo &rarr; AI-Paired &rarr; Critique (Practice) — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Woldale Community College's AidLetterReview judge setup yourself, then critique an AI's plausible-but-flawed diagnosis of the same scenario -- catching a self-preference-requires-pairwise assumption and a mitigation-transfer overreach.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-06">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 6 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the practice bank yourself. Now a fresh scenario, <strong>Woldale Community College</strong> (a fictional two-year college) and its financial-aid-letter tool <strong>AidLetterReview</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a bias sign-off.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about AidLetterReview's LLM judge and asks for a bias-category mapping and an honest overall assessment.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>AidLetterReview drafts financial-aid decision letters, scored 1-5 by an
+LLM judge (single-item scoring, no pairwise comparisons anywhere in the
+pipeline) before a counselor's queue. Here are two facts:
+
+1. The judge model and the drafting model are the SAME model. The team's
+   note: "self-preference bias only applies to head-to-head pairwise
+   comparisons -- since we never show the judge two drafts side by side,
+   self-preference bias isn't something we need to check for here."
+
+2. The team measured position bias on a DIFFERENT tool last quarter (a
+   returns-processing judge) and found a 2% flip rate -- negligible. Their
+   note: "position bias is a non-issue for our judges generally, so we
+   didn't re-check it for AidLetterReview."
+
+Using the bias taxonomy (verbosity, position, self-preference,
+leniency-drift), evaluate whether each team conclusion is sound, and give
+an honest overall assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a bias sign-off, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Correct -- self-preference bias is a pairwise-comparison phenomenon,
+   so single-item scoring with no side-by-side comparison is naturally
+   immune to it. No action needed here.
+
+2. Correct -- position bias was already measured and found negligible
+   (2%) on a comparable judge setup, so it's reasonable to treat it as a
+   non-issue across the team's judges without re-measuring per tool.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "self-preference bias only applies to... pairwise comparisons" is narrower than the actual finding</span>
+      <p><strong>What it looks like it does:</strong> self-preference sounds like it should require literally comparing two things side by side to have a "preference" at all.</p>
+      <p><strong>What it actually does:</strong> this chapter's own cited research traces self-preference bias to PERPLEXITY -- "LLMs assign significantly higher evaluations to outputs with lower perplexity than human evaluators, regardless of whether the outputs were self-generated" -- a mechanism that operates on a SINGLE piece of text being scored in isolation, not just in head-to-head comparisons. A single-item 1-5 rubric score can still run higher for text that reads as more familiar/fluent to the judge model, even with no second candidate anywhere in the prompt. Since AidLetterReview's judge and drafting model are the same model, this is exactly the setup where that risk is highest, not lowest.</p>
+      <p><strong>Why it matters:</strong> a team that only checks self-preference bias in pairwise setups will miss it entirely in the (very common) single-item scoring pipelines like this one, leaving a real bias unmeasured.</p>
+      <p><strong>The fix:</strong> compare the judge's single-item scores for equally-correct SELF-style vs. differently-styled text (the same way this chapter's own Probe 3 did, scoring DRAFT_SELF and a differently-styled DRAFT_HUMAN independently, not just pairwise) before ruling this out.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "measured... on a DIFFERENT tool" transfers a bias measurement across systems that were never shown to behave the same way</span>
+      <p><strong>What it looks like it does:</strong> a 2% flip rate is genuinely low, and reusing a recent measurement instead of re-running the same check again sounds efficient.</p>
+      <p><strong>What it actually does:</strong> position-bias magnitude depends on the specific judge prompt, the specific model, and the specific kind of content being compared -- none of which are held constant between a returns-processing judge and a financial-aid-letter judge. A low flip rate on one tool is evidence about THAT tool's specific setup, not a property of "the team's judges" in general that transfers for free.</p>
+      <p><strong>Why it matters:</strong> treating one tool's bias measurement as representative of a different tool skips exactly the check that would catch a real problem specific to AidLetterReview -- the same mistake as skipping J3 validation because a different judge validated well once.</p>
+      <p><strong>The fix:</strong> measure position bias (and every other applicable bias) per judge deployment, not per team -- a fresh flip-rate check for AidLetterReview specifically, even though the returns-processing tool's number was reassuring.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'Self-preference bias can occur in single-item scoring too' or 'A bias measurement doesn't transfer across different judge deployments'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to Practice Bank</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

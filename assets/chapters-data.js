@@ -8,9 +8,9 @@
   `examPath`: set it to null until that module's written exam actually
   exists in assessments/written-exams/.
 
-  Chapters 1-5 (Modules 1-2 complete, Module 3 in progress) are live as
-  of this build -- see PROJECT_STATE.md for status. Chapters 6-13 are
-  planned, `.gitkeep`'d, not yet built.
+  Chapters 1-6 (Modules 1-3 complete) are live as of this build -- see
+  PROJECT_STATE.md for status. Chapters 7-13 are planned, `.gitkeep`'d,
+  not yet built.
 */
 
 window.LEFE_MODULES = [
@@ -72,7 +72,8 @@ window.LEFE_MODULES = [
         id: "chapter-06",
         num: 6,
         title: "Judge Bias and Failure Modes",
-        description: "Position bias, verbosity bias, self-preference bias, and length bias -- a mitigation playbook for each, plus drift monitoring."
+        description: "Position bias, verbosity bias, self-preference bias, and length bias -- a mitigation playbook for each, plus drift monitoring.",
+        path: "chapters/chapter-06-judge-bias-and-failure-modes/lesson.html"
       }
     ]
   },

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 6 Extension: Judge Calibration + Bias Mitigation — LLM Evaluation for Everyone</title>
+<meta name="description" content="The judge-calibration half of the L2 Assisted project: validate a rubric-grounded CarePlanDraft judge against Chapter 4's human gold labels, run a real verbosity probe, select a mitigation for each of four bias categories, and write a combined readiness memo -- built on top of Chapter 4's golden-set-and-ratings scaffold.">
+<link rel="stylesheet" href="../../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-06">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../../index.html">All Chapters</a>
+      <a href="../../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../../chapter-06-judge-bias-and-failure-modes/lesson.html">&larr; Back to Chapter 6 lesson</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 6 Project Extension &middot; L2 Assisted (judge-calibration half)</span>
+    <span class="reading-time">~50 min</span>
+  </div>
+  <h1>Extension: Judge Calibration + Bias Mitigation for Yewbridge Regional Health Network's CarePlanDraft</h1>
+  <p>
+    This is the second, closing half of the course's <strong>L2 Assisted
+    project</strong>. Chapter 4 shipped the golden-set-and-ratings half
+    (audit an 18-item golden set and two charge nurses' ratings for
+    <strong>CarePlanDraft</strong>, a post-visit care-plan drafting tool).
+    This extension applies Chapter 5's Judge Validation Recipe and Chapter
+    6's bias-mitigation playbook <em>on top of that exact scaffold</em>:
+    validate a rubric-grounded judge against the human gold labels, run a
+    real verbosity probe, select a mitigation for each of the four bias
+    categories against CarePlanDraft's specific deployment shape, and
+    write an honest combined readiness memo.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why an "extension" directory, not edits to Chapter 4's project</span>
+    Chapter 4's <code>project/</code> is a complete, previously shipped,
+    gradeable artifact scoped only to composition-audit-plus-kappa.
+    Editing it would silently change what a learner who already finished
+    that project sees, and conflate two chapters' grading in one harness.
+    This extension is a sibling directory that imports the same fixed data
+    by literal copy (so the numbers are provably identical) and ships its
+    own scoped <code>starter.py</code>, <code>solution.py</code>,
+    <code>RUBRIC.md</code>, and this page. It is the first project
+    extension in this course's history — see
+    <code>quality-audits/chapter-06-audit.md</code> for the full
+    mechanism decision.
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run it</span>
+    Download <code>starter.py</code>, fill in the four TODOs, then run
+    <code>python3 starter.py</code>. TODOs 1-3 are graded exactly; TODO
+    4's readiness memo is graded structurally. Compare against
+    <code>solution.py</code>, then self-grade against <code>RUBRIC.md</code>.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+    <a href="RUBRIC.md">RUBRIC.md</a>
+    <a href="README.md">README.md</a>
+  </div>
+
+  <div class="lesson-card">
+    <h3>What you're given</h3>
+    <p>The exact same 18-item golden set, taxonomy, and two-rater data from
+    Chapter 4's project; a derived per-item <code>HUMAN_GOLD</code>; a
+    rubric-grounded CarePlanDraft judge prompt; real, live-captured judge
+    scores on a 6-item sub-sample (<code>JUDGE_SAMPLE_SCORES</code>); and a
+    real, live-captured verbosity probe (<code>VERBOSITY_PROBE</code>) —
+    all captured this session against <code>llama3.2:latest</code>.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h3>What you produce</h3>
+    <p>A J3 judge-vs-human Pearson r (0.773 on the six items), a
+    verbosity-bias verdict on the real probe, a mitigation selection for
+    all four bias categories matched to CarePlanDraft's single-model /
+    single-item deployment shape, and a combined readiness memo that
+    carries forward Chapter 4's own findings (kappa = 0.575, the two
+    composition gaps) rather than assessing this half in isolation.</p>
+  </div>
+
+  <div class="points-to-remember">
+    <h2>Passing bar</h2>
+    <p>16/20 (80%) or higher on <code>RUBRIC.md</code>'s five criteria,
+    with no single criterion scoring 0. <code>solution.py</code> scores a
+    full 20/20 (10/10 deterministic plus a 4/4 structural memo pass).</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../../chapter-06-judge-bias-and-failure-modes/lesson.html">&larr; Chapter 6 Lesson</a>
+    <a href="../../../../index.html">All Chapters &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../../assets/progress.js"></script>
+<script src="../../../../assets/chapters-data.js"></script>
+<script src="../../../../assets/sidebar.js"></script>
+</body>
+</html>

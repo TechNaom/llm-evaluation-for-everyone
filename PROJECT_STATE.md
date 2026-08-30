@@ -552,8 +552,24 @@ product).
 
 ## Pending / Not Started
 
-- [ ] **Chapter 6 — "Judge Bias and Failure Modes"** (closing Module 3,
-      LLM-as-Judge in Depth). Next recommended task — see below.
+- [x] **Chapter 6 — "Judge Bias and Failure Modes"** (closing Module 3,
+      LLM-as-Judge in Depth) — **built and live.** Continues Chapter 5's
+      Pikeshire/BillReply judge into the full bias taxonomy (position,
+      verbosity, self-preference, leniency-drift) and mitigation playbook.
+      `lesson.html` (915 lines), `quiz.html`, `interview-questions.md`/`.html`
+      built; the L2 project's judge-calibration half shipped as the
+      sibling-directory extension `chapters/chapter-04-.../project/chapter6-extension/`
+      (README, RUBRIC, starter.py, solution.py, index.html). Live Ollama
+      bias probes were run for real against `llama3.2:latest` (position:
+      10 calls/167s; verbosity: 16 calls/255s; self-preference: 9 calls;
+      leniency: 64s) — **most probes returned null/weak signals on this
+      small model (verbosity +0.00, self-preference +0.00, leniency drifted
+      stricter not more lenient), disclosed honestly in-lesson rather than
+      fabricated** — see `quality-audits/chapter-06-audit.md`. Verified:
+      exercises 22/22, practice 8/8, ch4 project 10/10, extension 10/10;
+      all starters fail cleanly; `scripts/local_check.sh` clean (note: its
+      glob does not descend into the nested `chapter6-extension/` — that
+      solution.py was verified manually at 10/10). Module 3 now complete.
 - [ ] Chapters 7-13 (the rest of Modules 4-6) — not started, `.gitkeep`'d
       only.
 - [ ] **L1 Guided project** — already shipped with Chapter 1 (Talbrook
@@ -854,68 +870,53 @@ product).
 
 ## Next Recommended Task
 
-**Build Chapter 6 — "Judge Bias and Failure Modes" — closing Module 3
-(LLM-as-Judge in Depth).**
+**Build Chapter 7 — "Sample Size, Variance, and Confidence Intervals" —
+opening Module 4 (Statistical Rigor for Evaluation).**
 
-- **Extends the Chapter 4 project's scaffold, applying Chapter 5's Judge
-  Validation Recipe to it.** The L2 Assisted project's golden-set-and-
-  ratings half shipped with Chapter 4
-  (`chapters/chapter-04-.../project/`, Yewbridge Regional Health
-  Network/CarePlanDraft). Chapter 6's job is to add the judge-calibration
-  half ON TOP of that exact scaffold: build and validate an LLM judge for
-  CarePlanDraft using Chapter 5's own J1-J5 recipe (not re-deriving it —
-  apply it), then go further into the full bias taxonomy and mitigation
-  playbook Chapter 5's own Step J5 explicitly deferred. Read
-  `chapters/chapter-04-.../project/` in full before starting so the
-  extension builds on the real ground truth and gaps that scaffold
-  already established (a moderate, not substantial, kappa; two
-  composition gaps still open), not a clean slate.
-- **Full bias taxonomy and mitigation, not just detection.** Chapter 5's
-  Step J5 flagged ONE early, narrow verbosity signal and explicitly did
-  not build a mitigation playbook. Chapter 6 owns: position bias,
-  verbosity bias, self-preference bias, and length bias, each measured
-  properly (not just a preliminary correlation check) AND mitigated with
-  a concrete technique per bias (e.g. randomized position swapping for
-  position bias, length-normalized scoring or explicit length-blindness
-  instructions for verbosity/length bias). Per
-  `docs/curriculum/CURRICULUM_MAP.md`'s Module 3 lab description ("run a
-  bias-diagnosis exercise... and apply mitigations"), this is the
-  chapter's actual job — don't stop at diagnosis the way Chapter 5
-  deliberately did.
-- **Ollama reliability — re-check fresh, don't assume.** Every chapter
-  from 3 onward has seen a different result (three straight failures in
-  Chapter 3; fail-then-succeed within Chapter 4's own session; succeeded
-  but slower than ever in Chapter 5's own session, 156.1s for a
-  smoke-test call). Chapter 6 likely also has a load-bearing live
-  dependency (bias-diagnosis calls, e.g. position-swapped pairwise
-  comparisons, need real model output to demonstrate real bias). Budget
-  accordingly: check fresh at session start, budget 170s+ per smoke-test
-  call, and have a disclosed fallback plan ready.
-- **This chapter closes Module 3.** Once Chapter 6 ships, update
-  `docs/curriculum/index.html`'s Module 3 feature card from "In
-  Progress" to "Complete," matching the pattern Chapters 2 and 4 set for
-  closing Modules 1 and 2.
-- **Structure to build, matching Chapters 1-5's own pattern**:
-  `chapters/chapter-06-judge-bias-and-failure-modes/` needs `lesson.html`,
-  `quiz.html`, `interview-questions.md`+`.html`, `practice/`
-  (`README.md`, `starter.py`, `solution.py`, `index.html`,
-  `ai-paired.html`), `exercises/` (`README.md`, `starter.py`,
-  `solution.py`, `index.html`, `ai-paired.html`) — plus, uniquely, the
-  extension to Chapter 4's existing `project/` directory (adding a
-  judge-calibration-and-bias-mitigation layer, likely new files inside
-  `chapters/chapter-04-.../project/` or a documented extension — decide
-  and document the exact mechanism explicitly in Chapter 6's own audit,
-  since no prior chapter in this course has extended an earlier chapter's
-  project before).
-- **Registration to update in the same session**: `assets/chapters-data.js`
-  (Chapter 6's `path`), root `index.html` (hero-stats "6 of 13 chapters
-  live," modules-complete count), `docs/curriculum/index.html` (Chapter
-  6's chapter-card "Live," Module 3's feature card "Complete").
-- **Validation**: run `scripts/local_check.sh` clean before committing.
-- **Fictional-org check**: extend the 61-org exclusion list in
-  `quality-audits/chapter-05-audit.md`, not restart it, and check against
-  every sibling repo's own compiled list before finalizing any new org
-  name — this session found FOUR real collisions (Ridgemont, Harrowgate,
-  Fernwood, Pinecrest) that a less careful check would have missed, a
-  reminder this check has real, non-trivial hit rate and must actually be
-  run.
+- **Module 4 shifts from "is this judge trustworthy?" to "is this
+  measured difference real?"** Chapters 1-6 built and validated the
+  measurement instrument (metrics, golden sets, human eval, LLM judges,
+  bias). Module 4 (Ch. 7-8) is about reading the NUMBER an eval produces
+  with statistical honesty: how much of a score is signal vs. sampling
+  noise, how big a golden set needs to be to detect a gap of a given
+  size, and (Ch. 8) whether a difference between two prompts/models is
+  significant or could be chance. Chapter 7 owns sample size, variance,
+  and confidence intervals; Chapter 8 owns significance testing — keep
+  the split clean so Ch. 8 has room.
+- **Concrete scope for Ch. 7**: variance/standard error of an eval score;
+  confidence intervals for a mean score and for a proportion (pass rate);
+  the minimum-detectable-effect / sample-size question (tie back to
+  Chapter 3's "minimum-detectable-gap floor," which introduced the idea
+  informally — Ch. 7 makes it rigorous); bootstrap CIs as the practical
+  tool when the score distribution isn't clean. Teach with real executed
+  code (numpy/scipy), matching the 8+ code-window density bar of Ch. 1-6.
+  Live Ollama is NOT strictly load-bearing here (this is statistics on
+  eval outputs, which can use realistic fixed/simulated score data) — but
+  a small real capture to source one genuine score distribution is a nice
+  touch if Ollama cooperates; re-check fresh, budget 170s+, disclose
+  honestly (see Known Issues — Ch. 6 saw position 167s/10 calls,
+  verbosity 255s/16 calls, all completing but slow).
+- **Project ladder**: the curriculum map's L3 Independent project ships
+  after Ch. 8 (statistically rigorous comparison of two prompt/model
+  candidates), so Ch. 7 likely ships NO standalone project — confirm
+  against `docs/curriculum/CURRICULUM_MAP.md` and state the decision
+  explicitly in the Ch. 7 audit, as every chapter has.
+- **Structure to build, matching Ch. 1-6**:
+  `chapters/chapter-07-sample-size-variance-and-confidence-intervals/`
+  needs `lesson.html`, `quiz.html`, `interview-questions.md`+`.html`,
+  `practice/` and `exercises/` (each: `README.md`, `starter.py`,
+  `solution.py`, `index.html`, `ai-paired.html`).
+- **Registration to update same session**: `assets/chapters-data.js`
+  (Ch. 7 path), root `index.html` (hero-stats "7 of 13 chapters live"),
+  `docs/curriculum/index.html` (Ch. 7 card "Live"; Module 4 card to "In
+  Progress").
+- **Validation**: `scripts/local_check.sh` clean before committing. NOTE
+  its solution-runner glob does not descend into the nested
+  `chapter-04-.../project/chapter6-extension/` — verify that file's
+  solution.py manually (it scores 10/10) as this session did.
+- **Fictional-org check**: extend the running exclusion list in
+  `quality-audits/chapter-06-audit.md` (do not restart it), and grep every
+  sibling `*-for-everyone` repo before finalizing any new org name — this
+  check has a real, non-trivial hit rate across every chapter so far.
+- **Local-only**: still no remote/push until a human explicitly
+  authorizes it.

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Judge Bias and Failure Modes Quiz — LLM Evaluation for Everyone</title>
+<meta name="description" content="Interactive quiz for Judge Bias and Failure Modes.">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-06" data-chapter-id="chapter-06">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Chapter 6 Quiz</span>
+  <h1>Judge Bias and Failure Modes</h1>
+  <p>Fill in each blank, then check your answers. A perfect score marks this chapter complete.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> On the live position-bias probe, the winner flipped when the A/B order was swapped on every one of the five equal-quality pairs -- a flip rate of ______ percent.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="100,100%" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> On ______ of the five pairs, the judge simply picked whichever draft was labeled "A" both times, regardless of content.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="4,four,4/5" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> After applying the swap-and-require-agreement mitigation, ______ of the five raw pairwise winners survived as trustworthy.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="0,zero,0/5,none" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> The verbosity probe found the mean (padded &minus; short) score difference was ______ under both the rubric and the length-blind prompt -- no verbosity bias reproduced on this model.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="0,+0.00,0.00,0.0,zero" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> The self-preference probe's mean (self-generated &minus; human-style) delta was also ______, with per-item deltas of 0, &minus;1, and +1 netting out.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="0,+0.00,0.00,0.0,zero" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> The leniency-drift probe scored the same borderline item 2 in a fresh call but ______ after a run of three generous 5-scores -- a real drift, but in the stricter direction.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="1,one" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> Of the four biases, ______ bias is the one that needs pairwise (A/B) comparisons to appear at all, which is why Pikeshire's new draft-picker feature exposed it.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="position" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> The strongest structural defense against verbosity bias -- the reason the padded replies couldn't outscore the short ones -- is anchoring the score to checkable content in the ______, not a vague quality rating.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="rubric,rubric prompt,prompt" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      Perfect score. Chapter complete.
+    </div>
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

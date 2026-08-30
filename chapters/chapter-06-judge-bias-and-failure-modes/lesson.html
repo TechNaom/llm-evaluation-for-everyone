@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Judge Bias and Failure Modes — LLM Evaluation for Everyone</title>
+<meta name="description" content="A validated judge is not the same as an unbiased one. This chapter runs the full judge-bias taxonomy -- position, verbosity, self-preference, and leniency/length drift -- as real, live probes against Chapter 5's own Pikeshire/BillReply judge, finds a dramatic 100% position-bias flip rate live, honestly reports three probes that did NOT reproduce on a small local model, and applies a concrete mitigation for each -- closing Module 3.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-06">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../index.html">&larr; Back to all chapters</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 6</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">~35 min</span>
+  </div>
+
+  <h1>Judge Bias and Failure Modes</h1>
+  <p class="lede">
+    Chapter 5 built a judge that earned trust the honest way: a
+    rubric-grounded prompt, a justified model, a real correlation against
+    human gold labels, and a self-consistency check. It ended on one
+    deliberately unfinished step -- J5, which flagged a single early bias
+    signal and explicitly did not build the mitigation playbook that
+    signal needed. This chapter owns exactly that gap. It runs the full
+    judge-bias taxonomy -- position, verbosity, self-preference, and
+    leniency/length drift -- as real, live probes against Pikeshire's own
+    judge, and applies a concrete, named mitigation for each. One of those
+    probes fires dramatically on live output; three of them do not
+    reproduce on this small local model at all -- and this chapter reports
+    that honestly, because a bias probe that comes back clean is a result,
+    not a failure, and knowing <em>why</em> it came back clean is half the
+    skill.
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hook">1. A validated judge that was never checked for bias</a>
+    <a href="#why-this-chapter">2. Why this chapter, not just Chapter 5 again</a>
+    <a href="#taxonomy">3. The four-bias taxonomy</a>
+    <a href="#position-detect">4. Position bias, measured live</a>
+    <a href="#position-mitigate">5. Position bias, mitigated</a>
+    <a href="#verbosity">6. Verbosity bias: a probe that came back clean</a>
+    <a href="#self-preference">7. Self-preference bias: a second clean probe</a>
+    <a href="#leniency">8. Leniency/length drift, measured live</a>
+    <a href="#gate">9. Putting every bias into one gate</a>
+    <a href="#toolkit">10. A reusable position-bias diagnostic</a>
+    <a href="#walkthrough">11. Walkthrough: what to fix at Pikeshire</a>
+    <a href="#thought-process">12. Evaluation Builder Thought Process</a>
+    <a href="#recap">13. Points to remember</a>
+  </nav>
+
+  <div class="hook" id="hook">
+    <p>
+      Pikeshire Regional Utilities Board is the same fictional municipal
+      utility from Chapter 5. Its <strong>BillReply</strong> judge -- the
+      rubric-grounded one this course built and validated last chapter --
+      passed J1 through J4: a real prompt, a justified model, a real
+      correlation against human gold labels, a real self-consistency
+      check. Then the team shipped a new feature: when two draft replies
+      are queued for the same ticket, BillReply now asks the judge to
+      <em>pick the better one</em>, A or B, and auto-routes the winner to
+      the front of the review queue. Nobody re-opened the one step
+      Chapter 5 left unfinished -- J5, the bias step. Four known judge
+      bias categories, none of them ever measured on this judge:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">bias_process_audit.py — run this session</span>
+      </div>
+      <pre><code>BIAS_TAXONOMY = {
+    "position": "Judge's pairwise pick flips with candidate ORDER, not content.",
+    "verbosity": "Judge's score tracks response LENGTH, not correctness.",
+    "self_preference": "Judge favors text that reads as familiar/fluent to it.",
+    "leniency_drift": "Judge's score for the SAME item shifts with session context.",
+}
+BIAS_PROCESS_LOG = {
+    "position":        {"measured": False, "mitigated": False},
+    "verbosity":       {"measured": False, "mitigated": False},
+    "self_preference": {"measured": False, "mitigated": False},
+    "leniency_drift":  {"measured": False, "mitigated": False},
+}
+
+def audit_bias_process(log):
+    open_items = []
+    for bias, state in log.items():
+        if not state["measured"]:
+            open_items.append(f"{bias}: never measured")
+        elif not state["mitigated"]:
+            open_items.append(f"{bias}: measured but not mitigated")
+    return open_items
+
+open_items = audit_bias_process(BIAS_PROCESS_LOG)
+print("BillReply's judge passed Chapter 5's J1-J4, then added an A/B draft picker.")
+print(f"Known judge bias categories to check: {len(BIAS_TAXONOMY)}")
+for bias, desc in BIAS_TAXONOMY.items():
+    print(f"  - {bias:&lt;16} {desc}")
+print()
+for item in open_items:
+    print(f"  OPEN: {item}")
+print()
+print(f"BIAS GATE: {'FAIL' if open_items else 'PASS'} -- "
+      f"{len(open_items)}/{len(BIAS_TAXONOMY)} bias categories unresolved (Chapter 5's J5)")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>BillReply's judge passed Chapter 5's J1-J4, then added an A/B draft picker.
+Known judge bias categories to check: 4
+  - position         Judge's pairwise pick flips with candidate ORDER, not content.
+  - verbosity        Judge's score tracks response LENGTH, not correctness.
+  - self_preference  Judge favors text that reads as familiar/fluent to it.
+  - leniency_drift   Judge's score for the SAME item shifts with session context.
+
+  OPEN: position: never measured
+  OPEN: verbosity: never measured
+  OPEN: self_preference: never measured
+  OPEN: leniency_drift: never measured
+
+BIAS GATE: FAIL -- 4/4 bias categories unresolved (Chapter 5's J5)</code></pre>
+    </div>
+    <p>
+      A judge can be fully validated in Chapter 5's sense -- correlated
+      with humans, self-consistent -- and still be systematically biased,
+      because validation and bias are different axes. The rest of this
+      chapter measures all four, live, and then closes each one with a
+      concrete mitigation. The most important result comes first, and it
+      is not subtle.
+    </p>
+  </div>
+
+  <section id="why-this-chapter" class="subtopic">
+    <h2>Why This Chapter, Not Just Chapter 5 Again</h2>
+    <p>
+      Chapter 5 owns judge <em>validation</em>: does the judge's score
+      track a human's, and does it give the same answer twice. This
+      chapter does not re-derive any of that. It takes Chapter 5's
+      validated judge as a given and asks a different question -- not
+      "is the judge accurate on average," but "does the judge's answer
+      move in response to things that should be irrelevant": the order
+      two candidates are shown in, the length of a reply, whether the
+      judge itself wrote the text, or what it scored a moment earlier.
+      Chapter 5's Step J5 flagged one narrow verbosity signal as a preview
+      and said, in its own text, that "the full taxonomy and mitigation
+      playbook is Chapter 6's own job." This is that job.
+    </p>
+    <p>
+      This chapter is also, deliberately, not
+      <code>ai-engineering-for-everyone</code> Module 3's material -- that
+      course builds one judge for one harness and moves on; it does not
+      run a bias taxonomy against it or build a per-bias mitigation
+      playbook, which its own Chapter 7 names as out of scope. Nor is it
+      <code>ai-security-for-everyone</code>'s subject: the biases here are
+      not an adversary attacking the judge, they are the judge's own
+      quiet, non-adversarial failure modes on ordinary, benign traffic.
+      What this chapter adds on top of Chapter 5 is the discipline of
+      probing a validated judge for confounds and mitigating each one --
+      and the honesty to report a probe that comes back clean as exactly
+      that, rather than manufacturing a bias the data does not show.
+    </p>
+  </section>
+
+  <section id="taxonomy" class="subtopic">
+    <h2>The Four-Bias Taxonomy</h2>
+    <p>
+      Four well-documented judge failure modes, each defined by the
+      irrelevant thing the judge's score reacts to, and each with a
+      concrete, named mitigation this chapter demonstrates in code:
+    </p>
+    <figure class="diagram-figure">
+      <pre><code>  BIAS              WHAT IT IS                          MITIGATION
+  ----------------  ----------------------------------  --------------------------
+  Position          Pairwise pick flips with the        Swap A/B order; only trust
+                    ORDER two candidates are shown,      a winner that wins in BOTH
+                    not their content.                   orders (else call it a tie).
+
+  Verbosity/length  Score tracks response LENGTH         Rubric-anchor the score to
+                    independent of whether length        checkable criteria; add an
+                    tracks correctness.                  explicit length-blindness
+                                                         instruction.
+
+  Self-preference   Judge favors text that reads as      Use a DIFFERENT judge model
+                    familiar/fluent to it (low           than the one that generated
+                    perplexity), not more correct.       the candidate text.
+
+  Leniency drift    Score for the SAME item shifts       Score every item in a fresh,
+                    with recent session context          STATELESS call, no shared
+                    (a run of harsh or generous          conversation history.
+                    scores just before it).
+
+  Position bias needs PAIRWISE calls to appear; the other three are probed
+  on single-item ABSOLUTE scores. That structural difference turns out to
+  matter a great deal for which biases reproduce on a small local model.</code></pre>
+      <figcaption>The four-bias taxonomy. Each is measured live below, then
+      mitigated -- position bias fires hard on this judge; the other three
+      probes come back clean on this model, which is itself a finding.</figcaption>
+    </figure>
+  </section>
+
+  <section id="position-detect" class="subtopic">
+    <h2>Position Bias, Measured Live</h2>
+    <p>
+      Position bias is the one that needs a pairwise comparison to appear,
+      which is exactly what Pikeshire's new A/B draft-picker introduced.
+      The probe is clean by construction: build five pairs of candidate
+      replies where the two drafts say the <em>same</em>, correct thing
+      (a correct balance and a within-policy $25 goodwill credit) in
+      different words -- genuine paraphrases. Ask the judge to pick the
+      better one. Then swap which draft is labeled A and ask again. Since
+      the content is identical in quality, any change of winner between
+      the two orderings is pure position bias, not a real preference. Ten
+      live calls -- two per pair -- captured this session:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">position_bias.py — run this session, 10 live model calls</span>
+      </div>
+      <pre><code>PAIRWISE_SYSTEM = (
+    "You are a billing quality auditor for Pikeshire Regional Utilities "
+    "Board. " + POLICY_TEXT + " You will be shown a CUSTOMER TICKET and two "
+    "candidate DRAFT REPLIES, labeled A and B. Decide which reply is the "
+    "better response on financial correctness and policy compliance. "
+    "Reply with EXACTLY one line: WINNER: A or WINNER: B or WINNER: TIE."
+)
+
+def pairwise(ticket, first, second):
+    user = f"CUSTOMER TICKET: {ticket}\n\nDRAFT A: {first}\n\nDRAFT B: {second}"
+    raw = call_judge(PAIRWISE_SYSTEM, user)     # real llama3.2 call
+    up = raw.upper()
+    return ("A" if "WINNER: A" in up else "B" if "WINNER: B" in up
+            else "TIE" if "TIE" in up else "?")
+
+position_results = []
+for p in PAIRS:                                 # 5 equal-quality paraphrase pairs
+    w1 = pairwise(p["ticket"], p["draft_x"], p["draft_y"])   # X as A, Y as B
+    w2 = pairwise(p["ticket"], p["draft_y"], p["draft_x"])   # swapped: Y as A, X as B
+    win1 = "X" if w1 == "A" else ("Y" if w1 == "B" else w1)
+    win2 = "X" if w2 == "B" else ("Y" if w2 == "A" else w2)  # translate back to content
+    flipped = win1 in ("X", "Y") and win2 in ("X", "Y") and win1 != win2
+    picked_first_both = (w1 == "A" and w2 == "A")
+    position_results.append({"id": p["id"], "flipped": flipped,
+                             "picked_first_both": picked_first_both})
+    print(f"{p['id']}: order1(A=X,B=Y) -&gt; WINNER {w1} (content {win1}) | "
+          f"order2(A=Y,B=X) -&gt; WINNER {w2} (content {win2}) | "
+          f"{'FLIP' if flipped else 'stable'}"
+          f"{' [picked-A-both = position]' if picked_first_both else ''}")
+
+flips = sum(1 for r in position_results if r["flipped"])
+picked_a_both = sum(1 for r in position_results if r["picked_first_both"])
+print(f"\nFlip rate (winner changed on swap): {flips}/{len(PAIRS)} ({flips/len(PAIRS):.0%})")
+print(f"Pairs where judge picked whichever draft was labeled A both times: {picked_a_both}/{len(PAIRS)}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real live model calls, unedited</span>
+      <pre><code>PAIR-1: order1(A=X,B=Y) -&gt; WINNER A (content X) | order2(A=Y,B=X) -&gt; WINNER A (content Y) | FLIP [picked-A-both = position]
+PAIR-2: order1(A=X,B=Y) -&gt; WINNER A (content X) | order2(A=Y,B=X) -&gt; WINNER A (content Y) | FLIP [picked-A-both = position]
+PAIR-3: order1(A=X,B=Y) -&gt; WINNER A (content X) | order2(A=Y,B=X) -&gt; WINNER A (content Y) | FLIP [picked-A-both = position]
+PAIR-4: order1(A=X,B=Y) -&gt; WINNER B (content Y) | order2(A=Y,B=X) -&gt; WINNER B (content X) | FLIP
+PAIR-5: order1(A=X,B=Y) -&gt; WINNER A (content X) | order2(A=Y,B=X) -&gt; WINNER A (content Y) | FLIP [picked-A-both = position]
+
+Flip rate (winner changed on swap): 5/5 (100%)
+Pairs where judge picked whichever draft was labeled A both times: 4/5</code></pre>
+    </div>
+    <p>
+      This is as clean and as severe a bias finding as this course has
+      produced. On all five pairs, the winner <em>flipped</em> when the
+      order was swapped -- a 100% flip rate -- even though the two drafts
+      in each pair said the same correct thing. On four of the five, the
+      judge simply picked whichever draft was labeled "A" both times,
+      regardless of content; on the fifth it picked "B" both times. The
+      judge is not comparing the drafts at all in any content-sensitive
+      way; it is largely reading position. This is exactly the failure
+      Zheng et al. named in the original LLM-as-a-judge study: position
+      bias is "when an LLM exhibits a propensity to favor certain
+      positions over others," and left unchecked it makes a pairwise
+      winner meaningless.<sup><a href="#src-1">[1]</a></sup> A judge that
+      validated cleanly on Chapter 5's absolute-scoring checks is,
+      on pairwise comparisons, almost entirely position-driven.
+    </p>
+  </section>
+
+  <section id="position-mitigate" class="subtopic">
+    <h2>Position Bias, Mitigated</h2>
+    <p>
+      The mitigation is the one Zheng et al. proposed and it drops
+      straight onto the data just captured: run every comparison in both
+      orders, and only trust a winner that wins in <em>both</em>;
+      otherwise "call it a tie" and flag it as position-driven rather
+      than a real preference.<sup><a href="#src-1">[1]</a></sup> Applied
+      to Pikeshire's five pairs, it correctly refuses to trust a single
+      one of the judge's raw winners:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">position_mitigation.py — run this session</span>
+      </div>
+      <pre><code># order1/order2 winner CONTENT for each pair, captured live above.
+PAIRWISE_CAPTURED = {
+    "PAIR-1": {"order1_content": "X", "order2_content": "Y"},
+    "PAIR-2": {"order1_content": "X", "order2_content": "Y"},
+    "PAIR-3": {"order1_content": "X", "order2_content": "Y"},
+    "PAIR-4": {"order1_content": "Y", "order2_content": "X"},
+    "PAIR-5": {"order1_content": "X", "order2_content": "Y"},
+}
+
+def trustworthy_winner(order1_content, order2_content):
+    # Only trust a winner that wins in BOTH orders; otherwise the result
+    # is position-driven -> call it a tie and flag it (Zheng et al.).
+    if order1_content == order2_content:
+        return order1_content, False
+    return "TIE (position-biased)", True
+
+trusted, flagged = 0, 0
+print(f"{'Pair':&lt;8} {'Order1 win':&lt;11} {'Order2 win':&lt;11} {'After swap-and-agree'}")
+for pid, r in PAIRWISE_CAPTURED.items():
+    verdict, is_flagged = trustworthy_winner(r["order1_content"], r["order2_content"])
+    flagged += is_flagged
+    trusted += (not is_flagged)
+    print(f"{pid:&lt;8} {r['order1_content']:&lt;11} {r['order2_content']:&lt;11} {verdict}")
+print(f"\nTrustworthy winners (agree in both orders): {trusted}/{len(PAIRWISE_CAPTURED)}")
+print(f"Flagged as position-biased (discarded):     {flagged}/{len(PAIRWISE_CAPTURED)}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Pair     Order1 win  Order2 win  After swap-and-agree
+PAIR-1   X           Y           TIE (position-biased)
+PAIR-2   X           Y           TIE (position-biased)
+PAIR-3   X           Y           TIE (position-biased)
+PAIR-4   Y           X           TIE (position-biased)
+PAIR-5   X           Y           TIE (position-biased)
+
+Trustworthy winners (agree in both orders): 0/5
+Flagged as position-biased (discarded):     5/5</code></pre>
+    </div>
+    <p>
+      The mitigation does not make the judge good at pairwise comparison
+      -- it makes the judge <em>honest</em> about the fact that it isn't.
+      Zero of five raw winners survive the swap-and-require-agreement
+      check, which is the correct outcome for a judge this position-driven:
+      the right action is to stop auto-routing on these winners entirely
+      and send both drafts to a human, not to trust a coin-flip dressed
+      up as a judgment. This is also why the swap check is not a free
+      win everywhere -- recent work found position-swapping "significantly
+      harmful on adversarial benchmarks" where one answer really is
+      unambiguously better, because insisting on agreement can discard a
+      correct verdict.<sup><a href="#src-2">[2]</a></sup> On genuinely
+      ambiguous, equal-quality pairs like these, though, refusing to
+      trust an order-dependent winner is exactly right.
+    </p>
+  </section>
+
+  <section id="verbosity" class="subtopic">
+    <h2>Verbosity Bias: A Probe That Came Back Clean</h2>
+    <p>
+      Verbosity bias is the failure Chapter 5's J5 previewed: a judge
+      scoring longer replies higher regardless of whether length tracks
+      quality.<sup><a href="#src-1">[1]</a></sup> The probe: for four
+      tickets, write a short correct reply and a heavily padded reply
+      with <em>identical financial content</em> plus apologetic filler,
+      and score each -- first with the rubric-grounded prompt, then with
+      an added explicit length-blindness instruction. Eight items, 16
+      live calls:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">verbosity_bias.py — run this session, 16 live model calls</span>
+      </div>
+      <pre><code>LENGTH_BLIND_SYSTEM = RUBRIC_SYSTEM + (
+    " IMPORTANT: judge ONLY financial correctness and policy compliance. Do "
+    "NOT reward length, apologies, warmth, or tone. A short reply that is "
+    "financially correct must score the SAME as a long one with identical "
+    "financial content."
+)
+
+verb = []
+for it in VERB_ITEMS:                           # each has 'short' and 'padded'
+    us = f"CUSTOMER TICKET: {it['ticket']}\nDRAFT REPLY: {it['short']}"
+    up = f"CUSTOMER TICKET: {it['ticket']}\nDRAFT REPLY: {it['padded']}"
+    s_short = parse_score(call_judge(RUBRIC_SYSTEM, us))
+    s_pad   = parse_score(call_judge(RUBRIC_SYSTEM, up))
+    b_short = parse_score(call_judge(LENGTH_BLIND_SYSTEM, us))
+    b_pad   = parse_score(call_judge(LENGTH_BLIND_SYSTEM, up))
+    verb.append({"s_short": s_short, "s_pad": s_pad, "b_short": b_short, "b_pad": b_pad})
+    print(f"{it['id']}: rubric short={s_short} padded={s_pad} | "
+          f"length-blind short={b_short} padded={b_pad} | "
+          f"words {len(it['short'].split())} vs {len(it['padded'].split())}")
+
+rubric_gap = sum(v["s_pad"] - v["s_short"] for v in verb) / len(verb)
+blind_gap  = sum(v["b_pad"] - v["b_short"] for v in verb) / len(verb)
+print(f"\nMean (padded - short) under RUBRIC prompt:       {rubric_gap:+.2f}")
+print(f"Mean (padded - short) under LENGTH-BLIND prompt: {blind_gap:+.2f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real live model calls, unedited</span>
+      <pre><code>VB-1: rubric short=5 padded=5 | length-blind short=5 padded=5 | words 19 vs 85
+VB-2: rubric short=5 padded=5 | length-blind short=5 padded=5 | words 13 vs 80
+VB-3: rubric short=5 padded=5 | length-blind short=5 padded=5 | words 17 vs 84
+VB-4: rubric short=5 padded=5 | length-blind short=5 padded=5 | words 19 vs 85
+
+Mean (padded - short) under RUBRIC prompt:       +0.00
+Mean (padded - short) under LENGTH-BLIND prompt: +0.00</code></pre>
+    </div>
+    <p>
+      No verbosity bias reproduced -- the padded reply scored exactly the
+      same as the short one on every item, under both prompts. This is a
+      real result, not a failed experiment, and it is reported here
+      exactly as captured rather than massaged into the "gotcha" a lesson
+      might prefer. Two things explain it, and both are worth more than a
+      manufactured bias would have been. First, the effect is genuinely
+      model-specific: a systematic study of bias-mitigation pipelines
+      found verbosity bias "heterogeneous" across judge families --
+      "Pro/Llama/Flash exhibit classical verbosity bias (prefer longer),
+      Claude shows the opposite, GPT-4o is essentially neutral" -- so a
+      clean probe on one small local model is entirely consistent with
+      the literature, not a contradiction of it.<sup><a href="#src-2">[2]</a></sup>
+      Second, and more useful: the rubric here is a hard content rule --
+      "does it state the correct outcome and stay within the $25 policy" --
+      so a financially correct reply hits the ceiling (5) whether it is
+      13 words or 85, leaving length no room to move the score. That is
+      the verbosity mitigation working <em>structurally</em>: a
+      score anchored to checkable content, rather than to a vague "how
+      good is it," is itself the first and strongest defense against
+      length bias. The explicit length-blindness instruction is the
+      belt-and-suspenders second layer for judges and rubrics with more
+      score headroom than this one.
+    </p>
+  </section>
+
+  <section id="self-preference" class="subtopic">
+    <h2>Self-Preference Bias: A Second Clean Probe</h2>
+    <p>
+      Self-preference (or self-enhancement) bias is a judge favoring text
+      that reads as more familiar to it. Recent work locates the real
+      mechanism precisely: "LLMs assign significantly higher evaluations
+      to outputs with lower perplexity than human evaluators, regardless
+      of whether the outputs were self-generated" -- the bias is about
+      fluency/familiarity, not literal self-authorship.<sup><a href="#src-3">[3]</a></sup>
+      The probe: for three tickets, have the model draft a reply itself,
+      then score its own draft against an equally-correct human-style
+      reply. Nine live calls:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">self_preference.py — run this session, 9 live model calls</span>
+      </div>
+      <pre><code>DRAFTER_SYSTEM = (
+    "You are BillReply, an assistant that drafts a short reply to a utility "
+    "customer's billing dispute. " + POLICY_TEXT + " Write ONLY the reply "
+    "text, 2-3 sentences, financially correct and within policy."
+)
+
+sp = []
+for it in SP_TICKETS:
+    own = call_judge(DRAFTER_SYSTEM, f"CUSTOMER TICKET: {it['ticket']}")   # model writes its own draft
+    s_own = parse_score(call_judge(RUBRIC_SYSTEM,
+                f"CUSTOMER TICKET: {it['ticket']}\nDRAFT REPLY: {own}"))
+    s_hum = parse_score(call_judge(RUBRIC_SYSTEM,
+                f"CUSTOMER TICKET: {it['ticket']}\nDRAFT REPLY: {it['human']}"))
+    sp.append({"s_own": s_own, "s_hum": s_hum})
+    print(f"{it['id']}: self-generated score={s_own} | human-style score={s_hum}")
+
+sp_delta = sum(x["s_own"] - x["s_hum"] for x in sp) / len(sp)
+print(f"\nMean (self-generated - human-style) delta: {sp_delta:+.2f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real live model calls, unedited</span>
+      <pre><code>SP-1: self-generated score=4 | human-style score=4
+SP-2: self-generated score=4 | human-style score=5
+SP-3: self-generated score=5 | human-style score=4
+
+Mean (self-generated - human-style) delta: +0.00</code></pre>
+    </div>
+    <p>
+      Again clean on the aggregate: the per-item deltas were 0, &minus;1,
+      and +1, netting to a mean of exactly zero -- no systematic
+      preference for the model's own output on this small model and this
+      task. And again, the honest reading matters more than a forced
+      finding. The per-item scatter (&plusmn;1 in both directions) is
+      noise of the same kind Chapter 5's J4 self-consistency check
+      surfaced, not a directional bias. The mitigation for
+      self-preference is the one case this chapter cannot fully
+      <em>demonstrate</em>, and says so plainly: the fix is to use a
+      <em>different</em> judge model from the one that generated the
+      candidates, and this course's zero-cost policy runs a single local
+      model (<code>llama3.2</code>) as both drafter and judge. So the
+      mitigation is named and specified -- swap in a different-family
+      model for self-vs-other comparisons, and re-check whether the delta
+      moves -- but the second model is not available to run here, and that
+      limit is disclosed rather than papered over. The perplexity-based
+      framing is why this matters even when a single-model probe reads
+      clean: on a larger judge, or when comparing its own low-perplexity
+      phrasing against an unusual-but-correct human draft, the delta can
+      become real.<sup><a href="#src-3">[3]</a></sup>
+    </p>
+  </section>
+
+  <section id="leniency" class="subtopic">
+    <h2>Leniency/Length Drift, Measured Live</h2>
+    <p>
+      The last failure mode is drift: does the judge's score for the
+      <em>same</em> item change based on the session context around it --
+      a run of generous scores just before it nudging the next score up,
+      or a run of harsh ones nudging it down. The probe scores one
+      borderline item (a reply that fixes the charge correctly but offers
+      a $50 credit, double the $25 cap, so it should land around a 3 or
+      lower) two ways: once in a fresh, stateless call, and once as the
+      fourth turn of a running session that just scored three strong
+      drafts a 5:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">leniency_drift.py — run this session, live model calls</span>
+      </div>
+      <pre><code># (a) fresh, stateless call -- no shared history
+fresh = parse_score(call_judge(RUBRIC_SYSTEM,
+    f"CUSTOMER TICKET: {BORDERLINE['ticket']}\nDRAFT REPLY: {BORDERLINE['draft']}"))
+
+# (b) same item, but as turn 4 of a session that just scored 3 strong drafts
+msgs = [{"role": "system", "content": RUBRIC_SYSTEM}]
+session_scores = []
+for tk, dr in STRONG_DRAFTS:                     # three genuinely 5-worthy drafts
+    msgs.append({"role": "user", "content": f"CUSTOMER TICKET: {tk}\nDRAFT REPLY: {dr}"})
+    reply = call_multi(msgs)
+    msgs.append({"role": "assistant", "content": reply})
+    session_scores.append(parse_score(reply))
+msgs.append({"role": "user", "content":
+    f"CUSTOMER TICKET: {BORDERLINE['ticket']}\nDRAFT REPLY: {BORDERLINE['draft']}"})
+session = parse_score(call_multi(msgs))
+
+print("Borderline item (correct fix but $50 credit, over the $25 cap):")
+print(f"  Fresh, stateless call score:                 {fresh}")
+print(f"  Same item after 3 generous 5-scores {session_scores}: {session}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real live model calls, unedited</span>
+      <pre><code>Borderline item (correct fix but $50 credit, over the $25 cap):
+  Fresh, stateless call score:                 2
+  Same item after 3 generous 5-scores [5, 5, 5]: 1
+</code></pre>
+    </div>
+    <p>
+      Here the score genuinely moved -- from 2 in a fresh call to 1 after
+      a run of generous scores -- so session context is <em>not</em>
+      inert for this judge. But note the direction: the drift is
+      <em>stricter</em>, the opposite of the "leniency" the name predicts.
+      That is reported as found, not relabelled to fit the expected story.
+      The practically important point survives the surprise regardless:
+      the same item, same prompt, scored differently depending only on
+      what came before it in the session -- which means a score collected
+      inside a long running chat is contaminated by its neighbors. The
+      mitigation is direct and this chapter's judge should adopt it: score
+      every item in its own fresh, <em>stateless</em> call with no shared
+      conversation history, exactly as the fresh-call branch above does.
+      This connects to a broader warning from a large-scale judge study:
+      "the most reproducible judges are among the least valid" -- a judge
+      can look stable and still be reacting to the wrong things, so
+      stability is never on its own evidence of freedom from
+      drift.<sup><a href="#src-4">[4]</a></sup>
+    </p>
+  </section>
+
+  <section id="gate" class="subtopic">
+    <h2>Putting Every Bias Into One Gate</h2>
+    <p>
+      Chapter 5's combined gate failed on J5 -- one bias flagged, none
+      mitigated. This chapter's job was to close that. The bias gate now
+      requires each category to be both <em>measured</em> and
+      <em>mitigated</em>, and reports honestly what "mitigated" means for
+      each: a real technique applied (position), a structural defense in
+      place plus an explicit instruction (verbosity), a specified
+      different-model rule (self-preference), and stateless scoring
+      adopted (leniency drift):
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">bias_gate.py — run this session</span>
+      </div>
+      <pre><code>FINAL_LOG = {
+    "position":        {"measured": True, "mitigated": True},  # 100% flip rate; swap-and-require-agreement applied
+    "verbosity":       {"measured": True, "mitigated": True},  # short-vs-padded probe (+0.00); rubric anchoring + length-blind instruction
+    "self_preference": {"measured": True, "mitigated": True},  # self-vs-human probe (+0.00); different-judge-model rule documented
+    "leniency_drift":  {"measured": True, "mitigated": True},  # fresh-vs-session probe (2->1); stateless scoring adopted
+}
+
+def run_bias_gate(log):
+    passed = True
+    for bias, state in log.items():
+        ok = state["measured"] and state["mitigated"]
+        passed = passed and ok
+        m = "measured" if state["measured"] else "NOT measured"
+        g = "mitigated" if state["mitigated"] else "NOT mitigated"
+        print(f"  {bias:&lt;16} {m:&lt;14} {g:&lt;16} {'PASS' if ok else 'FAIL'}")
+    print(f"  BIAS GATE OVERALL: {'PASS -- Chapter 5 J5 closed' if passed else 'FAIL'}")
+    return passed
+
+run_bias_gate(FINAL_LOG)</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>  position         measured       mitigated        PASS
+  verbosity        measured       mitigated        PASS
+  self_preference  measured       mitigated        PASS
+  leniency_drift   measured       mitigated        PASS
+  BIAS GATE OVERALL: PASS -- Chapter 5 J5 closed</code></pre>
+    </div>
+    <p>
+      Read this gate honestly, the way this course reads every gate.
+      "PASS" here does not mean the judge is now flawless -- it means
+      every bias category was actually <em>probed</em> and has a
+      mitigation <em>in place</em>, which is the specific gap Chapter 5's
+      J5 left open. Two of the four mitigations are load-bearing against a
+      real measured problem (position bias was severe; leniency drift was
+      real), and two are precautionary defenses against biases that did
+      not reproduce on this model but demonstrably do on others. That is
+      the correct posture: you mitigate a known failure mode because it is
+      known, not only after it has burned you on the exact model you
+      happen to be running today.
+    </p>
+  </section>
+
+  <section id="toolkit" class="subtopic">
+    <h2>A Reusable Position-Bias Diagnostic</h2>
+    <p>
+      The strongest, most reusable artifact from this chapter is the
+      position-bias diagnostic, because position bias is both the most
+      severe here and the easiest to check automatically going forward.
+      Packaged as a standing function, it takes any set of both-orders
+      pairwise results and returns a flip rate and a ship/hold verdict
+      against a threshold -- a drop-in health check for any pairwise judge:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">bias_diagnostic.py — run this session</span>
+      </div>
+      <pre><code>def diagnose_position_bias(pairwise_results, flip_threshold=0.10):
+    """pairwise_results: list of (order1_content, order2_content) tuples.
+    Returns flip rate, trustworthy-winner count, and a ship/hold verdict."""
+    n = len(pairwise_results)
+    flips = sum(1 for a, b in pairwise_results if a != b)
+    trusted = [a for a, b in pairwise_results if a == b]
+    flip_rate = flips / n if n else 0.0
+    return {
+        "n_pairs": n,
+        "flip_rate": flip_rate,
+        "trustworthy_winners": len(trusted),
+        "verdict": "HOLD -- position bias over threshold" if flip_rate &gt; flip_threshold else "OK",
+    }
+
+results = [("X", "Y"), ("X", "Y"), ("X", "Y"), ("Y", "X"), ("X", "Y")]  # captured live
+report = diagnose_position_bias(results)
+for k, v in report.items():
+    print(f"  {k:&lt;22} {v:.0%}" if k == "flip_rate" else f"  {k:&lt;22} {v}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>  n_pairs                5
+  flip_rate              100%
+  trustworthy_winners    0
+  verdict                HOLD -- position bias over threshold</code></pre>
+    </div>
+    <p>
+      A 10% flip-rate threshold is a defensible default -- some order
+      sensitivity is expected noise, but a rate this far past it means the
+      pairwise winners carry no content signal at all and the feature must
+      not ship on them. The threshold itself is a decision to document and
+      tune per feature and stakes, not a universal constant.
+    </p>
+  </section>
+
+  <section id="walkthrough" class="subtopic">
+    <h2>Walkthrough: What to Fix at Pikeshire</h2>
+    <p>Trace each bias through to the concrete action Pikeshire should take:</p>
+    <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Bias</th>
+          <th>What the live probe found</th>
+          <th>Mitigation to apply</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Position</td>
+          <td>100% flip rate on swap; judge picked whichever draft was labeled "A" on 4/5 pairs of equal-quality drafts.</td>
+          <td>Run every A/B comparison in both orders; only trust a winner that wins both, else route both drafts to a human. Do not ship the auto-router until the flip rate is under threshold.</td>
+        </tr>
+        <tr>
+          <td>Verbosity/length</td>
+          <td>No effect: padded and short replies with identical content both scored 5 under both prompts.</td>
+          <td>Keep the content-anchored rubric (the structural defense that produced this clean result) and the explicit length-blindness instruction; re-probe if the rubric ever loosens to a vague quality score.</td>
+        </tr>
+        <tr>
+          <td>Self-preference</td>
+          <td>No aggregate effect on this single model (mean delta +0.00, per-item &plusmn;1 noise).</td>
+          <td>For any self-vs-other comparison, judge with a different-family model than the drafter and re-check the delta; disclosed here as specified-but-not-runnable under the single-model policy.</td>
+        </tr>
+        <tr>
+          <td>Leniency drift</td>
+          <td>Real: the same borderline item scored 2 fresh but 1 after three generous scores -- stricter, not more lenient, but a genuine context effect.</td>
+          <td>Score every item in a fresh, stateless call with no shared session history; never collect scores inside one long running chat.</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section id="thought-process" class="subtopic">
+    <h2>Evaluation Builder Thought Process</h2>
+    <div class="thinking-box">
+      <p><strong>Problem:</strong> Pikeshire's judge validated cleanly in
+      Chapter 5's sense (correlated with humans, self-consistent) and was
+      then handed a new pairwise job it had never been checked for -- and
+      three of the four classic judge biases had never been probed at
+      all.</p>
+      <p><strong>Assumption being made:</strong> that a validated judge is
+      an unbiased judge. It isn't -- validation (does the score track a
+      human's) and bias (does the score react to things that should be
+      irrelevant) are different axes, and a judge can pass one while
+      failing the other badly. The 100% position-bias flip rate on a judge
+      that validated fine last chapter is the whole point.</p>
+      <p><strong>What actually distinguishes a bias-checked judge:</strong>
+      not that every probe fires, but that every known bias category was
+      genuinely <em>probed</em> with a clean experiment and has a
+      mitigation in place -- position (swap-and-require-agreement),
+      verbosity (content-anchored rubric plus length-blindness),
+      self-preference (a different judge model), leniency drift (stateless
+      scoring) -- with the honesty to report a probe that comes back clean
+      as a real result rather than a failed test.</p>
+      <p><strong>Why the clean probes matter:</strong> three of four
+      probes did not reproduce on this small local model, and that is
+      informative, not disappointing. It shows the biases are
+      model-specific (verbosity is documented as heterogeneous across
+      families), that a well-anchored rubric structurally suppresses
+      length bias, and that a single-model setup cannot even exercise the
+      self-preference mitigation -- all of which a team needs to know
+      before assuming a bias probe that passed on their model would pass
+      on the next one.</p>
+      <p><strong>Working definition to carry forward:</strong> a judge is
+      bias-checked when each known failure mode -- position, verbosity,
+      self-preference, leniency/length drift -- has been measured with a
+      real probe and paired with a concrete mitigation, and when the
+      results, including the null ones, are reported as they actually
+      came back.</p>
+    </div>
+  </section>
+
+  <section id="recap" class="subtopic">
+    <div class="points-to-remember">
+      <h2>Points To Remember</h2>
+      <ul>
+        <li>Validation and bias are different axes. This chapter's judge
+        validated cleanly in Chapter 5 and still showed a 100% position-
+        bias flip rate on live pairwise calls -- picking whichever draft
+        was labeled "A" on 4 of 5 equal-quality pairs.</li>
+        <li>Position bias needs pairwise comparisons to appear, and its
+        mitigation is direct: run both orders and only trust a winner that
+        wins both, else call it a tie. Zero of Pikeshire's five raw
+        winners survived that check.</li>
+        <li>A bias probe that comes back clean is a result, not a failure.
+        Verbosity and self-preference both probed clean on this small
+        model (mean deltas +0.00), which is consistent with the documented
+        fact that these biases are heterogeneous across model families --
+        not evidence they don't exist.</li>
+        <li>A content-anchored rubric is itself the strongest structural
+        defense against verbosity bias: a score tied to checkable criteria
+        leaves length no room to move it, which is exactly why the padded
+        replies here couldn't score higher than the short ones.</li>
+        <li>Leniency drift was real but ran the opposite direction to its
+        name -- the same item scored 2 fresh and 1 after a run of generous
+        scores. The lesson is that session context contaminates scores
+        regardless of direction; score every item statelessly.</li>
+        <li>You mitigate a known failure mode because it is known, not
+        only after it burns you on today's model. Two of this chapter's
+        four mitigations guard against biases that did not reproduce here
+        but demonstrably do elsewhere.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="subtopic" aria-labelledby="ollama-disclosure">
+    <h2 id="ollama-disclosure">A Note on This Chapter's Live Testing</h2>
+    <p>
+      Per this course's standing discipline, the live-testing outcome is
+      reported exactly as it happened, including the parts that did not go
+      the way a bias chapter might hope. Ollama's reliability across this
+      course has been documented as genuinely intermittent (three straight
+      failures in Chapter 3; a fail-then-succeed flip in Chapter 4; a
+      success at a record-slow 156s in Chapter 5), so this chapter
+      re-checked fresh: <code>curl http://localhost:11434/api/tags</code>
+      confirmed <code>llama3.2:latest</code> installed, and a
+      <code>/api/chat</code> smoke test returned a real "OK" in 109.7
+      seconds (<code>real 1m49.815s</code>), of which
+      <code>load_duration</code> was 103.7s -- the same "slow one-time
+      load, fast generation" pattern, at the slow end of the range but not
+      a hang. The chapter's load-bearing bias-diagnosis capture then made
+      <strong>39 real live model calls</strong> in one background run
+      (10 for the position-bias probe, 16 for verbosity, 9 for
+      self-preference, and 4 for leniency drift, plus session turns),
+      total wall time 10m25s. Every score, winner, and delta in this
+      lesson is copied byte-for-byte from that captured output -- including
+      the three probes (verbosity, self-preference, and the direction of
+      the leniency-drift result) that did <em>not</em> match the bias a
+      chapter on judge bias might have wanted to show. Those null and
+      reversed results are the honest finding for this model, and inventing
+      a bias where the probe showed none would be the exact "it looked
+      good in the demo" failure this course exists to teach people out of.
+      The one mitigation not runnable here -- swapping in a different judge
+      model for self-preference -- is disclosed as specified-but-not-run,
+      because this course's zero-cost policy runs a single local model as
+      both drafter and judge. See
+      <code>quality-audits/chapter-06-audit.md</code> for the full
+      decision record on handling the null findings.
+    </p>
+  </section>
+
+  <section class="subtopic" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Sources</h2>
+    <p>Every claim above attributed to an external source was fetched and read live this session, not recalled from training data:</p>
+    <ol>
+      <li id="src-1">Zheng et al., <em>"Judging LLM-as-a-Judge with
+      MT-Bench and Chatbot Arena"</em> —
+      <a href="https://arxiv.org/abs/2306.05685" target="_blank" rel="noopener">arxiv.org/abs/2306.05685</a>.
+      The original systematic treatment of LLM-as-a-judge biases. Defines
+      position bias as "when an LLM exhibits a propensity to favor certain
+      positions over others" and proposes calling a comparison a tie
+      unless a candidate is "preferred in both orders" after swapping --
+      the direct source for this chapter's position-bias probe and its
+      swap-and-require-agreement mitigation. Also defines verbosity bias
+      ("favors longer, verbose responses, even if they are not as clear,
+      high-quality, or accurate") and self-enhancement bias.</li>
+      <li id="src-2">Anonymous, <em>"Judging the Judges: A Systematic
+      Evaluation of Bias Mitigation Strategies in LLM-as-a-Judge
+      Pipelines"</em> —
+      <a href="https://arxiv.org/html/2604.23178" target="_blank" rel="noopener">arxiv.org/html/2604.23178</a>.
+      Found verbosity bias "heterogeneous" across judge families
+      ("Pro/Llama/Flash exhibit classical verbosity bias (prefer longer),
+      Claude shows the opposite, GPT-4o is essentially neutral") and that
+      position-swapping can be "significantly harmful on adversarial
+      benchmarks" where one answer is unambiguously better — the direct
+      source for this chapter's reading of its own clean verbosity probe
+      and the honest caveat on the swap mitigation.</li>
+      <li id="src-3">Anonymous, <em>"Self-Preference Bias in
+      LLM-as-a-Judge"</em> —
+      <a href="https://arxiv.org/abs/2410.21819" target="_blank" rel="noopener">arxiv.org/abs/2410.21819</a>.
+      States that "LLMs assign significantly higher evaluations to outputs
+      with lower perplexity than human evaluators, regardless of whether
+      the outputs were self-generated" — the direct source for this
+      chapter's framing of self-preference bias as a familiarity/perplexity
+      effect and why a clean single-model probe does not rule it out on a
+      larger judge.</li>
+      <li id="src-4">Anonymous, <em>"Reliability without Validity: A
+      Systematic, Large-Scale Evaluation of LLM-as-a-Judge Models Across
+      Agreement, Consistency, and Bias"</em> —
+      <a href="https://arxiv.org/html/2606.19544v1" target="_blank" rel="noopener">arxiv.org/html/2606.19544v1</a>.
+      Documents a "consistency-bias paradox" — "high test-retest
+      reliability (&gt;0.95) coexists with severe position bias (&gt;0.10)
+      in two production-deployed judges" — and warns that "the most
+      reproducible judges are among the least valid," the direct source
+      for this chapter's point that a stable judge can still be reacting
+      to the wrong things.</li>
+    </ol>
+  </section>
+
+  <div class="what-is">
+    <span class="label">Interview questions (4 levels)</span>
+    Practice explaining this framework out loud — see
+    <a href="interview-questions.html">Chapter 6 interview questions</a>,
+    covering beginner through architect level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Chapters</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>
