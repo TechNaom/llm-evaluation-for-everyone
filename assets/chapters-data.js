@@ -8,9 +8,9 @@
   `examPath`: set it to null until that module's written exam actually
   exists in assessments/written-exams/.
 
-  Chapters 1-6 (Modules 1-3 complete) are live as of this build -- see
-  PROJECT_STATE.md for status. Chapters 7-13 are planned, `.gitkeep`'d,
-  not yet built.
+  Chapters 1-7 (Modules 1-3 complete, Module 4 in progress) are live as
+  of this build -- see PROJECT_STATE.md for status. Chapters 8-13 are
+  planned, `.gitkeep`'d, not yet built.
 */
 
 window.LEFE_MODULES = [
@@ -86,7 +86,8 @@ window.LEFE_MODULES = [
         id: "chapter-07",
         num: 7,
         title: "Sample Size, Variance, and Confidence Intervals",
-        description: "How many eval examples is actually enough to trust a score, and computing a confidence interval around it."
+        description: "How many eval examples is actually enough to trust a score, and computing a confidence interval around it.",
+        path: "chapters/chapter-07-sample-size-variance-and-confidence-intervals/lesson.html"
       },
       {
         id: "chapter-08",

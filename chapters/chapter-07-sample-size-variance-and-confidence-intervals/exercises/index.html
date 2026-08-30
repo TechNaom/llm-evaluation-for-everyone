@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sample Size, Variance, and Confidence Intervals Exercises — LLM Evaluation for Everyone</title>
+<meta name="description" content="Hands-on exercises for Sample Size, Variance, and Confidence Intervals.">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-07">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 7 Exercises</span>
+    <span class="reading-time">~40 min, hands-on</span>
+  </div>
+  <h1>Exercises: Sample Size, Variance, and Confidence Intervals</h1>
+  <p>
+    These exercises use a second scenario, deliberately different from the
+    lesson's Emberdale Logistics Group/DelayReplyDraft hook:
+    <strong>Briarcombe Telecom</strong>, a fictional regional internet and
+    phone provider. <strong>OutageReplyDraft</strong> drafts customer
+    replies during service outages, scored by an LLM judge against a
+    rubric before it reaches a support agent's queue. Applying the
+    variance/CI/sample-size toolkit to a fresh scenario is the point;
+    recalling the lesson's answers by heart won't get you through these.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Exercise standard</span>
+    Eight tasks total. Six are marked production-gear — standard-error
+    arithmetic, Wilson-interval arithmetic, proportion sample-size
+    arithmetic, concept-to-gap mapping, naming a concrete sizing action,
+    and a full-taxonomy completeness check, not just concept recall.
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run these</span>
+    Download <code>starter.py</code>, fill in every <code>&#35; TODO</code>,
+    then run <code>python3 starter.py</code> to see an automated score
+    report. Compare against <code>solution.py</code>, which scores a
+    perfect total.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Map situations to statistical concepts</h3>
+    <p>Assign the correct concept (standard error, CI for a mean, CI for a proportion, sample size, or bootstrap) to five OutageReplyDraft situations.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Tool-to-concept matching</h3>
+    <p>For five tool descriptions, name the single concept category each one belongs to.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> <span class="badge-coming-soon">Production-gear</span> Standard error arithmetic</h3>
+    <p>Implement the standard error of a mean and compute it for Briarcombe's own 20-item pilot batch.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> <span class="badge-coming-soon">Production-gear</span> Wilson interval arithmetic</h3>
+    <p>Implement this chapter's own Wilson score interval formula for a pass rate.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> <span class="badge-coming-soon">Production-gear</span> Proportion sample-size arithmetic</h3>
+    <p>Implement the NIST-verified sample-size formula for a proportion at two different gap sizes.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">6</span> Concept-to-gap full mapping</h3>
+    <p>Name the concept most directly addressed by three fresh process gaps.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">7</span> <span class="badge-coming-soon">Production-gear</span> Concrete sizing action</h3>
+    <p>Name a real action (a check plus a decision rule) that catches an undersized sample before it ships.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">8</span> <span class="badge-coming-soon">Production-gear</span> Full-taxonomy completeness check</h3>
+    <p>Confirm all five statistical concepts were at least considered while working through Exercises 1&ndash;7.</p>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Next: pair with an AI</span>
+    See <a href="ai-paired.html">ai-paired.html</a> — diagnose a fresh
+    scenario yourself first, then critique a plausible-but-flawed
+    AI-generated diagnosis of the same scenario.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

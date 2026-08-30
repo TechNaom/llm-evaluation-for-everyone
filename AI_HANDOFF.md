@@ -49,12 +49,16 @@ its subject sits close to one of these three neighbors — not just in
 `docs/discovery-notes.md`. This is the discipline that keeps the course
 from drifting into duplicating a sibling course over many sessions.
 
-## Current state (as of 2026-08-25)
+## Current state (as of 2026-08-30)
 
 **Read `PROJECT_STATE.md` for the authoritative, up-to-date status.**
-Short version: this is the course's **first session** (interrupted FOUR
-times — a connection error, a 403 auth error, and two separate account
-session/usage-limit cutoffs — none a content problem). It built Discovery
+Short version: Chapters 1-7 are built and live (Modules 1-3 complete,
+Module 4 in progress) — see the two new bullets above for Chapters 6-7's
+own summaries, and `PROJECT_STATE.md`'s "Completed" and "Session Log"
+sections for full detail. The narrative below describes the course's
+**first session** (interrupted FOUR times — a connection error, a 403
+auth error, and two separate account session/usage-limit cutoffs — none
+a content problem), which built Discovery
 (`docs/discovery-notes.md`), the curriculum map
 (`docs/curriculum/CURRICULUM_MAP.md` + `docs/curriculum/index.html`),
 the full repository scaffold (13 chapter directories under `chapters/`,
@@ -261,6 +265,37 @@ continuing, not redone.
   Pinecrest) were found and struck before use — see the audit for full
   detail.
 
+- **Chapter 6 ("Judge Bias and Failure Modes") is built and live, closing
+  Module 3**. See `quality-audits/chapter-06-audit.md`. Continues
+  Pikeshire Regional Utilities Board/BillReply from Chapter 5. Runs the
+  full four-bias taxonomy (position, verbosity, self-preference,
+  leniency drift) as live Ollama probes: position bias fired dramatically
+  (100% flip rate across 5 paraphrase pairs), while verbosity and
+  self-preference came back null (+0.00 mean deltas) and leniency drift
+  was real but in the stricter, not more lenient, direction — all
+  reported honestly, including the null and reversed findings, rather
+  than manufactured to fit the chapter's own thesis. Also shipped the
+  L2 Assisted project's judge-calibration half as a sibling-directory
+  extension of Chapter 4's project scaffold (the first project-extension
+  in this course's history).
+- **Chapter 7 ("Sample Size, Variance, and Confidence Intervals") is
+  built and live, opening Module 4**. See
+  `quality-audits/chapter-07-audit.md`. Hook: Emberdale Logistics
+  Group's DelayReplyDraft, whose team shipped a prompt change on an 88%
+  pass rate from a 25-item pilot with no variance, confidence-interval,
+  or sample-size check — the pilot's own Wilson 95% CI already reached
+  down to 70%, and a simulated 400-item recheck found the true rate at
+  75.25%, below the 80% launch bar. Builds standard error, a t-based CI
+  for a mean, Wald-vs-Wilson CIs for a proportion, the sample-size/
+  minimum-detectable-effect formula (verified this chapter to be
+  algebraically identical to both Chapter 3's own heuristic and a
+  live-fetched NIST source), and a percentile bootstrap CI. **No live
+  Ollama call this chapter — a deliberate, disclosed choice** (statistics
+  on eval scores teaches equally well on disclosed, fixed-seed simulated
+  data; a live capture was judged not worth the session risk). **No
+  project shipped** — the L3 Independent project needs Chapter 8's
+  significance-testing half too, so it ships after Chapter 8.
+
 ## Naming conventions
 
 - Chapter folders: `chapters/chapter-NN-kebab-slug/`, matching the rest
@@ -350,65 +385,66 @@ continuing, not redone.
   wherever its subject sits close to theirs — Chapter 1 modeled this
   directly in its "Why This Course Exists" section.
 
-## Current task: Chapter 6
+## Current task: Chapter 8
 
-**Build Chapter 6 — "Judge Bias and Failure Modes" — closing Module 3
-(LLM-as-Judge in Depth).**
+**Build Chapter 8 — "Significance Testing for Model and Prompt
+Comparison" — closing Module 4 (Statistical Rigor for Evaluation).**
 
 Full detail is in `PROJECT_STATE.md`'s "Next Recommended Task" section;
 summarized here:
 
-- **Extends the Chapter 4 project's scaffold, applying Chapter 5's Judge
-  Validation Recipe to it.** The L2 Assisted project's golden-set-and-
-  ratings half shipped with Chapter 4 (Yewbridge Regional Health
-  Network/CarePlanDraft). Chapter 6 adds the judge-calibration half ON
-  TOP of that exact scaffold: build and validate a judge for CarePlanDraft
-  using Chapter 5's own J1-J5 recipe (apply it, don't re-derive it), then
-  go further into the full bias taxonomy and mitigation playbook Chapter
-  5's own Step J5 explicitly deferred. Read `chapters/chapter-04-human-
-  evaluation-and-inter-annotator-agreement/project/` in full before
-  starting, so the extension builds on the real ground truth and gaps
-  that scaffold already established (a moderate, not substantial, kappa;
-  two composition gaps still open) rather than assuming a clean slate.
-- **Full bias taxonomy AND mitigation, not just detection.** Chapter 5's
-  Step J5 flagged one early, narrow verbosity signal and explicitly did
-  not build a mitigation playbook. Chapter 6 owns position bias,
-  verbosity bias, self-preference bias, and length bias, each measured
-  properly and mitigated with a concrete technique per bias (e.g.
-  randomized position swapping for position bias, length-normalized
-  scoring or explicit length-blindness instructions for verbosity/length
-  bias) — per the curriculum map's Module 3 lab ("run a bias-diagnosis
-  exercise... and apply mitigations").
-- **Likely another load-bearing live-model dependency** (bias-diagnosis
-  calls, e.g. position-swapped pairwise comparisons, need real model
-  output to demonstrate real bias). Re-check Ollama fresh at session
-  start — every chapter from 3 onward has seen a different result
-  (Chapter 5's own session: succeeded but slower than ever, 156.1s for a
-  smoke-test call); budget 170s+ per call and have a disclosed fallback
-  plan.
-- **This chapter closes Module 3** — once shipped, update
-  `docs/curriculum/index.html`'s Module 3 feature card from "In
-  Progress" to "Complete."
-- Build the same file structure Chapters 1-5 used, plus the Chapter 4
-  project extension: `lesson.html`, `quiz.html`,
-  `interview-questions.md`+`.html`, `practice/` (`README.md`,
-  `starter.py`, `solution.py`, `index.html`, `ai-paired.html`),
-  `exercises/` (`README.md`, `starter.py`, `solution.py`, `index.html`,
-  `ai-paired.html`), plus a documented extension to
-  `chapters/chapter-04-.../project/` (decide and document the exact
-  mechanism explicitly in Chapter 6's own audit — no prior chapter has
-  extended an earlier chapter's project before).
+- **Answers the question Chapter 7 deliberately left open**: given two
+  measured eval scores (Prompt A vs. B, Model X vs. Y), is the
+  difference statistically significant or plausible sampling noise?
+  Chapter 7 built the toolkit for describing uncertainty in ONE score
+  (variance, CIs, sample sizing, bootstrap CIs); Chapter 8 owns comparing
+  TWO. Its own practice bank's `ai-paired.html` (Sedgeport Harbor
+  Authority) explicitly named "overlapping CIs don't prove there's no
+  real difference" as a fallacy and pointed forward to this chapter.
+- **Concrete scope**: paired vs. unpaired comparison design (paired —
+  same golden-set items scored under both candidates — is the right
+  default and has more power); a paired t-test (or bootstrap paired
+  comparison) for two mean scores; McNemar's test (not an
+  independent-samples test) for two paired pass rates; what a p-value
+  does and does not mean; statistical vs. practical significance; and
+  the multiple-comparisons/p-hacking trap when testing many prompt
+  variants against one fixed eval set, with at least one named guard
+  (held-out confirmation set, or a correction like Bonferroni).
+- **Self-implement everything in stdlib** (`math`/`random`, no
+  `scipy.stats`), matching this course's zero-dependency convention from
+  Chapters 2-7 — the paired t-test and McNemar's test should be
+  self-implemented the way Chapter 7 self-implemented Wilson and the
+  bootstrap.
+- **Live Ollama not strictly load-bearing** — same reasoning Chapter 7
+  used (disclosed, fixed-seed simulated paired data teaches this
+  correctly); make a fresh judgment call rather than treating Chapter
+  7's choice as binding.
+- **This chapter closes Module 4** — once shipped, update
+  `docs/curriculum/index.html`'s Module 4 feature card from "In
+  Progress" to "Complete," and unlocks the L3 Independent project per
+  the curriculum map's own ladder (decide and document in Chapter 8's
+  own audit whether the L3 project ships in the same session).
+- Build the same file structure Chapters 1-7 used:
+  `chapters/chapter-08-significance-testing-for-model-and-prompt-comparison/`
+  needs `lesson.html`, `quiz.html`, `interview-questions.md`+`.html`,
+  `practice/` and `exercises/` (each: `README.md`, `starter.py`,
+  `solution.py`, `index.html`, `ai-paired.html`), plus `project/` if the
+  L3 timing decision says it ships now.
 - Update registration in the same session: `assets/chapters-data.js`
-  (Chapter 6's `path`), root `index.html` (hero-stats "6 of 13"),
-  `docs/curriculum/index.html` (Chapter 6's card "Live", Module 3's
+  (Chapter 8's `path`), root `index.html` (hero-stats "8 of 13"),
+  `docs/curriculum/index.html` (Chapter 8's card "Live", Module 4's
   feature card "Complete").
+- Extend the fictional-org exclusion list in
+  `quality-audits/chapter-07-audit.md` (84 orgs across Chapters 1-7) —
+  do not reuse Emberdale, Briarcombe, Cranmere, or any of Chapter 7's 8
+  practice-bank orgs or Sedgeport.
 - Run `scripts/local_check.sh` clean before committing.
 
 ## Next task after that
 
-Chapter 7, "Sample Size, Variance, and Confidence Intervals," opening
-Module 4 (Statistical Rigor for Evaluation) — not started, no detail
-worked out yet. Do not build ahead of Chapter 6.
+Chapter 9, "Evaluating Classification and Extraction," opening Module 5
+(Evaluation by Task Type) — not started, no detail worked out yet. Do
+not build ahead of Chapter 8.
 
 ## Important architectural decisions (see PROJECT_STATE.md for full detail)
 

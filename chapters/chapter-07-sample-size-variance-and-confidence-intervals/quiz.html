@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sample Size, Variance, and Confidence Intervals Quiz — LLM Evaluation for Everyone</title>
+<meta name="description" content="Interactive quiz for Sample Size, Variance, and Confidence Intervals.">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-07" data-chapter-id="chapter-07">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Chapter 7 Quiz</span>
+  <h1>Sample Size, Variance, and Confidence Intervals</h1>
+  <p>Fill in each blank, then check your answers. A perfect score marks this chapter complete.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> The standard error of a sample mean shrinks with the square root of ______, which is why quadrupling a sample only halves the uncertainty.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="n,sample size,the sample size" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> Emberdale's 25-item pilot found a mean score of 4.40 with a 95% confidence interval of [4.063, ______].</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="4.737" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> For a proportion (pass rate), the ______ interval is preferred over the naive Wald interval because it can never cross the [0, 1] boundary.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="wilson,wilson score" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> Emberdale's pilot batch had an observed pass rate of 88%, but the Wilson 95% CI's lower bound was ______, already below the 80% launch bar.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="0.700,0.70,70%,0.7" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> The bigger, 400-item recheck sample found a pass rate of ______%, with a 95% CI entirely below the 80% bar.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="75.25,75.3,75,75.25%" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> Verified this chapter: Chapter 3's <code>recommended_min_n</code> heuristic and NIST's textbook formula produced the ______ integer at every gap size tested -- confirming it IS the standard formula, not an approximation of it.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="same,identical" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> To reliably detect an 8-point gap in pass rate around p=0.88, this chapter computed a required sample size of at least ______, well above Emberdale's actual n=25.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="64" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> The ______ method builds a confidence interval by resampling the observed data with replacement many times, rather than assuming a normal or binomial shape.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="bootstrap,bootstrapping" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      Perfect score. Chapter complete.
+    </div>
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

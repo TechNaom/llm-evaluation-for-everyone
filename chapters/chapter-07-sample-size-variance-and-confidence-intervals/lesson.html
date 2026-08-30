@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sample Size, Variance, and Confidence Intervals — LLM Evaluation for Everyone</title>
+<meta name="description" content="A pass rate is a random variable, not a fact. This chapter builds the statistical toolkit -- variance and standard error, confidence intervals for a mean and a proportion, the minimum-detectable-effect sample-size question, and bootstrap CIs -- to know whether a measured eval score is signal or noise, opening Module 4 with real, executed numpy-free arithmetic.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-07">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../index.html">&larr; Back to all chapters</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 7</span>
+    <span class="badge-difficulty">Advanced</span>
+    <span class="reading-time">~35 min</span>
+  </div>
+
+  <h1>Sample Size, Variance, and Confidence Intervals</h1>
+  <p class="lede">
+    Chapters 1 through 6 built and validated the measurement instrument:
+    a metric that tracks real quality, a golden set that covers the real
+    input distribution, human raters who agree with each other, and an
+    LLM judge that is both correlated with humans and checked for bias.
+    This chapter asks a different question about the NUMBER that
+    instrument produces: how much of it is signal, and how much is
+    sampling noise? A pass rate computed from 25 examples is not a fact
+    about a system -- it is one draw from a distribution, and this
+    chapter builds the toolkit to say, honestly, how wide that
+    distribution is.
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hook">1. A pass rate that cleared the bar -- by chance</a>
+    <a href="#why-this-chapter">2. Why this chapter, and what it inherits from Chapter 3</a>
+    <a href="#variance-se">3. Variance and standard error of a score</a>
+    <a href="#ci-mean">4. Confidence interval for a mean score</a>
+    <a href="#ci-proportion">5. Confidence interval for a pass rate</a>
+    <a href="#reveal">6. The reveal: what a bigger recheck sample shows</a>
+    <a href="#sample-size">7. Sample size: making Chapter 3's floor rigorous</a>
+    <a href="#bootstrap">8. Bootstrap confidence intervals for messy distributions</a>
+    <a href="#toolkit">9. A reusable confidence-and-sample-size gate</a>
+    <a href="#walkthrough">10. Walkthrough: what Emberdale should do</a>
+    <a href="#thought-process">11. Evaluation Builder Thought Process</a>
+    <a href="#recap">12. Points to remember</a>
+  </nav>
+
+  <div class="hook" id="hook">
+    <p>
+      Emberdale Logistics Group is a fictional regional freight and
+      parcel carrier. Its <strong>DelayReplyDraft</strong> tool drafts
+      customer replies to shipment-delay complaints -- stating the real
+      delay reason and the correct compensation-policy outcome -- and an
+      LLM judge scores each draft 0-5 against a rubric before it reaches
+      a support agent's queue. Before shipping a prompt change, the eval
+      team pulled 25 items from a golden-set pilot batch, ran them
+      through the judge, and posted one number to the team channel:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">hook_no_ci.py — run this session</span>
+      </div>
+      <pre><code>import math
+
+# Emberdale DelayReplyDraft: 25 judge-scored items pulled this session
+# from a golden-set pilot batch (SIMULATED/fixed data, disclosed below --
+# not a live Ollama capture).
+SCORES = [5,4,5,5,3,4,5,5,4,5,2,5,4,5,5,4,5,3,5,4,5,5,4,5,4]
+PASS_BAR_SCORE = 4          # rubric pass = score &gt;= 4
+LAUNCH_BAR_RATE = 0.80      # Emberdale's stated launch bar: 80% pass rate
+
+n = len(SCORES)
+mean_score = sum(SCORES) / n
+passes = sum(1 for s in SCORES if s &gt;= PASS_BAR_SCORE)
+pass_rate = passes / n
+
+STATS_CHECKLIST = {
+    "variance_or_se_reported": False,
+    "confidence_interval_reported": False,
+    "sample_size_justified": False,
+    "distribution_shape_checked": False,
+}
+
+def audit_stats_process(checklist):
+    return [k for k, done in checklist.items() if not done]
+
+open_items = audit_stats_process(STATS_CHECKLIST)
+print(f"Emberdale DelayReplyDraft pilot batch: n={n}, mean score={mean_score:.2f}, "
+      f"pass rate={pass_rate:.0%} (bar: {LAUNCH_BAR_RATE:.0%})")
+print("Team's Slack message: \"We cleared the 80% bar -- shipping the new "
+      "prompt today.\"")
+print()
+print(f"Statistical process checklist: {len(STATS_CHECKLIST)} items")
+for item, done in STATS_CHECKLIST.items():
+    print(f"  - {item:&lt;28} {'done' if done else 'NOT DONE'}")
+print()
+for item in open_items:
+    print(f"  OPEN: {item}")
+print()
+print(f"STATS GATE: {'FAIL' if open_items else 'PASS'} -- "
+      f"{len(open_items)}/{len(STATS_CHECKLIST)} statistical checks skipped "
+      f"before a same-day ship decision")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Emberdale DelayReplyDraft pilot batch: n=25, mean score=4.40, pass rate=88% (bar: 80%)
+Team's Slack message: "We cleared the 80% bar -- shipping the new prompt today."
+
+Statistical process checklist: 4 items
+  - variance_or_se_reported      NOT DONE
+  - confidence_interval_reported NOT DONE
+  - sample_size_justified        NOT DONE
+  - distribution_shape_checked   NOT DONE
+
+  OPEN: variance_or_se_reported
+  OPEN: confidence_interval_reported
+  OPEN: sample_size_justified
+  OPEN: distribution_shape_checked
+
+STATS GATE: FAIL -- 4/4 statistical checks skipped before a same-day ship decision</code></pre>
+    </div>
+    <p>
+      Nothing about the 88% is wrong, exactly -- it is the correct pass
+      rate on those 25 items. The problem is what the team did with it:
+      treated a single number computed from a small sample as if it were
+      a fact about the whole population of future tickets, with no sense
+      of how much that number would wobble on a different 25 items. The
+      rest of this chapter builds the toolkit to answer that, and ends
+      with a recheck that shows exactly why it mattered.
+    </p>
+  </div>
+
+  <section id="why-this-chapter" class="subtopic">
+    <h2>Why This Chapter, and What It Inherits From Chapter 3</h2>
+    <p>
+      Module 3 (Chapters 5-6) asked "is this judge trustworthy?" -- does
+      its score track a human's, and is it free of the biases that would
+      make its answer meaningless. This chapter, opening Module 4, asks
+      a different question about a judge or metric you already trust: is
+      the NUMBER it just produced signal or noise? Every eval score --
+      a mean judge rating, a pass rate, an accuracy percentage -- is
+      computed from a finite sample and is therefore a random variable
+      with its own variance, whether or not anyone reports that variance.
+    </p>
+    <p>
+      Chapter 3 already touched this, informally. Its Step 4 introduced
+      a "minimum-detectable-gap floor" -- a simplified,
+      honestly-labeled rule of thumb, <code>recommended_min_n(std, gap) =
+      ceil((1.96 * std / gap) ** 2)</code> -- and named it explicitly as
+      "the same shape as a standard margin-of-error calculation, not a
+      substitute for Module 4's full statistical treatment." This is
+      that treatment. Sections 7 below doesn't replace Chapter 3's
+      formula; it shows that formula IS the standard one, derives where
+      it comes from, and extends it to a pass rate specifically. This
+      chapter also does not cover whether a DIFFERENCE between two
+      systems is statistically significant -- that is Chapter 8's job,
+      closing Module 4, and keeping that split clean is deliberate: this
+      chapter is about the uncertainty in ONE measured number, Chapter 8
+      is about comparing two.
+    </p>
+  </section>
+
+  <section id="variance-se" class="subtopic">
+    <h2>Variance and Standard Error of a Score</h2>
+    <p>
+      Every confidence interval in this chapter is built from the same
+      raw ingredient: how much an eval score would bounce around if you
+      re-sampled it. The sample variance measures how spread out
+      individual scores are; the standard error measures how spread out
+      the SAMPLE MEAN itself would be across repeated samples -- and it
+      shrinks with the square root of n, not n itself, which is the
+      single fact that drives every sizing decision later in this
+      chapter:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">score_variance.py — run this session</span>
+      </div>
+      <pre><code>def variance_and_se(scores):
+    """Sample variance (Bessel-corrected, n-1) and standard error of the MEAN."""
+    n = len(scores)
+    mean = sum(scores) / n
+    var = sum((x - mean) ** 2 for x in scores) / (n - 1)
+    std = math.sqrt(var)
+    se = std / math.sqrt(n)          # standard error shrinks with sqrt(n), not n
+    return mean, var, std, se
+
+mean_score, var_score, std_score, se_score = variance_and_se(SCORES)
+print(f"n              = {n}")
+print(f"mean score     = {mean_score:.4f}")
+print(f"variance       = {var_score:.4f}")
+print(f"std deviation  = {std_score:.4f}")
+print(f"standard error = {se_score:.4f}   (= std / sqrt(n) = {std_score:.4f} / {math.sqrt(n):.4f})")
+print()
+print("What the standard error means: if Emberdale re-pulled a fresh 25-item")
+print("sample from the SAME underlying quality, the sample mean would typically")
+print(f"land within about +/-{se_score:.2f} of the true mean -- that's the raw")
+print("ingredient every confidence interval below is built from.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>n              = 25
+mean score     = 4.4000
+variance       = 0.6667
+std deviation  = 0.8165
+standard error = 0.1633   (= std / sqrt(n) = 0.8165 / 5.0000)
+
+What the standard error means: if Emberdale re-pulled a fresh 25-item
+sample from the SAME underlying quality, the sample mean would typically
+land within about +/-0.16 of the true mean -- that's the raw
+ingredient every confidence interval below is built from.</code></pre>
+    </div>
+    <p>
+      The square-root relationship is the whole story in miniature:
+      quadrupling n only halves the standard error, which is why "just
+      collect more data" is a real but expensive fix, and why a sizing
+      decision (Section 7) has to be made deliberately rather than by
+      gut feel.
+    </p>
+  </section>
+
+  <section id="ci-mean" class="subtopic">
+    <h2>Confidence Interval for a Mean Score</h2>
+    <p>
+      A confidence interval turns the standard error into a range: 95%
+      of the time this procedure is run, the interval it produces will
+      contain the true mean. With only 25 items, the sample standard
+      deviation is itself an estimate, so the honest choice is a
+      t-distribution critical value (wider than the normal-distribution
+      z-value Chapter 3 used as a simplification) rather than treating
+      the small sample as if its variance were known exactly:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">mean_ci.py — run this session</span>
+      </div>
+      <pre><code># Two-sided 95% t critical values (standard t-table, df = n-1). Using t, not
+# z, because sigma is ESTIMATED from a small sample (n=25) -- the honest
+# upgrade over a z-only approximation.
+T_TABLE_95 = {24: 2.064, 49: 2.010, 99: 1.984, 199: 1.972, 399: 1.966}
+
+def mean_confidence_interval(scores, t_crit):
+    mean, _, std, se = variance_and_se(scores)
+    margin = t_crit * se
+    return mean, se, margin, (mean - margin, mean + margin)
+
+t_24 = T_TABLE_95[n - 1]
+mean_ci_val, se_val, margin_val, (lo_mean, hi_mean) = mean_confidence_interval(SCORES, t_24)
+print(f"t-critical (df={n-1}, 95%) = {t_24}")
+print(f"margin of error = t * SE = {t_24} * {se_val:.4f} = {margin_val:.4f}")
+print(f"95% CI for the TRUE mean score = [{lo_mean:.3f}, {hi_mean:.3f}]")
+print()
+print("Read literally: this pilot batch is consistent with a true mean")
+print(f"score anywhere from {lo_mean:.2f} to {hi_mean:.2f} -- a real, honest")
+print("range, not the single point 4.40 the team put in Slack.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>t-critical (df=24, 95%) = 2.064
+margin of error = t * SE = 2.064 * 0.1633 = 0.3370
+95% CI for the TRUE mean score = [4.063, 4.737]
+
+Read literally: this pilot batch is consistent with a true mean
+score anywhere from 4.06 to 4.74 -- a real, honest
+range, not the single point 4.40 the team put in Slack.</code></pre>
+    </div>
+    <p>
+      As n grows, the t critical value drifts down toward 1.96 (compare
+      the table: 2.064 at df=24 versus 1.966 at df=399) -- the
+      t-distribution converging to the normal distribution is exactly
+      why Chapter 3's z-only heuristic is a fine simplification for
+      "how many do I roughly need," and why this chapter uses the more
+      precise t-value once an actual small-sample CI is being reported
+      as a real number to a stakeholder.
+    </p>
+  </section>
+
+  <section id="ci-proportion" class="subtopic">
+    <h2>Confidence Interval for a Pass Rate</h2>
+    <p>
+      A pass rate is a proportion, not a mean, and the naive ("Wald")
+      interval built the same way as the mean's has a real flaw: it can
+      produce a bound outside [0, 1], which is nonsense for a
+      probability. NIST's own engineering statistics handbook
+      recommends the Wilson score interval instead, noting "one
+      advantage of this procedure is that its worth does not strongly
+      depend upon the value of n and/or p" and that "another advantage
+      is that the lower limit cannot be
+      negative."<sup><a href="#src-2">[2]</a></sup>
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">proportion_ci.py — run this session</span>
+      </div>
+      <pre><code>Z_95 = 1.96
+
+def wald_interval(p_hat, n, z=Z_95):
+    se = math.sqrt(p_hat * (1 - p_hat) / n)
+    margin = z * se
+    return se, margin, (p_hat - margin, p_hat + margin)
+
+def wilson_interval(p_hat, n, z=Z_95):
+    """Wilson score interval -- NIST's recommended alternative to Wald
+    because its width doesn't blow up near 0/1 and it can't cross the
+    [0, 1] boundary the way Wald can."""
+    denom = 1 + z**2 / n
+    center = (p_hat + z**2 / (2 * n)) / denom
+    halfwidth = (z / denom) * math.sqrt(p_hat * (1 - p_hat) / n + z**2 / (4 * n**2))
+    return (center - halfwidth, center + halfwidth)
+
+p_hat = pass_rate
+se_p, margin_wald, (lo_wald, hi_wald) = wald_interval(p_hat, n)
+lo_wilson, hi_wilson = wilson_interval(p_hat, n)
+
+print(f"p_hat (observed pass rate) = {p_hat:.4f}  ({passes}/{n})")
+print(f"SE of a proportion = sqrt(p(1-p)/n) = {se_p:.4f}")
+print(f"Wald 95% CI   = [{lo_wald:.4f}, {hi_wald:.4f}]  "
+      f"(upper clipped to 1.000 -- impossible pass rate &gt;100% otherwise)")
+print(f"Wilson 95% CI = [{lo_wilson:.4f}, {hi_wilson:.4f}]  "
+      f"(stays inside [0,1], NIST's recommended default)")
+print()
+print(f"The Wilson interval's lower bound, {lo_wilson:.3f}, is already BELOW")
+print(f"Emberdale's {LAUNCH_BAR_RATE:.0%} launch bar -- the 88% point estimate")
+print("\"clearing the bar\" is compatible with a true pass rate that does NOT.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>p_hat (observed pass rate) = 0.8800  (22/25)
+SE of a proportion = sqrt(p(1-p)/n) = 0.0650
+Wald 95% CI   = [0.7526, 1.0074]  (upper clipped to 1.000 -- impossible pass rate &gt;100% otherwise)
+Wilson 95% CI = [0.7004, 0.9583]  (stays inside [0,1], NIST's recommended default)
+
+The Wilson interval's lower bound, 0.700, is already BELOW
+Emberdale's 80% launch bar -- the 88% point estimate
+"clearing the bar" is compatible with a true pass rate that does NOT.</code></pre>
+    </div>
+    <p>
+      This is the moment the hook's Slack message falls apart under its
+      own data: the point estimate is 88%, comfortably above 80%, but
+      the honest range around that estimate reaches all the way down to
+      70%. "We cleared the bar" was never a defensible sentence from
+      this sample size -- not because the arithmetic on the 88% was
+      wrong, but because a single point estimate was reported as if it
+      had no uncertainty around it at all.
+    </p>
+  </section>
+
+  <section id="reveal" class="subtopic">
+    <h2>The Reveal: What a Bigger Recheck Sample Shows</h2>
+    <p>
+      A week later, a spike in customer escalations makes the team
+      nervous enough to pull a much bigger, independent sample: 400
+      items instead of 25. This is simulated data too (a fixed random
+      draw at an assumed true rate, disclosed here exactly as it is
+      throughout this chapter) -- but it plays the role a real
+      production recheck would play, and it closes the hook's loop
+      honestly rather than leaving "was 88% right or wrong?" unanswered:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">population_recheck.py — run this session</span>
+      </div>
+      <pre><code># One week later, Emberdale pulls a much bigger, independent recheck sample
+# (n=400) after a customer-escalation spike raises doubts. SIMULATED data
+# again (a fixed Bernoulli draw at an assumed true rate), disclosed in-lesson
+# -- this is the honest reveal the hook was building to, not a live capture.
+random.seed(42)
+TRUE_RATE_UNKNOWN_TO_TEAM = 0.78
+big_n = 400
+recheck_draws = [1 if random.random() &lt; TRUE_RATE_UNKNOWN_TO_TEAM else 0 for _ in range(big_n)]
+big_passes = sum(recheck_draws)
+big_p_hat = big_passes / big_n
+lo_big, hi_big = wilson_interval(big_p_hat, big_n)
+
+print(f"Recheck sample: n={big_n}, passes={big_passes}, p_hat={big_p_hat:.4f}")
+print(f"Recheck Wilson 95% CI = [{lo_big:.4f}, {hi_big:.4f}]")
+print()
+print(f"{'Sample':&lt;18} {'n':&lt;6} {'p_hat':&lt;8} {'95% CI':&lt;20} {'Bar (80%) inside CI?'}")
+print(f"{'Pilot batch':&lt;18} {n:&lt;6} {p_hat:&lt;8.3f} [{lo_wilson:.3f}, {hi_wilson:.3f}]      "
+      f"{'yes' if lo_wilson &lt;= LAUNCH_BAR_RATE &lt;= hi_wilson else 'no'}")
+print(f"{'Recheck sample':&lt;18} {big_n:&lt;6} {big_p_hat:&lt;8.3f} [{lo_big:.3f}, {hi_big:.3f}]      "
+      f"{'yes' if lo_big &lt;= LAUNCH_BAR_RATE &lt;= hi_big else 'no'}")
+print()
+print("The bigger sample's ENTIRE 95% CI sits below the launch bar -- the true")
+print("rate looks like it never cleared 80% at all. The pilot's 88% wasn't a")
+print("mistake or a fabrication; it was one noisy draw from a wide interval")
+print("that always included numbers this low. The failure wasn't the number --")
+print("it was reporting the number with no interval around it.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Recheck sample: n=400, passes=301, p_hat=0.7525
+Recheck Wilson 95% CI = [0.7079, 0.7923]
+
+Sample             n      p_hat    95% CI               Bar (80%) inside CI?
+Pilot batch        25     0.880    [0.700, 0.958]      yes
+Recheck sample     400    0.752    [0.708, 0.792]      no
+
+The bigger sample's ENTIRE 95% CI sits below the launch bar -- the true
+rate looks like it never cleared 80% at all. The pilot's 88% wasn't a
+mistake or a fabrication; it was one noisy draw from a wide interval
+that always included numbers this low. The failure wasn't the number --
+it was reporting the number with no interval around it.</code></pre>
+    </div>
+    <p>
+      This is exactly the pattern a systematic look at LLM benchmark
+      uncertainty documents in general: "larger benchmarks with more
+      questions reduce the variability of the mean score" -- the
+      400-item recheck isn't a different truth than the 25-item pilot,
+      it is a tighter estimate of the SAME truth, and the pilot's wide
+      interval had already, honestly, left room for
+      it.<sup><a href="#src-4">[4]</a></sup>
+    </p>
+  </section>
+
+  <section id="sample-size" class="subtopic">
+    <h2>Sample Size: Making Chapter 3's Floor Rigorous</h2>
+    <p>
+      Chapter 3's <code>recommended_min_n</code> was introduced as a
+      simplified heuristic. It is worth showing, plainly, that it is not
+      a simplification of anything -- it IS the standard sample-size
+      formula for bounding a margin of error, the same one NIST's
+      handbook derives: "N &ge; (1.96/&delta;)&sup2; &sigma;&sup2;" for
+      limiting the error in an estimate of the
+      mean.<sup><a href="#src-1">[1]</a></sup> This section verifies
+      that identity directly, then extends it to a proportion -- the
+      question Emberdale actually needed answered:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">sample_size.py — run this session</span>
+      </div>
+      <pre><code># Chapter 3's own heuristic, unchanged -- this chapter's job is to show it IS
+# the standard formula, not replace it:
+def recommended_min_n(score_std_dev: float, min_detectable_gap: float, z: float = 1.96) -> int:
+    n = (z * score_std_dev / min_detectable_gap) ** 2
+    return math.ceil(n)
+
+# NIST's own sample-size formula, transcribed directly from the source:
+#   N &gt;= (z / delta)^2 * sigma^2      (Section 7.2.2.2, "Sample sizes required")
+def nist_min_n(sigma: float, delta: float, z: float = 1.96) -> int:
+    return math.ceil((z / delta) ** 2 * sigma ** 2)
+
+for delta in (0.3, 0.5):
+    ch3_n = recommended_min_n(std_score, delta)
+    nist_n = nist_min_n(std_score, delta)
+    print(f"delta={delta}: Chapter 3's recommended_min_n = {ch3_n}, "
+          f"NIST's N&gt;=(z/delta)^2*sigma^2 = {nist_n}  "
+          f"{'(IDENTICAL -- same formula)' if ch3_n == nist_n else '(MISMATCH)'}")
+
+print()
+print("Emberdale's own pilot batch (n=25, std=0.82) against that floor:")
+floor_n_mean = recommended_min_n(std_score, 0.3)
+print(f"  to detect a real 0.3-point mean-score drop: need n&gt;={floor_n_mean}, have n={n} "
+      f"-&gt; {'OK' if n &gt;= floor_n_mean else 'UNDER-SIZED'}")
+
+# Same logic for a PROPORTION: n &gt;= z^2 * p(1-p) / delta^2
+def proportion_min_n(p_hat: float, delta: float, z: float = 1.96) -> int:
+    return math.ceil(z**2 * p_hat * (1 - p_hat) / delta**2)
+
+for delta in (0.10, 0.08, 0.05):
+    prop_n = proportion_min_n(p_hat, delta)
+    print(f"  to detect an {delta:.0%} true gap in pass rate around p={p_hat:.2f}: "
+          f"need n&gt;={prop_n}, have n={n} -&gt; {'OK' if n &gt;= prop_n else 'UNDER-SIZED'}")
+
+print()
+print("Emberdale's 25-item pilot could not have reliably told an 88% pass rate")
+print("apart from an 80% one even in principle -- the sample was undersized")
+print("for the exact question ('did we clear the bar') before a single call")
+print("was made. This is Chapter 3's minimum-detectable-gap floor, made")
+print("rigorous: not a rule of thumb borrowed from nowhere, but the same")
+print("margin-of-error inversion NIST uses for any measured proportion or mean.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>delta=0.3: Chapter 3's recommended_min_n = 29, NIST's N&gt;=(z/delta)^2*sigma^2 = 29  (IDENTICAL -- same formula)
+delta=0.5: Chapter 3's recommended_min_n = 11, NIST's N&gt;=(z/delta)^2*sigma^2 = 11  (IDENTICAL -- same formula)
+
+Emberdale's own pilot batch (n=25, std=0.82) against that floor:
+  to detect a real 0.3-point mean-score drop: need n&gt;=29, have n=25 -&gt; UNDER-SIZED
+  to detect an 10% true gap in pass rate around p=0.88: need n&gt;=41, have n=25 -&gt; UNDER-SIZED
+  to detect an 8% true gap in pass rate around p=0.88: need n&gt;=64, have n=25 -&gt; UNDER-SIZED
+  to detect an 5% true gap in pass rate around p=0.88: need n&gt;=163, have n=25 -&gt; UNDER-SIZED
+
+Emberdale's 25-item pilot could not have reliably told an 88% pass rate
+apart from an 80% one even in principle -- the sample was undersized
+for the exact question ('did we clear the bar') before a single call
+was made. This is Chapter 3's minimum-detectable-gap floor, made
+rigorous: not a rule of thumb borrowed from nowhere, but the same
+margin-of-error inversion NIST uses for any measured proportion or mean.</code></pre>
+    </div>
+    <p>
+      The identity check matters as much as the sizing numbers: Chapter
+      3's heuristic and NIST's textbook formula produce exactly the same
+      integer at every &delta; tested, which is the honest way to
+      confirm a simplification was a correct simplification, not a
+      lucky-looking shortcut.
+    </p>
+  </section>
+
+  <section id="bootstrap" class="subtopic">
+    <h2>Bootstrap Confidence Intervals for Messy Distributions</h2>
+    <p>
+      Both intervals above assume a shape -- normal for the mean (via
+      the t-distribution), a specific binomial-derived formula for the
+      proportion. When a score distribution is skewed, bounded, or just
+      unfamiliar enough that no clean formula obviously applies, the
+      practical answer is to stop assuming a shape at all. The bootstrap
+      resamples the data itself, with replacement, many times, and reads
+      the interval directly off the resulting distribution of the
+      statistic: "this subsample is generated with replacement so that
+      any data point can be sampled multiple times or not sampled at
+      all," repeated "typically between 500 and
+      1000" times.<sup><a href="#src-3">[3]</a></sup> This chapter uses
+      5000 for a smoother percentile estimate:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">bootstrap_ci.py — run this session</span>
+      </div>
+      <pre><code>def bootstrap_ci(data, statistic_fn, n_resamples=5000, alpha=0.05, seed=None):
+    """Percentile bootstrap: resample WITH replacement n_resamples times,
+    recompute the statistic each time, and take the (alpha/2, 1-alpha/2)
+    percentiles of that distribution as the CI. No assumption that the
+    underlying scores are normally distributed -- the resampling itself
+    stands in for that assumption."""
+    rng = random.Random(seed)
+    stats = []
+    for _ in range(n_resamples):
+        resample = rng.choices(data, k=len(data))
+        stats.append(statistic_fn(resample))
+    stats.sort()
+    lo_i = int((alpha / 2) * n_resamples)
+    hi_i = int((1 - alpha / 2) * n_resamples) - 1
+    return stats[lo_i], stats[hi_i]
+
+mean_fn = lambda xs: sum(xs) / len(xs)
+pass_fn = lambda xs: sum(1 for x in xs if x &gt;= PASS_BAR_SCORE) / len(xs)
+
+boot_lo_mean, boot_hi_mean = bootstrap_ci(SCORES, mean_fn, seed=2026)
+boot_lo_p, boot_hi_p = bootstrap_ci(SCORES, pass_fn, seed=2026)
+
+print(f"Bootstrap 95% CI for the mean score (5000 resamples): "
+      f"[{boot_lo_mean:.3f}, {boot_hi_mean:.3f}]")
+print(f"  compare to the t-based normal-approx CI:              "
+      f"[{lo_mean:.3f}, {hi_mean:.3f}]")
+print(f"Bootstrap 95% CI for the pass rate (5000 resamples):   "
+      f"[{boot_lo_p:.3f}, {boot_hi_p:.3f}]")
+print(f"  compare to the Wilson CI:                              "
+      f"[{lo_wilson:.3f}, {hi_wilson:.3f}]")
+print()
+print("The mean-score bootstrap and t-based CIs land close together, which is")
+print("reassuring, not redundant -- agreement between a distribution-free method")
+print("and a normality-assuming one is itself evidence the normal approximation")
+print("was fine here. The pass-rate bootstrap CI, by contrast, pins to 1.000 --")
+print("a known percentile-bootstrap weakness near a boundary with only 22/25")
+print("passes and little room above -- which is exactly why Wilson, not")
+print("bootstrap, is the right default for a proportion this close to 100%.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Bootstrap 95% CI for the mean score (5000 resamples): [4.040, 4.680]
+  compare to the t-based normal-approx CI:              [4.063, 4.737]
+Bootstrap 95% CI for the pass rate (5000 resamples):   [0.760, 1.000]
+  compare to the Wilson CI:                              [0.700, 0.958]
+
+The mean-score bootstrap and t-based CIs land close together, which is
+reassuring, not redundant -- agreement between a distribution-free method
+and a normality-assuming one is itself evidence the normal approximation
+was fine here. The pass-rate bootstrap CI, by contrast, pins to 1.000 --
+a known percentile-bootstrap weakness near a boundary with only 22/25
+passes and little room above -- which is exactly why Wilson, not
+bootstrap, is the right default for a proportion this close to 100%.</code></pre>
+    </div>
+    <p>
+      The lesson here is not "bootstrap is always better" -- it visibly
+      is not, for this exact proportion. It is that the bootstrap is the
+      tool to reach for precisely when a distribution doesn't obviously
+      fit a named formula (a heavily skewed latency metric, a
+      multi-modal score, a statistic with no closed-form CI at all), and
+      that checking it against a formula-based CI when one is available
+      is itself a useful sanity check, not a redundant step.
+    </p>
+  </section>
+
+  <section id="toolkit" class="subtopic">
+    <h2>A Reusable Confidence-and-Sample-Size Gate</h2>
+    <p>
+      The standing artifact this chapter leaves behind bundles every
+      piece above into one function: the mean and its CI, the pass rate
+      and its CI, whether the current sample is even large enough to
+      resolve the question being asked, and a ship/hold verdict that
+      refuses to say "ship" just because the point estimate cleared the
+      bar:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">confidence_report.py — run this session</span>
+      </div>
+      <pre><code>def eval_confidence_report(scores, pass_bar_score, launch_bar_rate,
+                            min_detectable_gap=0.3, z=1.96, t_crit=None):
+    """One reusable report: mean+CI, pass-rate+CI, sample-size adequacy, and
+    a ship/hold verdict -- the standing artifact this chapter leaves behind."""
+    n = len(scores)
+    mean, _, std, se = variance_and_se(scores)
+    t_crit = t_crit or T_TABLE_95.get(n - 1, z)  # fall back to z for untabled df
+    margin = t_crit * se
+    mean_ci = (mean - margin, mean + margin)
+
+    passes = sum(1 for s in scores if s &gt;= pass_bar_score)
+    p_hat = passes / n
+    p_ci = wilson_interval(p_hat, n, z)
+
+    required_n = proportion_min_n(p_hat, abs(p_hat - launch_bar_rate) or 0.01, z)
+    sized_ok = n &gt;= required_n
+    bar_inside_ci = p_ci[0] &lt;= launch_bar_rate &lt;= p_ci[1]
+
+    if not sized_ok:
+        verdict = "HOLD -- sample too small to resolve the launch-bar question"
+    elif p_ci[0] &gt;= launch_bar_rate:
+        verdict = "SHIP -- CI's lower bound clears the bar"
+    else:
+        verdict = "HOLD -- CI does not clearly clear the bar"
+
+    return {
+        "n": n, "mean": round(mean, 3), "mean_ci": (round(mean_ci[0], 3), round(mean_ci[1], 3)),
+        "pass_rate": round(p_hat, 3), "pass_rate_ci": (round(p_ci[0], 3), round(p_ci[1], 3)),
+        "required_n_for_bar_gap": required_n, "adequately_sized": sized_ok,
+        "bar_inside_ci": bar_inside_ci, "verdict": verdict,
+    }
+
+report = eval_confidence_report(SCORES, PASS_BAR_SCORE, LAUNCH_BAR_RATE)
+for k, v in report.items():
+    print(f"  {k:&lt;22} {v}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>  n                      25
+  mean                   4.4
+  mean_ci                (4.063, 4.737)
+  pass_rate              0.88
+  pass_rate_ci           (0.7, 0.958)
+  required_n_for_bar_gap 64
+  adequately_sized       False
+  bar_inside_ci          True
+  verdict                HOLD -- sample too small to resolve the launch-bar question</code></pre>
+    </div>
+    <p>
+      Read the verdict the way this course reads every gate: "HOLD" here
+      does not mean DelayReplyDraft is bad -- it means this specific
+      sample cannot yet distinguish "meets the bar" from "doesn't," and
+      the honest next action is to grow the sample toward the required
+      64, not to round the uncertainty away because 88% felt good enough
+      in the moment.
+    </p>
+  </section>
+
+  <section id="walkthrough" class="subtopic">
+    <h2>Walkthrough: What Emberdale Should Do</h2>
+    <figure class="diagram-figure">
+      <pre><code>  QUESTION                          TOOL                    THIS CHAPTER'S NUMBER
+  ---------------------------------  ----------------------  ---------------------------
+  How much does the MEAN score       Standard error          SE = 0.1633
+  itself wobble across samples?      (std / sqrt(n))          (n=25, std=0.82)
+
+  What range plausibly contains      t-based CI for a mean   [4.063, 4.737]
+  the TRUE mean score?               (t, not z -- small n)
+
+  What range plausibly contains      Wilson CI for a         [0.700, 0.958]
+  the TRUE pass rate?                proportion               (NOT Wald -- stays in [0,1])
+
+  Is n=25 even big enough to tell    Sample-size / MDE       need n&gt;=64 to resolve an
+  88% apart from the 80% bar?        formula (NIST-verified)  8-point gap around p=0.88
+
+  What if the score distribution     Bootstrap percentile    mean CI [4.040, 4.680]
+  doesn't fit a clean formula?       CI (5000 resamples)      (agrees with the t-based CI)
+
+  Emberdale skipped every row above and shipped on a single point estimate.
+  The recheck sample (n=400) showed the true rate was 75.25%, entirely
+  below the 80% bar -- a result the pilot's own Wilson CI had already,
+  honestly, left room for.</code></pre>
+      <figcaption>Every tool this chapter built, and the exact number it
+      produced on Emberdale's own pilot data.</figcaption>
+    </figure>
+  </section>
+
+  <section id="thought-process" class="subtopic">
+    <h2>Evaluation Builder Thought Process</h2>
+    <div class="thinking-box">
+      <p><strong>Problem:</strong> Emberdale's eval team computed a real,
+      correctly-arithmetic'd pass rate (88%) from a real golden-set
+      sample and shipped a decision on it the same day, with no sense of
+      how much that number would move on a different sample of the same
+      size.</p>
+      <p><strong>Assumption being made:</strong> that a score computed
+      from a sample IS the population value, rather than one noisy
+      estimate of it. Every eval score is a random variable with its own
+      variance whether or not anyone reports that variance -- the 88%
+      was never wrong arithmetic, it was an incomplete report.</p>
+      <p><strong>What actually distinguishes a trustworthy reported
+      score:</strong> not a bigger number, but a number reported WITH its
+      uncertainty -- a standard error, a confidence interval, and a
+      sample-size check that the interval is even tight enough to answer
+      the question being asked ("did we clear the bar") before the
+      sample was collected, not after.</p>
+      <p><strong>Why the recheck sample matters:</strong> it shows the
+      88% wasn't fabricated or miscalculated -- it was one legitimate
+      draw from a distribution whose honestly-computed 95% CI already
+      reached down to 70%. The bigger sample didn't reveal a different
+      truth; it narrowed the estimate of the same truth, exactly as the
+      standard-error math predicted it would.</p>
+      <p><strong>Working definition to carry forward:</strong> a reported
+      eval score is trustworthy when it comes with a confidence interval
+      sized from an adequately-powered sample for the specific gap being
+      checked -- and when the sample isn't big enough for that, the
+      honest report is "we don't know yet," not the point estimate alone.</p>
+    </div>
+  </section>
+
+  <section id="recap" class="subtopic">
+    <div class="points-to-remember">
+      <h2>Points To Remember</h2>
+      <ul>
+        <li>Every eval score computed from a sample is a random variable.
+        The standard error of a mean shrinks with the square root of n,
+        not n itself -- quadrupling the sample only halves the
+        uncertainty.</li>
+        <li>A confidence interval for a mean uses a t-distribution
+        critical value for small samples (more honest than Chapter 3's
+        z-only simplification); a confidence interval for a proportion
+        should use the Wilson interval, not the naive Wald interval,
+        because Wald can produce an impossible bound outside [0, 1].</li>
+        <li>Chapter 3's <code>recommended_min_n</code> heuristic is not
+        an approximation of the standard sample-size formula -- verified
+        this chapter, it IS that formula
+        (N &ge; (z/&delta;)&sup2;&sigma;&sup2;), extended here to a
+        proportion as well.</li>
+        <li>Emberdale's 25-item pilot needed at least 64 items to
+        reliably tell an 88% pass rate apart from an 80% bar -- the
+        sample was undersized for the exact question being asked before
+        a single item was scored.</li>
+        <li>The bootstrap resamples the data itself rather than assuming
+        a distributional shape, and is the right default when a score
+        doesn't fit a clean formula -- but it has its own weaknesses
+        (this chapter's own pass-rate bootstrap pinned to 1.000 near a
+        boundary), so checking it against a formula-based CI when one
+        exists is a sanity check, not a redundant step.</li>
+        <li>A point estimate that clears a bar is not the same claim as
+        a confidence interval that clears a bar. Emberdale's 88% cleared
+        80%; its own 95% CI's lower bound, 70%, did not -- and the
+        400-item recheck showed the CI was telling the truth.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="subtopic" aria-labelledby="ollama-disclosure">
+    <h2 id="ollama-disclosure">A Note on This Chapter's Data</h2>
+    <p>
+      Per this course's standing honesty discipline: every number in this
+      chapter comes from fixed or simulated data, disclosed as such, not
+      from a live Ollama capture. This chapter's subject is the
+      statistics of an eval SCORE, which does not require a live model
+      call to teach honestly -- the sampling-noise argument is exactly as
+      real on realistic simulated judge scores as on live ones, and the
+      alternative (waiting on a live capture to source one score
+      distribution) would have added session risk for no teaching
+      benefit, per this course's own documented Ollama reliability
+      history (three straight failures in Chapter 3; a fail-then-succeed
+      flip in Chapter 4; successes at 156.1s, 109.7s, and slower in
+      Chapters 5-6). Ollama was still checked fresh this session
+      (<code>curl http://localhost:11434/api/tags</code> confirmed
+      <code>llama3.2:latest</code> installed and the server reachable)
+      before deciding not to spend a call on it, consistent with this
+      course's practice of never assuming a prior session's Ollama result
+      generalizes even when choosing not to use it. Every code block
+      above was actually executed this session with Python's standard
+      library only (<code>math</code> and <code>random</code>, no
+      third-party statistics package), and every number in this lesson's
+      text and output blocks is copied byte-for-byte from that real
+      execution -- including the specific seeds (<code>random.seed(42)</code>
+      for the recheck sample, <code>random.Random(2026)</code> for the
+      bootstrap resamples) so any reader can reproduce every number
+      exactly. See <code>quality-audits/chapter-07-audit.md</code> for
+      the full decision record.
+    </p>
+  </section>
+
+  <section class="subtopic" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Sources</h2>
+    <p>Every claim above attributed to an external source was fetched and read live this session, not recalled from training data:</p>
+    <ol>
+      <li id="src-1">NIST/SEMATECH, <em>e-Handbook of Statistical
+      Methods</em>, Section 7.2.2.2, <em>"Sample sizes required"</em> —
+      <a href="https://www.itl.nist.gov/div898/handbook/prc/section2/prc222.htm" target="_blank" rel="noopener">itl.nist.gov/div898/handbook/prc/section2/prc222.htm</a>.
+      Derives "N &ge; (1.96/&delta;)&sup2;&sigma;&sup2;" for "estimating a
+      minimum sample size, N, for limiting the error in the estimate of
+      the mean" — the direct source verifying that Chapter 3's
+      <code>recommended_min_n</code> heuristic is the standard
+      margin-of-error sample-size formula, not an approximation of it.
+      No redirect encountered.</li>
+      <li id="src-2">NIST/SEMATECH, <em>e-Handbook of Statistical
+      Methods</em>, Section 7.2.4.1, <em>"Confidence intervals"</em>
+      (proportion defective) —
+      <a href="https://www.itl.nist.gov/div898/handbook/prc/section2/prc241.htm" target="_blank" rel="noopener">itl.nist.gov/div898/handbook/prc/section2/prc241.htm</a>.
+      States of the Wilson/Agresti-Coull procedure that "one advantage of
+      this procedure is that its worth does not strongly depend upon the
+      value of n and/or p" and "another advantage is that the lower
+      limit cannot be negative" — the direct source for this chapter's
+      choice of the Wilson interval over the naive Wald interval for a
+      pass-rate CI. No redirect encountered.</li>
+      <li id="src-3">NIST/SEMATECH, <em>e-Handbook of Statistical
+      Methods</em>, Section 1.3.3.4, <em>"Bootstrap Plot"</em> —
+      <a href="https://www.itl.nist.gov/div898/handbook/eda/section3/eda334.htm" target="_blank" rel="noopener">itl.nist.gov/div898/handbook/eda/section3/eda334.htm</a>.
+      Describes the resampling procedure: "this subsample is generated
+      with replacement so that any data point can be sampled multiple
+      times or not sampled at all," repeated "typically between 500 and
+      1000" times — the direct source for this chapter's
+      <code>bootstrap_ci</code> percentile-method implementation. No
+      redirect encountered.</li>
+      <li id="src-4">Blackwell, Barry, and Cohn, <em>"Towards
+      Reproducible LLM Evaluation: Quantifying Uncertainty in LLM
+      Benchmark Scores"</em> —
+      <a href="https://arxiv.org/abs/2410.03492" target="_blank" rel="noopener">arxiv.org/abs/2410.03492</a>.
+      States that "larger benchmarks with more questions reduce the
+      variability of the mean score" and recommends documenting
+      "benchmark size... and the method used to quantify uncertainty" as
+      standard practice — the direct source for this chapter's framing
+      of the population-recheck reveal and for treating sample-size
+      documentation as a real evaluation-engineering discipline, not
+      academic overhead. No redirect encountered.</li>
+    </ol>
+  </section>
+
+  <div class="what-is">
+    <span class="label">Interview questions (4 levels)</span>
+    Practice explaining this framework out loud — see
+    <a href="interview-questions.html">Chapter 7 interview questions</a>,
+    covering beginner through architect level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Chapters</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

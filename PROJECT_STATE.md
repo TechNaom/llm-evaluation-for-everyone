@@ -570,7 +570,58 @@ product).
       all starters fail cleanly; `scripts/local_check.sh` clean (note: its
       glob does not descend into the nested `chapter6-extension/` — that
       solution.py was verified manually at 10/10). Module 3 now complete.
-- [ ] Chapters 7-13 (the rest of Modules 4-6) — not started, `.gitkeep`'d
+- [x] **Chapter 7 — "Sample Size, Variance, and Confidence Intervals,"
+      opening Module 4.** Shifts the course from "is this judge
+      trustworthy?" (Module 3) to "is this measured NUMBER trustworthy?"
+      Hook: Emberdale Logistics Group (fictional regional freight/parcel
+      carrier), whose eval team pulls a 25-item golden-set pilot batch for
+      its DelayReplyDraft tool, gets an 88% pass rate against an 80%
+      launch bar, and ships a prompt change the same day with no variance,
+      confidence interval, or sample-size check — a `STATS_CHECKLIST`
+      audit shows all 4 statistical steps skipped. The chapter builds:
+      variance and standard error of a mean score (SE = std/sqrt(n));
+      a t-based 95% CI for the mean ([4.063, 4.737] on the pilot data,
+      using a small hardcoded t-table rather than z, an honest upgrade
+      over Chapter 3's z-only simplification); Wald vs. Wilson confidence
+      intervals for a proportion (Wald produced an impossible 1.007 upper
+      bound; Wilson correctly stayed in [0,1] at [0.700, 0.958], with its
+      lower bound already below the 80% bar); a population-recheck reveal
+      (a simulated, fixed-seed n=400 batch finding a true rate of 75.25%,
+      entirely below the bar — closing the hook's loop honestly); the
+      minimum-detectable-effect/sample-size formula, verified this
+      chapter to be algebraically IDENTICAL to Chapter 3's own
+      `recommended_min_n` heuristic and to NIST's textbook formula
+      (confirmed at multiple delta values); and a percentile bootstrap CI
+      (5000 resamples, matching the t-based CI for the mean at [4.040,
+      4.680] but pinning to 1.000 for the pass rate near a boundary — a
+      real, disclosed bootstrap weakness, not hidden). A reusable
+      `eval_confidence_report()` gate bundles all of it into one ship/hold
+      verdict. **No live Ollama call this chapter — a deliberate choice,
+      not a failure**: Ollama was checked fresh (`/api/tags` responded
+      immediately, `llama3.2:latest` confirmed installed) but a live
+      capture was judged not worth the session risk for a statistics
+      chapter that teaches equally well on disclosed, fixed-seed simulated
+      data; see `quality-audits/chapter-07-audit.md` for the full
+      reasoning. All 8 code-window blocks were independently re-extracted
+      from the final `lesson.html` and re-run cumulatively this session,
+      matching pasted output byte-for-byte. Four real sources verified
+      live (NIST's sample-size, Wilson-interval, and bootstrap handbook
+      pages; an arxiv paper on LLM benchmark score uncertainty), no
+      redirects. Six real sibling-repo/own-course org-name collisions were
+      found and struck before use (Millhaven, Thistledown, Aldermarsh,
+      Corrigan, Halloway, and an intermediate Fenbrook attempt), replaced
+      with 12 clean names, all re-verified. Exercises (Briarcombe
+      Telecom/OutageReplyDraft) scored 25/25; practice bank (8 fresh orgs)
+      scored 8/8; both starters fail cleanly at 0. Project-timing decision
+      (see the chapter's own audit): **no standalone project this
+      chapter** — the L3 Independent project ships after Chapter 8 per
+      the curriculum map, since it requires a significance test (Chapter
+      8's own subject) alongside sample size and confidence intervals.
+      Registration updated (`assets/chapters-data.js`, root `index.html`
+      hero-stats "7 of 13," `docs/curriculum/index.html` Chapter 7 card
+      "Live," Module 4 feature card "In Progress"); `scripts/local_check.sh`
+      re-run clean before this file was updated for handoff to Chapter 8.
+- [ ] Chapters 8-13 (the rest of Modules 4-6) — not started, `.gitkeep`'d
       only.
 - [ ] **L1 Guided project** — already shipped with Chapter 1 (Talbrook
       Freight Underwriters/RiskNote); Chapters 2-3 explicitly resolved
@@ -867,56 +918,149 @@ product).
   `index.html`/`docs/curriculum/index.html` (Chapter 5 live, Module 3
   marked in progress), and `scripts/local_check.sh` was re-run clean
   before this file was updated for handoff to Chapter 6.
+- **Session 2** (interrupted once, resumed): built Chapter 7 ("Sample
+  Size, Variance, and Confidence Intervals"), opening Module 4. All
+  required reading was done first (this file's prior "Next Recommended
+  Task," Chapter 6's `lesson.html` for density/format calibration,
+  Chapters 1 and 3 for the code-window pattern, `CURRICULUM_MAP.md` for
+  the Chapter 7/8 scope split, `quality-audits/chapter-06-audit.md` for
+  the running org-exclusion list, and Chapter 3's own "minimum-detectable-
+  gap floor" section to ground this chapter's rigor tie-back). Ollama was
+  checked fresh (`/api/tags` responded immediately, `llama3.2:latest`
+  confirmed installed) but, per this chapter's own explicit permission
+  and a deliberate judgment call disclosed honestly in-lesson and in
+  `quality-audits/chapter-07-audit.md`, no live call was made — this
+  chapter's statistics content teaches equally well on disclosed,
+  fixed-seed simulated data, and a live capture would have added session
+  risk for no teaching benefit. `lesson.html` was built with 8
+  code-window blocks (variance/SE, t-based mean CI, Wald-vs-Wilson
+  proportion CI, a population-recheck reveal, the sample-size formula
+  verified identical to both Chapter 3's own heuristic and a live-fetched
+  NIST source, a percentile bootstrap CI, and a reusable
+  `eval_confidence_report()` gate) around a new hook org, Emberdale
+  Logistics Group/DelayReplyDraft, whose 25-item pilot's 88% pass rate
+  turned out to have a 95% CI already reaching below its own 80% launch
+  bar — confirmed by a simulated 400-item recheck. All 8 blocks were
+  independently re-extracted from the final `lesson.html` and re-run
+  cumulatively this session, matching byte-for-byte. This session hit one
+  interruption (an account session/usage-limit cutoff) partway through,
+  immediately after `exercises/README.md`, `starter.py`, `solution.py`,
+  and `index.html` were built; on resumption, every pre-existing chapter
+  file was verified present via `find` before continuing (nothing was
+  lost or redone), and `exercises/ai-paired.html`, the full `practice/`
+  directory (`README.md`, `starter.py`, `solution.py`, `index.html`,
+  `ai-paired.html`), `interview-questions.md`/`.html`,
+  `quality-audits/chapter-07-audit.md`, and this file's own updates were
+  built new this resumed portion. Six real org-name collisions were found
+  and struck before use across both portions of the session (Millhaven,
+  Thistledown, Aldermarsh, Corrigan, Halloway, and an intermediate
+  Fenbrook attempt), replaced with 12 clean names spanning the lesson
+  hook, exercises, and practice bank, all re-verified against every
+  sibling `*-for-everyone` repo and this course's own Chapters 1-6 with a
+  single consolidated grep pass. Exercises (Briarcombe Telecom) scored
+  25/25, practice (8 fresh orgs) scored 8/8, both starters failed
+  cleanly at 0. The project-timing question was resolved explicitly (no
+  project this chapter — the L3 Independent project ships after Chapter
+  8, since it needs a significance test alongside sample size and
+  confidence intervals — see `quality-audits/chapter-07-audit.md`),
+  registration was updated in `assets/chapters-data.js`/`index.html`/
+  `docs/curriculum/index.html` (Chapter 7 live, Module 4 marked in
+  progress, not complete), and `scripts/local_check.sh` was re-run clean
+  before this file was updated for handoff to Chapter 8.
 
 ## Next Recommended Task
 
-**Build Chapter 7 — "Sample Size, Variance, and Confidence Intervals" —
-opening Module 4 (Statistical Rigor for Evaluation).**
+**Build Chapter 8 — "Significance Testing for Model and Prompt
+Comparison" — closing Module 4 (Statistical Rigor for Evaluation).**
 
-- **Module 4 shifts from "is this judge trustworthy?" to "is this
-  measured difference real?"** Chapters 1-6 built and validated the
-  measurement instrument (metrics, golden sets, human eval, LLM judges,
-  bias). Module 4 (Ch. 7-8) is about reading the NUMBER an eval produces
-  with statistical honesty: how much of a score is signal vs. sampling
-  noise, how big a golden set needs to be to detect a gap of a given
-  size, and (Ch. 8) whether a difference between two prompts/models is
-  significant or could be chance. Chapter 7 owns sample size, variance,
-  and confidence intervals; Chapter 8 owns significance testing — keep
-  the split clean so Ch. 8 has room.
-- **Concrete scope for Ch. 7**: variance/standard error of an eval score;
-  confidence intervals for a mean score and for a proportion (pass rate);
-  the minimum-detectable-effect / sample-size question (tie back to
-  Chapter 3's "minimum-detectable-gap floor," which introduced the idea
-  informally — Ch. 7 makes it rigorous); bootstrap CIs as the practical
-  tool when the score distribution isn't clean. Teach with real executed
-  code (numpy/scipy), matching the 8+ code-window density bar of Ch. 1-6.
-  Live Ollama is NOT strictly load-bearing here (this is statistics on
-  eval outputs, which can use realistic fixed/simulated score data) — but
-  a small real capture to source one genuine score distribution is a nice
-  touch if Ollama cooperates; re-check fresh, budget 170s+, disclose
-  honestly (see Known Issues — Ch. 6 saw position 167s/10 calls,
-  verbosity 255s/16 calls, all completing but slow).
-- **Project ladder**: the curriculum map's L3 Independent project ships
-  after Ch. 8 (statistically rigorous comparison of two prompt/model
-  candidates), so Ch. 7 likely ships NO standalone project — confirm
-  against `docs/curriculum/CURRICULUM_MAP.md` and state the decision
-  explicitly in the Ch. 7 audit, as every chapter has.
-- **Structure to build, matching Ch. 1-6**:
-  `chapters/chapter-07-sample-size-variance-and-confidence-intervals/`
+- **Module 4's second half: "is this measured difference real?"**
+  Chapter 7 built the toolkit for describing the uncertainty in ONE
+  measured eval score (variance, standard error, confidence intervals for
+  a mean and a proportion, sample-size/minimum-detectable-effect sizing,
+  bootstrap CIs). Chapter 8 answers the next question: given two scores —
+  Prompt A vs. Prompt B, Model X vs. Model Y — is the difference between
+  them statistically significant, or could it plausibly be sampling
+  noise? This is the question Chapter 7's own practice-bank `ai-paired.html`
+  (Sedgeport Harbor Authority) deliberately left open, naming "overlapping
+  CIs don't prove there's no real difference" as a fallacy and pointing
+  forward to this exact chapter for the real answer.
+- **Concrete scope for Ch. 8**: paired vs. unpaired comparison (paired —
+  same golden-set items scored under both candidates — is almost always
+  the right design for a prompt/model comparison and has more statistical
+  power; explain why); a paired t-test (or a bootstrap-based paired
+  comparison) for comparing two mean scores on the SAME items; a test for
+  comparing two proportions/pass rates (e.g. McNemar's test for paired
+  binary outcomes, since the same golden-set items are scored under both
+  candidates — NOT an independent-samples test, which would be the wrong
+  tool here and worth naming explicitly as a common mistake); p-values and
+  what they do and do not mean (a well-known source of overclaiming —
+  handle this section with the same precision Chapter 7 gave confidence
+  intervals); statistical vs. practical significance (a tiny, real,
+  p<0.05 difference that doesn't matter for the product decision); and
+  the multiple-comparisons/p-hacking trap — testing many prompt variants
+  against a fixed eval set and cherry-picking the one that "wins" inflates
+  the false-positive rate, and the chapter should name at least one
+  concrete guard (e.g. a held-out confirmation set, or a Bonferroni-style
+  correction) against it. Bootstrap hypothesis testing (resampling the
+  PAIRED DIFFERENCES, not each candidate separately) is a natural, honest
+  bridge from Chapter 7's own bootstrap section and worth using as the
+  chapter's "practical tool when a formula-based test's assumptions don't
+  clearly hold," mirroring Chapter 7's own bootstrap-CI framing exactly.
+  Teach with real executed code (Python stdlib only — `math`/`random`,
+  no `scipy.stats` — matching this course's established zero-dependency
+  convention from Chapters 2-7; self-implement the paired t-test and
+  McNemar's test the same way Chapter 7 self-implemented Wilson and the
+  bootstrap), matching the 8+ code-window density bar of Ch. 1-7.
+- **Hook**: a fresh fictional org (checked against the exclusion list
+  below) whose team runs Prompt A against Prompt B on the same golden
+  set, sees a small point-estimate difference, and either (a) ships B
+  because its mean score is numerically higher with no significance
+  check, or (b) tests many prompt variants and picks whichever one
+  "won" against the fixed eval set without correcting for the number of
+  comparisons made — either failure mode sets up the chapter well. Do
+  NOT reuse Emberdale Logistics Group, Briarcombe Telecom, Cranmere
+  Credit Union, or any of Chapter 7's 8 practice-bank orgs (Wrenholt,
+  Rookwood, Bellcastle, Graymoor, Pennlevue, Fennwick, Larkmoor,
+  Marrowdale) or Sedgeport Harbor Authority.
+- **Live Ollama**: not strictly load-bearing here either, for the same
+  reason Chapter 7 gave — this is statistics on eval outputs, teachable
+  correctly on disclosed, fixed-seed simulated paired score data. If a
+  real capture is attempted, check Ollama fresh first
+  (`curl .../api/tags` then a `curl -m 170` smoke test), run any
+  load-bearing capture in the BACKGROUND while continuing other work, and
+  disclose honestly either way — do not treat Chapter 7's choice not to
+  use Ollama as a binding precedent; make a fresh judgment call.
+- **Project ladder**: per `docs/curriculum/CURRICULUM_MAP.md`, the L3
+  Independent project ("a statistically rigorous comparison of two
+  prompt/model candidates across multiple task types") ships AFTER
+  Chapter 8 — this is the chapter that finally unlocks it, since it
+  needs the significance-testing half alongside Chapter 7's sample-size
+  and confidence-interval half. Confirm whether the L3 project should
+  ship WITH Chapter 8 itself or in a later session, and state the
+  decision explicitly in the Ch. 8 audit either way, as every chapter's
+  audit has done for its own project-timing question.
+- **Structure to build, matching Ch. 1-7**:
+  `chapters/chapter-08-significance-testing-for-model-and-prompt-comparison/`
   needs `lesson.html`, `quiz.html`, `interview-questions.md`+`.html`,
   `practice/` and `exercises/` (each: `README.md`, `starter.py`,
-  `solution.py`, `index.html`, `ai-paired.html`).
+  `solution.py`, `index.html`, `ai-paired.html`), and — if the project
+  timing decision above says so — a `project/` directory for the L3
+  Independent project.
 - **Registration to update same session**: `assets/chapters-data.js`
-  (Ch. 7 path), root `index.html` (hero-stats "7 of 13 chapters live"),
-  `docs/curriculum/index.html` (Ch. 7 card "Live"; Module 4 card to "In
-  Progress").
-- **Validation**: `scripts/local_check.sh` clean before committing. NOTE
-  its solution-runner glob does not descend into the nested
-  `chapter-04-.../project/chapter6-extension/` — verify that file's
-  solution.py manually (it scores 10/10) as this session did.
+  (Ch. 8 path), root `index.html` (hero-stats "8 of 13 chapters live"),
+  `docs/curriculum/index.html` (Ch. 8 card "Live"; Module 4 feature card
+  from "In Progress" to "Complete," since Ch. 8 is Module 4's last
+  chapter).
+- **Validation**: `scripts/local_check.sh` clean before committing;
+  re-run every `solution.py`/`starter.py` manually as well, since this
+  course's own glob-coverage gap (noted in Chapter 6's handoff, for the
+  nested `chapter-04-.../project/chapter6-extension/` path) is a reminder
+  to verify nested project directories manually if Ch. 8 ships one.
 - **Fictional-org check**: extend the running exclusion list in
-  `quality-audits/chapter-06-audit.md` (do not restart it), and grep every
-  sibling `*-for-everyone` repo before finalizing any new org name — this
-  check has a real, non-trivial hit rate across every chapter so far.
+  `quality-audits/chapter-07-audit.md` (84 orgs across Chapters 1-7; do
+  not restart it), and grep every sibling `*-for-everyone` repo before
+  finalizing any new org name — this check has found a real collision in
+  every chapter so far (6 in Chapter 7 alone: Millhaven, Thistledown,
+  Aldermarsh, Corrigan, Halloway, and an intermediate Fenbrook attempt).
 - **Local-only**: still no remote/push until a human explicitly
   authorizes it.

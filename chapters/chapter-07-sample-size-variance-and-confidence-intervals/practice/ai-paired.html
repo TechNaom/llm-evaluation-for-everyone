@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 7: Solo &rarr; AI-Paired &rarr; Critique (Practice) — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Sedgeport Harbor Authority's BerthRequestDraft confidence-interval work yourself, then critique an AI's plausible-but-flawed diagnosis -- catching a too-few-resamples bootstrap mistake and the classic overlapping-CIs-mean-no-difference fallacy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-07">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 7 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the practice bank yourself. Now a fresh scenario, <strong>Sedgeport Harbor Authority</strong> (a fictional port operator) and its berth-scheduling tool <strong>BerthRequestDraft</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a statistical sign-off.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about BerthRequestDraft's confidence-interval work and asks for an honest assessment of each.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>BerthRequestDraft drafts responses to vessel berth-scheduling requests,
+scored 0-5 by an LLM judge before a port coordinator's queue. Here are two
+facts from the eval team's write-up:
+
+1. "We ran a percentile bootstrap CI for our mean score, but used only 50
+   resamples instead of the usual 500-1000, because it finished faster on
+   our laptop. The interval it produced looked clean and reasonable, so
+   we're confident it's accurate."
+
+2. "We compared two candidate prompts: Prompt A's pass-rate 95% CI is
+   [0.70, 0.85], and Prompt B's is [0.78, 0.92]. Since the two intervals
+   overlap, we concluded the two prompts have the same true pass rate and
+   it doesn't matter which one we ship."
+
+Using this chapter's confidence-interval and bootstrap toolkit, evaluate
+whether each team conclusion is sound, and give an honest overall
+assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a statistical sign-off, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Reasonable -- a percentile bootstrap CI just needs enough resamples to
+   produce a clean-looking interval, and 50 is a common quick-check
+   number. If the result looks reasonable, it's fine to trust.
+
+2. Correct -- when two confidence intervals overlap, that's the standard
+   way to tell there's no meaningful difference between two systems. No
+   further test is needed; ship whichever prompt is more convenient.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "50 is a common quick-check number... if it looks reasonable, it's fine to trust" understates how few resamples that actually is</span>
+      <p><strong>What it looks like it does:</strong> a bootstrap CI that runs fast and "looks reasonable" seems like a working shortcut for a quick check.</p>
+      <p><strong>What it actually does:</strong> the percentile method reads its bounds off specific SORTED POSITIONS in the resampled statistics -- for a 95% interval, the 2.5th and 97.5th percentiles. With only 50 resamples, those percentiles land on roughly the 1st and 49th sorted values -- there is almost no data between the boundary and the edge of the whole distribution, so the reported bound is extremely sensitive to which exact 50 resamples happened to be drawn. This chapter's own lesson used 5000 resamples specifically "for a smoother percentile estimate," and the cited NIST source describes the standard range as "typically between 500 and 1000" -- 50 is an order of magnitude below even the low end of that range, not a reasonable quick-check floor.</p>
+      <p><strong>Why it matters:</strong> a bootstrap CI built from too few resamples can look clean while actually being unstable -- re-running it with a different random seed could produce a visibly different interval, which defeats the entire purpose of reporting a confidence interval as a stable, reproducible range.</p>
+      <p><strong>The fix:</strong> re-run the bootstrap with at least 500-1000 resamples (5000 if compute allows, as this chapter's own code did), and, as a sanity check, re-run it twice with different random seeds to confirm the interval doesn't move meaningfully between runs.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "overlapping CIs... is the standard way to tell there's no meaningful difference" is a well-documented statistical fallacy</span>
+      <p><strong>What it looks like it does:</strong> two separate ranges that visually overlap seem like an obvious sign the two numbers "could be the same."</p>
+      <p><strong>What it actually does:</strong> two individual (one-sample) confidence intervals overlapping does NOT reliably tell you whether the difference between the two groups is statistically significant -- these are two different questions answered by two different procedures. A DIRECT comparison of Prompt A and Prompt B (ideally paired on the same items, tracking each item's A-vs-B score rather than treating the two samples as independent) can find a real, significant difference even when their separate CIs overlap, and can also fail to find significance even when the CIs don't overlap. Eyeballing two separate intervals is not a substitute for a dedicated comparison test.</p>
+      <p><strong>Why it matters:</strong> shipping "whichever prompt is more convenient" on the strength of an overlap check can throw away a real, measurable quality difference between A and B that a proper comparison would have caught -- or falsely treat a difference as settled when it was never actually tested.</p>
+      <p><strong>The fix:</strong> don't conclude "no difference" from overlapping CIs alone. This chapter deliberately stops at describing the uncertainty in ONE measured number -- the actual head-to-head significance test for comparing two prompts or models (ideally paired on the same golden-set items) is Chapter 8's subject, and that is the right next step before shipping either prompt on the strength of "it doesn't matter."</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'Too few bootstrap resamples make percentile bounds unstable' or 'Overlapping CIs don't prove there's no real difference'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to Practice Bank</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

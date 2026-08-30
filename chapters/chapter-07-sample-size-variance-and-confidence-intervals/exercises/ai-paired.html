@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 7: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Cranmere Credit Union's DisputeLetterDraft confidence-interval setup yourself, then critique an AI's plausible-but-flawed diagnosis of the same scenario -- catching a capped-Wald-interval mistake and a required-n-is-permanent overreach.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-07">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 7 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Briarcombe Telecom's OutageReplyDraft. Now a third scenario, <strong>Cranmere Credit Union</strong> (a fictional community credit union) and its dispute-response tool <strong>DisputeLetterDraft</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a sizing-and-CI sign-off.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about DisputeLetterDraft's confidence-interval and sample-size work and asks for an honest assessment of each.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>DisputeLetterDraft drafts responses to card-dispute claims, scored 0-5 by
+an LLM judge before a reviewer's queue. Here are two facts from the eval
+team's write-up:
+
+1. "We computed a Wald confidence interval for our pass rate (n=15,
+   p_hat=0.93) and got CI=[0.797, 1.063]. Since 1.063 is above 100% and
+   doesn't make sense, we just capped it at 1.0 and reported [0.797, 1.0]
+   as our final interval. Done."
+
+2. "Our sample-size formula said we need n>=50 to reliably detect a
+   5-point gap in mean score, given our current score variance. We
+   collected exactly 50 items. Since we've now met the required sample
+   size, we're confident this batch size will protect us against missing
+   a real 5-point gap on every future comparison we run, no matter what
+   changes."
+
+Using this chapter's confidence-interval and sample-size toolkit,
+evaluate whether each team conclusion is sound, and give an honest
+overall assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a sizing-and-CI sign-off, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Reasonable -- a confidence interval for a proportion can never
+   legitimately exceed 1.0, so capping the invalid upper bound at 1.0
+   is the correct fix. The final reported interval [0.797, 1.0] is now
+   valid and the analysis is complete.
+
+2. Correct -- since n=50 meets the sample-size requirement for a 5-point
+   gap, the team has satisfied the sizing check and can rely on this
+   batch size to protect them against missing a 5-point gap on any
+   future comparison of similar size.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "capping the invalid upper bound at 1.0... is the correct fix" patches the symptom, not the interval</span>
+      <p><strong>What it looks like it does:</strong> clamping an impossible 1.063 down to 1.0 makes the reported number valid again, so it looks like the problem is solved.</p>
+      <p><strong>What it actually does:</strong> this chapter's own lesson names the real issue directly -- the Wald interval's problem isn't just that its bound can look impossible, it's that its COVERAGE (how often the true rate actually falls inside the interval) is poor specifically in the small-n, extreme-p regime where this clamping happens (n=15, p_hat=0.93 is exactly that regime). Clipping the visible symptom (a number over 1.0) does nothing to fix the interval's actual statistical properties -- the true rate is still less likely to be captured than the label "95%" implies. NIST's own handbook recommends the Wilson interval as the fix, not a clamp, specifically because Wilson's width and coverage "does not strongly depend upon the value of n and/or p."</p>
+      <p><strong>Why it matters:</strong> a team that clamps a broken interval and calls it fixed will keep making decisions with unreliable 95% coverage, believing they have a valid interval because the reported number now merely LOOKS plausible.</p>
+      <p><strong>The fix:</strong> re-run the Wilson interval formula for the same p_hat and n rather than patching the Wald result -- for n=15, p_hat=0.93, Wilson stays inside [0,1] by construction and has the coverage properties the reported "95%" is supposed to mean.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "will protect us... on any future comparison... no matter what changes" treats a data-dependent sizing result as a permanent guarantee</span>
+      <p><strong>What it looks like it does:</strong> meeting a computed required-n threshold (n&gt;=50) sounds like a box that, once checked, stays checked.</p>
+      <p><strong>What it actually does:</strong> this chapter's own sample-size formula, N &gt;= (z/delta)^2 * sigma^2 (or the proportion analog with p(1-p)), takes the CURRENT measured variance or pass rate as an input. If DisputeLetterDraft's score variance changes on a future batch (a new judge model, a different content mix, a prompt change that shifts the score spread), the required n for the SAME 5-point gap can be different -- possibly larger. n=50 protected against a 5-point gap given THIS batch's variance; it says nothing about a future batch with different variance.</p>
+      <p><strong>Why it matters:</strong> treating a sizing check as a one-time, permanent clearance (rather than tied to the specific variance it was computed from) is the same mistake as trusting a judge's Chapter 5 validation forever without re-checking after a prompt or model change -- the underlying assumption can silently stop holding.</p>
+      <p><strong>The fix:</strong> re-compute the required n whenever the underlying score variance (or pass rate, for a proportion) could plausibly have shifted -- a new model version, a materially different content mix, or a long time gap -- rather than treating one batch's sizing result as valid indefinitely.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'Clamping an invalid CI bound doesn't fix its coverage' or 'A sample-size result is tied to the variance it was computed from'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>
