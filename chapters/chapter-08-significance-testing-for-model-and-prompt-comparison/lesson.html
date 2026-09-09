@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Significance Testing for Model and Prompt Comparison — LLM Evaluation for Everyone</title>
+<meta name="description" content="A higher mean score is not the same claim as a real difference. This chapter builds the significance-testing toolkit -- paired vs. unpaired tests, permutation tests, McNemar's test for paired pass/fail outcomes, effect size, and multiple-comparisons correction -- to know whether Candidate B is actually better than Candidate A, closing Module 4 with real, executed stdlib-only Python.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-08">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../index.html">&larr; Back to all chapters</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 8</span>
+    <span class="badge-difficulty">Advanced</span>
+    <span class="reading-time">~40 min</span>
+  </div>
+
+  <h1>Significance Testing for Model and Prompt Comparison</h1>
+  <p class="lede">
+    Chapter 7 built the toolkit for describing the uncertainty in ONE
+    measured eval score. This chapter answers the question Chapter 7
+    deliberately left open: given TWO scores -- Prompt A vs. Prompt B,
+    Model X vs. Model Y -- is the difference between them real, or could it
+    plausibly be sampling noise? "B's mean score is higher" and "B is
+    actually better" are not the same claim, and the gap between them is
+    exactly where a lot of real eval teams ship the wrong prompt.
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hook">1. B scored higher. Nobody asked if that was real.</a>
+    <a href="#why-this-chapter">2. Why this chapter, and what it inherits from Chapter 7</a>
+    <a href="#mean-higher-not-better">3. Why "higher mean" isn't "actually better"</a>
+    <a href="#unpaired-pitfall">4. The unpaired trap: throwing away the pairing</a>
+    <a href="#paired-tests">5. The paired tests: permutation and the paired t-test</a>
+    <a href="#mcnemar">6. McNemar's test: the paired case for pass/fail</a>
+    <a href="#reveal">7. The reveal: significant at n=400, still practically tiny</a>
+    <a href="#multiple-comparisons">8. Testing many candidates: the multiple-comparisons trap</a>
+    <a href="#toolkit">9. A reusable significance-and-effect-size gate</a>
+    <a href="#walkthrough">10. Walkthrough: what Calderwood should do</a>
+    <a href="#thought-process">11. Evaluation Builder Thought Process</a>
+    <a href="#recap">12. Points to remember</a>
+  </nav>
+
+  <div class="hook" id="hook">
+    <p>
+      Calderwood Mutual Insurance is a fictional regional insurer. Its
+      <strong>ClaimDecisionDraft</strong> tool drafts the explanation letter
+      that accompanies a claim decision -- stating the policy basis and the
+      payout or denial reasoning -- and an LLM judge scores each draft 0-5
+      against a rubric before it reaches an adjuster's queue. Before
+      rolling out a candidate prompt, the eval team ran the SAME 30-item
+      golden set through both the current prompt (A) and the candidate (B),
+      using the exact judge and rubric Chapters 5-6 validated:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">hook_no_sig_test.py — run this session</span>
+      </div>
+      <pre><code>import math, random
+
+# Calderwood Mutual Insurance: ClaimDecisionDraft drafts claim-decision
+# explanation letters. The eval team ran the SAME 30-item golden set through
+# both the current prompt (A) and a candidate prompt (B), scored 0-5 by the
+# same LLM judge -- SIMULATED/fixed data, disclosed below, not a live Ollama
+# capture, mirroring Chapter 7's own data-sourcing choice.
+PROMPT_A_SCORES = [4,3,5,4,3,3,3,4,4,5,3,4,3,4,3,4,3,3,5,4,4,2,4,5,1,2,5,5,4,5]
+PROMPT_B_SCORES = [4,3,5,4,3,3,3,3,4,5,3,4,3,5,4,5,4,4,5,4,4,2,4,4,2,4,5,5,4,5]
+n = len(PROMPT_A_SCORES)
+
+mean_a = sum(PROMPT_A_SCORES) / n
+mean_b = sum(PROMPT_B_SCORES) / n
+
+SIG_TESTING_CHECKLIST = {
+    "same_items_scored_by_both_prompts": True,
+    "significance_test_run": False,
+    "effect_size_reported": False,
+    "multiple_comparisons_considered": False,
+}
+
+print(f"Calderwood ClaimDecisionDraft: n={n} golden-set items scored under BOTH prompts")
+print(f"Prompt A (current)   mean = {mean_a:.3f}")
+print(f"Prompt B (candidate) mean = {mean_b:.3f}")
+print(f"Observed difference (B - A) = {mean_b - mean_a:.3f}")
+print()
+print("Team's Slack message: \"B scores higher on average -- shipping B as the")
+print("new default prompt today.\"")
+print()
+print("Statistical process checklist:")
+for item, done in SIG_TESTING_CHECKLIST.items():
+    print(f"  - {item:&lt;36} {'done' if done else 'NOT DONE'}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Calderwood ClaimDecisionDraft: n=30 golden-set items scored under BOTH prompts
+Prompt A (current)   mean = 3.700
+Prompt B (candidate) mean = 3.900
+Observed difference (B - A) = 0.200
+
+Team's Slack message: "B scores higher on average -- shipping B as the
+new default prompt today."
+
+Statistical process checklist:
+  - same_items_scored_by_both_prompts    done
+  - significance_test_run                NOT DONE
+  - effect_size_reported                 NOT DONE
+  - multiple_comparisons_considered      NOT DONE</code></pre>
+    </div>
+    <p>
+      Nothing about the arithmetic is wrong -- 3.900 really is bigger than
+      3.700 on these 30 items. The problem is what came next: no test of
+      whether that 0.2-point gap was distinguishable from the noise a
+      second, equally valid 30-item sample would show. This chapter builds
+      the toolkit to answer that, and by the end, the honest answer for
+      Calderwood's own data will surprise the team that already shipped B.
+    </p>
+  </div>
+
+  <section id="why-this-chapter" class="subtopic">
+    <h2>Why This Chapter, and What It Inherits From Chapter 7</h2>
+    <p>
+      Chapter 7 built the statistics of a SINGLE measured score: variance,
+      standard error, a confidence interval for a mean, a confidence
+      interval for a pass rate, and a sample-size floor for detecting a
+      gap of a given size. It named, explicitly, the question it was NOT
+      answering: "whether a DIFFERENCE between two systems is
+      statistically significant... is Chapter 8's job." Chapter 7's own
+      practice-bank <code>ai-paired.html</code> (Sedgeport Harbor
+      Authority) went one step further and named the specific fallacy this
+      chapter exists to correct: "overlapping confidence intervals don't
+      prove there's no real difference" -- and pointed forward to this
+      exact chapter for the real answer.
+    </p>
+    <p>
+      This chapter also inherits Chapter 7's zero-dependency discipline
+      (Python's <code>math</code> and <code>random</code> only, every test
+      self-implemented rather than imported from <code>scipy.stats</code>)
+      and its "cross-check a formula-based result against a resampling
+      method" habit (Chapter 7 checked its t-based and bootstrap CIs
+      against each other; this chapter checks a paired t-test against a
+      paired permutation test the same way).
+    </p>
+  </section>
+
+  <section id="mean-higher-not-better" class="subtopic">
+    <h2>Why "Higher Mean" Isn't "Actually Better"</h2>
+    <p>
+      The most natural first move -- and still not the right one -- is to
+      reach for Chapter 7's own confidence-interval toolkit and build a
+      separate CI around each prompt's mean score, exactly as if A and B
+      were two unrelated measurements:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">naive_independent_ci.py — run this session</span>
+      </div>
+      <pre><code>def variance_and_se(scores):
+    """Recall from Chapter 7: sample variance (Bessel-corrected) and the
+    standard error of the MEAN."""
+    n = len(scores)
+    mean = sum(scores) / n
+    var = sum((x - mean) ** 2 for x in scores) / (n - 1)
+    std = math.sqrt(var)
+    se = std / math.sqrt(n)
+    return mean, var, std, se
+
+# Extends Chapter 7's own T_TABLE_95 with df=29 for this chapter's n=30 pairs
+T_TABLE_95 = {24: 2.064, 29: 2.045, 49: 2.010, 99: 1.984, 199: 1.972, 399: 1.966}
+
+_, _, _, se_a = variance_and_se(PROMPT_A_SCORES)
+_, _, _, se_b = variance_and_se(PROMPT_B_SCORES)
+t_crit = T_TABLE_95[n - 1]
+ci_a = (mean_a - t_crit * se_a, mean_a + t_crit * se_a)
+ci_b = (mean_b - t_crit * se_b, mean_b + t_crit * se_b)
+overlap = ci_a[0] &lt;= ci_b[1] and ci_b[0] &lt;= ci_a[1]
+
+print(f"Chapter 7-style 95% CI for Prompt A's mean: [{ci_a[0]:.3f}, {ci_a[1]:.3f}]")
+print(f"Chapter 7-style 95% CI for Prompt B's mean: [{ci_b[0]:.3f}, {ci_b[1]:.3f}]")
+print(f"Do the two intervals overlap? {overlap}")
+print()
+print("These intervals overlap substantially -- which does NOT prove there's no")
+print("real difference (Chapter 7's own practice bank named that exact fallacy).")
+print("But there's a deeper problem here specific to THIS data: A and B were")
+print("scored on the SAME 30 items, and treating them as two independent")
+print("samples throws away that pairing entirely -- each interval's width")
+print("reflects item-to-item variation that has nothing to do with the A-vs-B")
+print("question, since the same hard items pull both A and B down together.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Chapter 7-style 95% CI for Prompt A's mean: [3.318, 4.082]
+Chapter 7-style 95% CI for Prompt B's mean: [3.570, 4.230]
+Do the two intervals overlap? True
+
+These intervals overlap substantially -- which does NOT prove there's no
+real difference (Chapter 7's own practice bank named that exact fallacy).
+But there's a deeper problem here specific to THIS data: A and B were
+scored on the SAME 30 items, and treating them as two independent
+samples throws away that pairing entirely -- each interval's width
+reflects item-to-item variation that has nothing to do with the A-vs-B
+question, since the same hard items pull both A and B down together.</code></pre>
+    </div>
+    <p>
+      This is instructive in a way that goes past "the CIs overlap, so we
+      can't be sure": these two numbers were never independent
+      measurements in the first place. Item 7 contributed one score to
+      A's mean AND one score to B's mean; if item 7 is unusually hard,
+      both prompts score lower on it TOGETHER. A tool built for two
+      separate samples cannot use that shared structure -- and the fix
+      isn't a different CI, it's a different question.
+    </p>
+  </section>
+
+  <section id="unpaired-pitfall" class="subtopic">
+    <h2>The Unpaired Trap: Throwing Away the Pairing</h2>
+    <p>
+      The general-purpose tool for comparing two samples without
+      assuming a normal distribution is the permutation test: repeatedly
+      shuffle the pooled data and re-split it, building the null
+      distribution of the mean difference directly from the data itself.
+      Applied the naive way -- pooling all 60 scores and reshuffling them
+      as if A and B were two independent samples -- it is a real,
+      correctly-implemented statistical test. It is also the wrong tool
+      for this exact design:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">unpaired_permutation_test.py — run this session</span>
+      </div>
+      <pre><code>def mean_(xs):
+    return sum(xs) / len(xs)
+
+def permutation_test_unpaired(a, b, n_perms=10000, seed=None):
+    """Pooled-shuffle permutation test for two INDEPENDENT samples: repeatedly
+    shuffle all values together and re-split into two groups of the original
+    sizes, building the null distribution of the mean difference directly
+    from the data -- no normality assumption, unlike a t-test."""
+    rng = random.Random(seed)
+    observed = mean_(b) - mean_(a)
+    combined = list(a) + list(b)
+    na = len(a)
+    count = 0
+    for _ in range(n_perms):
+        rng.shuffle(combined)
+        pa = combined[:na]
+        pb = combined[na:]
+        stat = mean_(pb) - mean_(pa)
+        if abs(stat) &gt;= abs(observed) - 1e-12:
+            count += 1
+    return observed, count / n_perms
+
+obs_unpaired, p_unpaired = permutation_test_unpaired(
+    PROMPT_A_SCORES, PROMPT_B_SCORES, n_perms=10000, seed=2026
+)
+print(f"Unpaired permutation test (treats A and B as independent samples):")
+print(f"  observed mean difference = {obs_unpaired:.4f}")
+print(f"  p-value = {p_unpaired:.4f}  (10,000 pooled-shuffle resamples)")
+print()
+print("Not significant at alpha=0.05 -- and this test is actually the WRONG")
+print("tool for this data. It ignores that item 7 was scored by both A and B,")
+print("item 8 was scored by both, and so on -- it treats 60 independent draws")
+print("as the design, when the real design only has 30 independent units")
+print("(golden-set items), each contributing one paired observation.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Unpaired permutation test (treats A and B as independent samples):
+  observed mean difference = 0.2000
+  p-value = 0.5046  (10,000 pooled-shuffle resamples)
+
+Not significant at alpha=0.05 -- and this test is actually the WRONG
+tool for this data. It ignores that item 7 was scored by both A and B,
+item 8 was scored by both, and so on -- it treats 60 independent draws
+as the design, when the real design only has 30 independent units
+(golden-set items), each contributing one paired observation.</code></pre>
+    </div>
+    <p>
+      A p-value of 0.5046 sounds like strong evidence of no effect. It
+      isn't -- it's evidence that THIS TEST, applied to data it wasn't
+      designed for, has very little power to detect anything. The 30
+      independent units in this design are golden-set items, not
+      individual scores, and an unpaired test that pools 60 scores has
+      quietly (and wrongly) assumed 60 independent units instead.
+    </p>
+  </section>
+
+  <section id="paired-tests" class="subtopic">
+    <h2>The Paired Tests: Permutation and the Paired T-Test</h2>
+    <p>
+      The correct move is to stop comparing A's scores to B's scores and
+      start comparing each item's OWN difference (B minus A) to zero. This
+      uses the pairing directly, and NLP evaluation research is explicit
+      about it: "when comparing the performance of two algorithms that are
+      applied on the same dataset, one should use the paired version of
+      the statistical significance test (such as the matched-pair
+      t-test)."<sup><a href="#src-3">[3]</a></sup> Both a sign-flip
+      permutation test and a paired t-test use exactly this
+      idea:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">paired_test.py — run this session</span>
+      </div>
+      <pre><code>DIFFS = [b - a for a, b in zip(PROMPT_A_SCORES, PROMPT_B_SCORES)]
+
+def permutation_test_paired(diffs, n_perms=10000, seed=None):
+    """Sign-flip permutation test: the PAIRED analog of the pooled-shuffle
+    test above. Under the null hypothesis of no real difference, each item's
+    (B-A) difference is equally likely to have been positive or negative --
+    so randomly flipping signs many times builds the correct null
+    distribution for PAIRED data, using every item's own pairing."""
+    rng = random.Random(seed)
+    observed = mean_(diffs)
+    count = 0
+    for _ in range(n_perms):
+        flipped = [d * rng.choice((1, -1)) for d in diffs]
+        stat = mean_(flipped)
+        if abs(stat) &gt;= abs(observed) - 1e-12:
+            count += 1
+    return observed, count / n_perms
+
+def paired_t_test(diffs):
+    """Paired t-test: treat the per-item DIFFERENCES as the data and ask
+    whether their mean is significantly different from zero -- the standard
+    parametric tool NLP research recommends specifically "when comparing the
+    performance of two algorithms that are applied on the same
+    dataset."[2]"""
+    n = len(diffs)
+    mean_d, _, std_d, se_d = variance_and_se(diffs)
+    t_stat = mean_d / se_d if se_d &gt; 0 else 0.0
+    return mean_d, se_d, std_d, t_stat, n - 1
+
+obs_paired, p_paired = permutation_test_paired(DIFFS, n_perms=10000, seed=2026)
+mean_d, se_d, std_d, t_stat, df = paired_t_test(DIFFS)
+t_crit_paired = T_TABLE_95[df]
+
+print(f"Paired sign-flip permutation test: mean diff = {obs_paired:.4f}, "
+      f"p = {p_paired:.4f}")
+print(f"Paired t-test: mean diff = {mean_d:.4f}, se = {se_d:.4f}, "
+      f"t = {t_stat:.3f} (df={df}, critical value = {t_crit_paired})")
+print(f"  |t| &gt; critical value? {abs(t_stat) &gt; t_crit_paired}")
+print()
+print("Both paired tools agree with each other (as they should -- they're")
+print("using the same 30 item-level differences) AND both disagree with the")
+print("unpaired test's framing above: this IS the right tool for this exact")
+print("design, and it still says the 0.2-point gap is not distinguishable")
+print("from noise at n=30. B scoring higher on average was never wrong")
+print("arithmetic -- it just wasn't evidence yet.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Paired sign-flip permutation test: mean diff = 0.2000, p = 0.1420
+Paired t-test: mean diff = 0.2000, se = 0.1114, t = 1.795 (df=29, critical value = 2.045)
+  |t| &gt; critical value? False
+
+Both paired tools agree with each other (as they should -- they're
+using the same 30 item-level differences) AND both disagree with the
+unpaired test's framing above: this IS the right tool for this exact
+design, and it still says the 0.2-point gap is not distinguishable
+from noise at n=30. B scoring higher on average was never wrong
+arithmetic -- it just wasn't evidence yet.</code></pre>
+    </div>
+    <p>
+      This is the honest answer to the hook: Calderwood's team wasn't
+      lying or miscalculating when they reported B's higher mean. They
+      just stopped one step too early. Both the correct paired tools --
+      one parametric, one a distribution-free cross-check, agreeing with
+      each other -- say a 0.2-point gap on 30 items is not yet
+      distinguishable from noise.
+    </p>
+  </section>
+
+  <section id="mcnemar" class="subtopic">
+    <h2>McNemar's Test: The Paired Case for Pass/Fail</h2>
+    <p>
+      Continuous 0-5 scores aren't the only shape an eval comparison
+      takes -- pass/fail against a rubric bar is at least as common, and
+      the paired tool for that case is different again. NLP significance-
+      testing research recommends McNemar's test specifically for "paired
+      nominal observations (binary labels)," built from a 2x2 contingency
+      table of the two algorithms' agreement and disagreement on the SAME
+      items<sup><a href="#src-2">[2]</a></sup> -- not an independent-samples
+      proportion test like Chapter 7's Wilson interval, which compares one
+      proportion to a fixed bar, not two paired proportions to each other:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">mcnemar_test.py — run this session</span>
+      </div>
+      <pre><code>PASS_BAR = 4
+a_pass = [1 if s &gt;= PASS_BAR else 0 for s in PROMPT_A_SCORES]
+b_pass = [1 if s &gt;= PASS_BAR else 0 for s in PROMPT_B_SCORES]
+
+CHI2_CRIT_95_DF1 = 3.841  # standard chi-square critical value, df=1, alpha=0.05
+
+def mcnemar_test(a_pass, b_pass):
+    """McNemar's test: the paired analog for BINARY pass/fail outcomes on the
+    same items -- built from the DISCORDANT pairs only (items where A and B
+    disagreed), not the two pass rates directly. This is the tool NLP
+    research recommends for a 2x2 contingency table of paired binary
+    outcomes,[1][2] NOT an independent-samples proportion test (Chapter 7's
+    Wilson interval compares one proportion to a bar, not two paired
+    proportions to each other)."""
+    a_only = sum(1 for a, b in zip(a_pass, b_pass) if a == 1 and b == 0)  # A passed, B failed
+    b_only = sum(1 for a, b in zip(a_pass, b_pass) if a == 0 and b == 1)  # A failed, B passed
+    discordant = a_only + b_only
+    both_pass = sum(1 for a, b in zip(a_pass, b_pass) if a == 1 and b == 1)
+    both_fail = sum(1 for a, b in zip(a_pass, b_pass) if a == 0 and b == 0)
+    if discordant == 0:
+        return a_only, b_only, both_pass, both_fail, 0.0, False
+    stat = (a_only - b_only) ** 2 / discordant
+    return a_only, b_only, both_pass, both_fail, stat, stat &gt; CHI2_CRIT_95_DF1
+
+a_only, b_only, both_pass, both_fail, mcnemar_stat, mcnemar_sig = mcnemar_test(a_pass, b_pass)
+a_rate = mean_(a_pass)
+b_rate = mean_(b_pass)
+
+print(f"Pass bar: score &gt;= {PASS_BAR}")
+print(f"Prompt A pass rate = {a_rate:.3f}   Prompt B pass rate = {b_rate:.3f}")
+print(f"2x2 table: both pass={both_pass}, both fail={both_fail}, "
+      f"A-only pass={a_only}, B-only pass={b_only}")
+print(f"McNemar statistic = {mcnemar_stat:.3f}  (critical value, df=1, "
+      f"alpha=0.05: {CHI2_CRIT_95_DF1})")
+print(f"Significant? {mcnemar_sig}")
+print()
+print("B's pass rate LOOKS 10 points higher (70% vs 60%), but McNemar's test")
+print("looks only at where the two prompts actually disagreed on the SAME")
+print("items (5 discordant pairs total) -- and 5 disagreements is nowhere")
+print("near enough to distinguish a real shift from noise.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Pass bar: score &gt;= 4
+Prompt A pass rate = 0.600   Prompt B pass rate = 0.700
+2x2 table: both pass=17, both fail=8, A-only pass=1, B-only pass=4
+McNemar statistic = 1.800  (critical value, df=1, alpha=0.05: 3.841)
+Significant? False
+
+B's pass rate LOOKS 10 points higher (70% vs 60%), but McNemar's test
+looks only at where the two prompts actually disagreed on the SAME
+items (5 discordant pairs total) -- and 5 disagreements is nowhere
+near enough to distinguish a real shift from noise.</code></pre>
+    </div>
+    <p>
+      McNemar's test deliberately ignores the 25 items where A and B
+      agreed (both passed, or both failed) -- they carry no information
+      about which prompt is better, since they didn't move either way.
+      Only the 5 DISCORDANT items (where the two prompts disagreed) can
+      possibly tell you anything, and 5 is too few to separate a real
+      shift from chance.
+    </p>
+  </section>
+
+  <section id="reveal" class="subtopic">
+    <h2>The Reveal: Significant at n=400, Still Practically Tiny</h2>
+    <p>
+      A month later, still uneasy about walking away from a prompt that
+      "looked better," Calderwood grows the same comparison to a much
+      bigger golden set. This is simulated data again -- a fixed random
+      draw at an assumed small TRUE effect, disclosed exactly as Chapter 7
+      disclosed its own population-recheck reveal -- but it plays the role
+      a real production recheck would play, and it introduces the
+      distinction Sullivan and Feinn make precisely: "statistical
+      significance... depends upon both sample size and effect size,"
+      which is exactly why "with a sufficiently large sample, a
+      statistical test will almost always demonstrate a significant
+      difference" even when the real effect is
+      trivial.<sup><a href="#src-4">[4]</a></sup>
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">reveal_effect_size.py — run this session</span>
+      </div>
+      <pre><code>def cohens_dz(diffs):
+    """Cohen's d for PAIRED data (often written d_z): the mean difference
+    divided by the STANDARD DEVIATION OF THE DIFFERENCES -- an effect size
+    that doesn't grow just because n grew, unlike a p-value.[4]"""
+    mean_d, _, std_d, _ = variance_and_se(diffs)
+    return mean_d / std_d if std_d &gt; 0 else 0.0
+
+def effect_label(dz):
+    a = abs(dz)
+    if a &lt; 0.2: return "negligible"
+    if a &lt; 0.5: return "small"
+    if a &lt; 0.8: return "medium"
+    return "large"
+
+dz_pilot = cohens_dz(DIFFS)
+print(f"Pilot (n=30) Cohen's dz = {dz_pilot:.3f} ({effect_label(dz_pilot)}) -- "
+      f"consistent with the paired test above finding no significant difference")
+print()
+
+# A month later, still uneasy, Calderwood grows the SAME comparison to a much
+# bigger golden set (n=400 pairs) -- SIMULATED data again, a fixed random draw
+# at an assumed small TRUE effect, disclosed exactly as Chapter 7 disclosed its
+# own population-recheck reveal.
+random.seed(2024)
+n_big = 400
+A_big, B_big = [], []
+for i in range(n_big):
+    base = random.gauss(3.7, 0.9)
+    a = max(0, min(5, round(base + random.gauss(0, 0.5))))
+    b = max(0, min(5, round(base + 0.06 + random.gauss(0, 0.5))))
+    A_big.append(int(a)); B_big.append(int(b))
+
+diffs_big = [b - a for a, b in zip(A_big, B_big)]
+mean_d_big, se_d_big, std_d_big, t_big, df_big = paired_t_test(diffs_big)
+t_crit_big = T_TABLE_95[df_big if df_big in T_TABLE_95 else 399]
+_, p_perm_big = permutation_test_paired(diffs_big, n_perms=10000, seed=2026)
+dz_big = cohens_dz(diffs_big)
+
+print(f"Recheck (n={n_big} pairs): mean diff = {mean_d_big:.4f}, "
+      f"paired t = {t_big:.3f} (critical value {t_crit_big})")
+print(f"  paired permutation p-value = {p_perm_big:.4f}")
+print(f"  significant at alpha=0.05? {abs(t_big) &gt; t_crit_big and p_perm_big &lt; 0.05}")
+print(f"  Cohen's dz = {dz_big:.3f} ({effect_label(dz_big)})")
+print()
+print("At n=400 the SAME kind of tiny true effect finally clears significance --")
+print("both the paired t-test and the permutation test agree B is really, truly")
+print("higher than A, not noise. But Cohen's dz is still only 0.116: NEGLIGIBLE.")
+print("A statistically real difference and a practically meaningful one are two")
+print("separate questions, and growing the sample only answers the first one.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Pilot (n=30) Cohen's dz = 0.328 (small) -- consistent with the paired test above finding no significant difference
+
+Recheck (n=400 pairs): mean diff = 0.0925, paired t = 2.321 (critical value 1.966)
+  paired permutation p-value = 0.0259
+  significant at alpha=0.05? True
+  Cohen's dz = 0.116 (negligible)
+
+At n=400 the SAME kind of tiny true effect finally clears significance --
+both the paired t-test and the permutation test agree B is really, truly
+higher than A, not noise. But Cohen's dz is still only 0.116: NEGLIGIBLE.
+A statistically real difference and a practically meaningful one are two
+separate questions, and growing the sample only answers the first one.</code></pre>
+    </div>
+    <p>
+      Read this pair of results together, not separately: growing the
+      sample didn't create the effect, it revealed whether a small true
+      effect was there at all -- and it was, but Cohen's dz of 0.116 means
+      it's not one worth restructuring a prompt rollout around. A
+      "significant" result and a "meaningful" result are two different
+      claims, and this chapter's own toolkit can only answer the first one
+      by itself.
+    </p>
+  </section>
+
+  <section id="multiple-comparisons" class="subtopic">
+    <h2>Testing Many Candidates: The Multiple-Comparisons Trap</h2>
+    <p>
+      A different, equally common failure mode: instead of testing one
+      candidate prompt once, a team tests many variants against the same
+      fixed golden set and ships whichever one "won." NIST's own handbook
+      names the exact mechanism: "doing pairwise comparison procedures
+      over and over again for all possible pairs will not, in general,
+      work[, because] the overall significance level is not as specified
+      for a single pair comparison."<sup><a href="#src-1">[1]</a></sup>
+      This simulation makes the mechanism concrete: 20 candidate prompts,
+      EVERY ONE of them truly no better than the baseline by construction,
+      tested independently at the standard alpha=0.05:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">multiple_comparisons.py — run this session</span>
+      </div>
+      <pre><code>NUM_CANDIDATES = 20
+ALPHA = 0.05
+BONFERRONI_ALPHA = ALPHA / NUM_CANDIDATES
+
+def simulate_null_candidate(baseline, seed):
+    """A candidate prompt with NO true difference from baseline -- same
+    underlying quality, independent noise per item. Used to measure how
+    often naive testing produces a false positive by pure chance."""
+    rng = random.Random(seed)
+    cand = []
+    for base_score in baseline:
+        s = base_score + rng.gauss(0, 0.6)
+        cand.append(int(max(0, min(5, round(s)))))
+    return cand
+
+uncorrected_hits = []
+for i in range(NUM_CANDIDATES):
+    cand = simulate_null_candidate(PROMPT_A_SCORES, seed=99 + i * 7)
+    diffs_i = [c - a for a, c in zip(PROMPT_A_SCORES, cand)]
+    _, _, _, t_i, df_i = paired_t_test(diffs_i)
+    t_crit_i = T_TABLE_95[df_i]
+    if abs(t_i) &gt; t_crit_i:
+        uncorrected_hits.append((i + 1, round(mean_(diffs_i), 3), round(t_i, 3)))
+
+print(f"{NUM_CANDIDATES} candidate prompts tested against Prompt A, each with NO")
+print("true difference from A (null hypothesis true by construction in this")
+print("simulation) -- testing each independently at the uncorrected alpha=0.05:")
+print(f"  false positives found: {len(uncorrected_hits)} of {NUM_CANDIDATES}  {uncorrected_hits}")
+print()
+
+corrected_hits = []
+for i in range(NUM_CANDIDATES):
+    cand = simulate_null_candidate(PROMPT_A_SCORES, seed=99 + i * 7)
+    diffs_i = [c - a for a, c in zip(PROMPT_A_SCORES, cand)]
+    _, p_i = permutation_test_paired(diffs_i, n_perms=4000, seed=2026 + i)
+    if p_i &lt; BONFERRONI_ALPHA:
+        corrected_hits.append(i + 1)
+
+print(f"Bonferroni-corrected alpha = {ALPHA} / {NUM_CANDIDATES} = {BONFERRONI_ALPHA:.4f}")
+print(f"  false positives after correction: {len(corrected_hits)} of {NUM_CANDIDATES}")
+print()
+print("None of these 20 candidates was actually better -- every 'win' at the")
+print("uncorrected threshold was pure noise. Testing 20 things at alpha=0.05")
+print("each gives roughly a 1-in-20 chance of a false positive PER candidate,")
+print("which adds up fast across many candidates or many repeated checks")
+print("against the same fixed golden set -- exactly the p-hacking trap a team")
+print("falls into by testing many prompt variants and shipping whichever one")
+print("'won' this time.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>20 candidate prompts tested against Prompt A, each with NO
+true difference from A (null hypothesis true by construction in this
+simulation) -- testing each independently at the uncorrected alpha=0.05:
+  false positives found: 1 of 20  [(17, -0.267, -2.112)]
+
+Bonferroni-corrected alpha = 0.05 / 20 = 0.0025
+  false positives after correction: 0 of 20
+
+None of these 20 candidates was actually better -- every 'win' at the
+uncorrected threshold was pure noise. Testing 20 things at alpha=0.05
+each gives roughly a 1-in-20 chance of a false positive PER candidate,
+which adds up fast across many candidates or many repeated checks
+against the same fixed golden set -- exactly the p-hacking trap a team
+falls into by testing many prompt variants and shipping whichever one
+'won' this time.</code></pre>
+    </div>
+    <p>
+      One false "win" out of 20 genuinely null candidates is not a fluke
+      of this particular simulation -- it's the uncorrected alpha rate
+      doing exactly what it's defined to do, at scale. A Bonferroni
+      correction (divide alpha by the number of comparisons) is the
+      simplest fix; a held-out confirmation set that a "winning" candidate
+      must also clear before shipping is another. Either way, the fix has
+      to happen BEFORE the comparisons are run, not by explaining away
+      whichever candidate happened to clear the bar this time.
+    </p>
+  </section>
+
+  <section id="toolkit" class="subtopic">
+    <h2>A Reusable Significance-and-Effect-Size Gate</h2>
+    <p>
+      The standing artifact this chapter leaves behind bundles every piece
+      above into one function: a paired t-test, a paired-permutation
+      cross-check, Cohen's dz effect size, a Bonferroni-adjustable alpha
+      for when a comparison is one of several, and a verdict that refuses
+      to equate "statistically significant" with "ship it":
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">significance_report.py — run this session</span>
+      </div>
+      <pre><code>def significance_report(scores_a, scores_b, alpha=0.05, n_comparisons=1, seed=2026):
+    """One reusable report bundling this chapter's whole toolkit: the paired
+    t-test AND a paired-permutation cross-check (Chapter 7's own
+    "cross-check a formula-based result against a resampling method"
+    discipline), Cohen's dz effect size, a Bonferroni-adjusted alpha when
+    this comparison is one of several, and a verdict that refuses to equate
+    "statistically significant" with "ship it.\""""
+    diffs = [b - a for a, b in zip(scores_a, scores_b)]
+    n = len(diffs)
+    mean_d, se_d, std_d, t_stat, df = paired_t_test(diffs)
+    t_crit = T_TABLE_95.get(df, 1.96)
+    corrected_alpha = alpha / n_comparisons
+    _, p_perm = permutation_test_paired(diffs, n_perms=10000, seed=seed)
+    dz = cohens_dz(diffs)
+    label = effect_label(dz)
+
+    t_significant = abs(t_stat) &gt; t_crit
+    perm_significant = p_perm &lt; corrected_alpha
+    both_significant = t_significant and perm_significant
+
+    if not both_significant:
+        verdict = "HOLD -- difference not distinguishable from noise at this sample size"
+    elif label in ("negligible", "small"):
+        verdict = f"HOLD -- statistically significant but effect size is {label}; confirm practical value before shipping"
+    else:
+        verdict = f"SHIP -- significant AND {label} effect size"
+
+    return {
+        "n": n, "mean_diff": round(mean_d, 4),
+        "paired_t": round(t_stat, 3), "t_crit": t_crit, "t_significant": t_significant,
+        "permutation_p": round(p_perm, 4), "alpha_used": round(corrected_alpha, 5),
+        "perm_significant": perm_significant,
+        "cohens_dz": round(dz, 3), "effect_size_label": label,
+        "verdict": verdict,
+    }
+
+print("Calderwood's original n=30 pilot comparison:")
+report_pilot = significance_report(PROMPT_A_SCORES, PROMPT_B_SCORES)
+for k, v in report_pilot.items():
+    print(f"  {k:&lt;18} {v}")
+
+print()
+print("The n=400 recheck comparison:")
+report_recheck = significance_report(A_big, B_big)
+for k, v in report_recheck.items():
+    print(f"  {k:&lt;18} {v}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Calderwood's original n=30 pilot comparison:
+  n                  30
+  mean_diff          0.2
+  paired_t           1.795
+  t_crit             2.045
+  t_significant      False
+  permutation_p      0.142
+  alpha_used         0.05
+  perm_significant   False
+  cohens_dz          0.328
+  effect_size_label  small
+  verdict            HOLD -- difference not distinguishable from noise at this sample size
+
+The n=400 recheck comparison:
+  n                  400
+  mean_diff          0.0925
+  paired_t           2.321
+  t_crit             1.966
+  t_significant      True
+  permutation_p      0.0259
+  alpha_used         0.05
+  perm_significant   True
+  cohens_dz          0.116
+  effect_size_label  negligible
+  verdict            HOLD -- statistically significant but effect size is negligible; confirm practical value before shipping</code></pre>
+    </div>
+    <p>
+      Read both verdicts the way this course reads every gate: neither one
+      says "B is bad." The pilot's HOLD says the sample can't yet tell A
+      and B apart; the recheck's HOLD says it finally can, and the honest
+      answer is "yes, but barely, and not enough to matter on its own."
+      Both are more useful to a real team than the one-line Slack message
+      the hook opened with.
+    </p>
+  </section>
+
+  <section id="walkthrough" class="subtopic">
+    <h2>Walkthrough: What Calderwood Should Do</h2>
+    <figure class="diagram-figure">
+      <pre><code>  QUESTION                          TOOL                    THIS CHAPTER'S NUMBER
+  ---------------------------------  ----------------------  ---------------------------
+  Does a higher mean alone mean      Compare two Ch.7-style  CIs overlap; but this is
+  B is really better?                CIs (naive framing)     the wrong tool for paired data
+
+  What if we treat A and B as        Unpaired permutation    p=0.5046 -- underpowered,
+  two independent samples?           test (wrong tool here)  wrong unit of analysis
+
+  What's the RIGHT test for the      Paired permutation +    p=0.142, t=1.795 (crit 2.045)
+  same-items design Calderwood       paired t-test            -- HOLD, not significant
+  actually has?
+
+  What about pass/fail instead       McNemar's test           stat=1.800 (crit 3.841)
+  of continuous scores?              (paired, binary)          -- HOLD, not significant
+
+  Does a bigger sample settle it?    Recheck at n=400          Significant (t=2.321) but
+                                                                Cohen's dz=0.116: negligible
+
+  What if 20 prompts get tested      Bonferroni correction    1/20 false positive at raw
+  against the same golden set?       (multiple comparisons)   alpha=0.05; 0/20 corrected
+
+  Calderwood shipped Prompt B on a single higher mean, with no significance
+  test, no effect size, and no plan for what happens when more candidates
+  get tested later. Every tool above says the same thing: not yet.</code></pre>
+      <figcaption>Every tool this chapter built, and the exact number it
+      produced on Calderwood's own comparison.</figcaption>
+    </figure>
+  </section>
+
+  <section id="thought-process" class="subtopic">
+    <h2>Evaluation Builder Thought Process</h2>
+    <div class="thinking-box">
+      <p><strong>Problem:</strong> Calderwood's eval team computed two real,
+      correctly-arithmetic'd means from the same 30-item golden set,
+      scored under Prompt A and Prompt B, and shipped B because 3.900 is
+      bigger than 3.700 -- with no test of whether that gap was
+      distinguishable from sampling noise.</p>
+      <p><strong>Assumption being made:</strong> that a higher point
+      estimate IS a real difference, rather than one of many possible
+      outcomes under "no real difference at all." The 0.2-point gap was
+      never wrong arithmetic -- it just wasn't evidence yet, exactly the
+      way Chapter 7's 88% pass rate wasn't a lie, just an incomplete
+      report.</p>
+      <p><strong>What actually distinguishes a defensible comparison:</strong>
+      using the design's own pairing (a paired test, not an independent-
+      samples test, since the same golden set scored both candidates),
+      cross-checking a formula-based result against a resampling method,
+      reporting effect size alongside significance, and correcting for how
+      many comparisons were actually run before trusting any one "win."</p>
+      <p><strong>Why the n=400 recheck matters:</strong> it shows the
+      original null result wasn't proof B and A are identical -- there was
+      a real, tiny, true effect the 30-item pilot simply couldn't detect.
+      Growing the sample resolved the STATISTICAL question honestly. It
+      did not, on its own, resolve the PRACTICAL one -- that took a
+      separate effect-size check.</p>
+      <p><strong>Working definition to carry forward:</strong> a defensible
+      "B is better" claim needs a test that matches the actual design
+      (paired, when the same items were scored twice), a p-value compared
+      against an alpha that accounts for every comparison actually run,
+      and an effect size big enough to justify the decision -- not just a
+      p-value under 0.05.</p>
+    </div>
+  </section>
+
+  <section id="recap" class="subtopic">
+    <div class="points-to-remember">
+      <h2>Points To Remember</h2>
+      <ul>
+        <li>A higher mean score is a point estimate, not proof of a real
+        difference. Whether it's real is a separate question this
+        chapter's significance tests answer -- Chapter 7's confidence
+        intervals alone do not.</li>
+        <li>When the SAME golden-set items are scored under both
+        candidates (the normal case for a prompt or model comparison), use
+        a PAIRED test -- a paired t-test or a sign-flip permutation test on
+        the per-item differences -- not an independent-samples test, which
+        throws away the pairing and loses real statistical power.</li>
+        <li>For binary pass/fail outcomes scored on the same items,
+        McNemar's test is the paired analog: it uses only the discordant
+        pairs (where the two candidates disagreed), not the two pass
+        rates independently.</li>
+        <li>Statistical significance and practical significance are
+        different claims. Calderwood's n=400 recheck found a real,
+        statistically significant effect (p&lt;0.05) with a negligible
+        Cohen's dz of 0.116 -- both facts are true at once, and only one
+        of them should drive a shipping decision.</li>
+        <li>Testing many candidates against the same fixed golden set (or
+        re-checking the same comparison repeatedly) inflates the
+        false-positive rate. This chapter's own simulation found 1 false
+        "win" out of 20 genuinely null candidates at an uncorrected
+        alpha=0.05 -- a Bonferroni correction or a held-out confirmation
+        set are both real, concrete guards against it.</li>
+        <li>A reusable significance report should bundle a paired test, a
+        resampling cross-check, an effect size, and a multiple-comparisons-
+        aware alpha into one verdict -- "significant" alone is not a
+        shipping decision.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="subtopic" aria-labelledby="ollama-disclosure">
+    <h2 id="ollama-disclosure">A Note on This Chapter's Data</h2>
+    <p>
+      Per this course's standing honesty discipline: every number in this
+      chapter comes from fixed or simulated data, disclosed as such, not
+      from a live Ollama capture. This chapter's subject -- whether a
+      difference between two measured scores is real -- does not require
+      a live model call to teach honestly: the sampling-noise argument
+      behind a significance test is exactly as real on realistic simulated
+      paired judge scores as on live ones, for the same reason Chapter 7
+      gave for its own choice. Ollama was checked fresh this session
+      (<code>curl http://localhost:11434/api/tags</code> confirmed
+      <code>llama3.2:latest</code> installed and the server reachable)
+      before making a fresh judgment call not to spend a live capture on
+      it, consistent with this course's practice of never assuming a prior
+      chapter's Ollama decision generalizes. Every code block above was
+      actually executed this session with Python's standard library only
+      (<code>math</code> and <code>random</code>, no
+      <code>scipy.stats</code> or other third-party statistics package),
+      and every number in this lesson's text and output blocks is copied
+      byte-for-byte from that real execution -- including the specific
+      seeds (<code>seed=2026</code> for every permutation test,
+      <code>random.seed(2024)</code> for the n=400 recheck data, and fixed
+      per-candidate seeds for the multiple-comparisons simulation) so any
+      reader can reproduce every number exactly. See
+      <code>quality-audits/chapter-08-audit.md</code> for the full decision
+      record.
+    </p>
+  </section>
+
+  <section class="subtopic" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Sources</h2>
+    <p>Every claim above attributed to an external source was fetched and read live this session, not recalled from training data:</p>
+    <ol>
+      <li id="src-1">NIST/SEMATECH, <em>e-Handbook of Statistical
+      Methods</em>, Section 7.4.7, <em>"How can we make multiple
+      comparisons?"</em> —
+      <a href="https://www.itl.nist.gov/div898/handbook/prc/section4/prc47.htm" target="_blank" rel="noopener">itl.nist.gov/div898/handbook/prc/section4/prc47.htm</a>.
+      States that "doing pairwise comparison procedures over and over again
+      for all possible pairs will not, in general, work[, because] the
+      overall significance level is not as specified for a single pair
+      comparison," and discusses the Bonferroni correction by name — the
+      direct source for this chapter's multiple-comparisons section. No
+      redirect encountered.</li>
+      <li id="src-2">Dror, Baumer, Shlomov, and Reichart, <em>"The
+      Hitchhiker's Guide to Testing Statistical Significance in Natural
+      Language Processing"</em> (ACL 2018) —
+      <a href="https://aclanthology.org/P18-1128/" target="_blank" rel="noopener">aclanthology.org/P18-1128</a>.
+      Describes McNemar's test as designed "for paired nominal observations
+      (binary labels)," applied to "a 2x2 contingency table[] which
+      tabulates the outcomes of two algorithms on a sample of n examples,"
+      and separately describes the sign-flip/permutation and paired-
+      bootstrap tests this chapter self-implements for paired continuous
+      scores — the direct source for this chapter's McNemar's-test and
+      paired-permutation sections. No redirect encountered.</li>
+      <li id="src-3">Dror and Reichart, <em>"Appendix — Recommended
+      Statistical Significance Tests for NLP Tasks"</em> —
+      <a href="https://arxiv.org/abs/1809.01448" target="_blank" rel="noopener">arxiv.org/abs/1809.01448</a>.
+      States plainly that "when comparing the performance of two algorithms
+      that are applied on the same dataset, one should use the paired
+      version of the statistical significance test (such as the
+      matched-pair t-test)" — the direct source for this chapter's central
+      paired-vs-unpaired argument. No redirect encountered.</li>
+      <li id="src-4">Sullivan and Feinn, <em>"Using Effect Size — or Why
+      the P Value Is Not Enough"</em>, Journal of Graduate Medical
+      Education (2012) —
+      <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3444174/" target="_blank" rel="noopener">pmc.ncbi.nlm.nih.gov/articles/PMC3444174</a>
+      (accessed via a 301 redirect from
+      <code>ncbi.nlm.nih.gov/pmc/articles/PMC3444174/</code> to the current
+      <code>pmc.ncbi.nlm.nih.gov</code> host — disclosed, not silently
+      followed). States that "statistical significance... depends upon
+      both sample size and effect size" and that "with a sufficiently
+      large sample, a statistical test will almost always demonstrate a
+      significant difference" even for a trivial true effect — the direct
+      source for this chapter's statistical-vs-practical-significance
+      reveal section.</li>
+    </ol>
+  </section>
+
+  <div class="what-is">
+    <span class="label">Interview questions (4 levels)</span>
+    Practice explaining this framework out loud — see
+    <a href="interview-questions.html">Chapter 8 interview questions</a>,
+    covering beginner through architect level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Chapters</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

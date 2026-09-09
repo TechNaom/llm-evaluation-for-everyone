@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Significance Testing for Model and Prompt Comparison Quiz — LLM Evaluation for Everyone</title>
+<meta name="description" content="Interactive quiz for Significance Testing for Model and Prompt Comparison.">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-08" data-chapter-id="chapter-08">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="lesson.html">&larr; Back to the lesson</a></p>
+
+  <span class="chapter-badge">Chapter 8 Quiz</span>
+  <h1>Significance Testing for Model and Prompt Comparison</h1>
+  <p>Fill in each blank, then check your answers. A perfect score marks this chapter complete.</p>
+
+  <div class="quiz-progress-wrap" aria-hidden="true">
+    <div class="quiz-progress-fill" id="quiz-progress-fill"></div>
+  </div>
+
+  <form onsubmit="return false;">
+
+    <div class="quiz-question">
+      <label for="q1"><span class="q-num">1</span> When the SAME golden-set items are scored under both candidates, the correct test is a ______ test, not an independent-samples test.</label>
+      <div class="fib-row">
+        <input type="text" id="q1" class="fib-blank" data-answers="paired,matched-pair,matched pair" aria-label="Answer for question 1">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q2"><span class="q-num">2</span> Calderwood's 30-item pilot found Prompt B's mean (3.900) higher than Prompt A's (3.700), a gap of ______ points.</label>
+      <div class="fib-row">
+        <input type="text" id="q2" class="fib-blank" data-answers="0.2,0.20,.2" aria-label="Answer for question 2">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q3"><span class="q-num">3</span> The paired t-test on Calderwood's 30 items produced t=1.795, below the critical value of ______, so the result was NOT significant.</label>
+      <div class="fib-row">
+        <input type="text" id="q3" class="fib-blank" data-answers="2.045" aria-label="Answer for question 3">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q4"><span class="q-num">4</span> For paired BINARY pass/fail outcomes on the same items, the right paired test is ______'s test, built from the discordant pairs only.</label>
+      <div class="fib-row">
+        <input type="text" id="q4" class="fib-blank" data-answers="mcnemar,mcnemar's" aria-label="Answer for question 4">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q5"><span class="q-num">5</span> At the n=400 recheck, the difference became statistically significant, but Cohen's dz was only ______, labeled negligible.</label>
+      <div class="fib-row">
+        <input type="text" id="q5" class="fib-blank" data-answers="0.116,.116" aria-label="Answer for question 5">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q6"><span class="q-num">6</span> Testing 20 genuinely null candidate prompts at an uncorrected alpha=0.05 produced ______ false positive(s) in this chapter's own simulation.</label>
+      <div class="fib-row">
+        <input type="text" id="q6" class="fib-blank" data-answers="1,one" aria-label="Answer for question 6">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q7"><span class="q-num">7</span> The simplest fix for testing many candidates against the same fixed golden set is a ______ correction: divide alpha by the number of comparisons.</label>
+      <div class="fib-row">
+        <input type="text" id="q7" class="fib-blank" data-answers="bonferroni" aria-label="Answer for question 7">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div class="quiz-question">
+      <label for="q8"><span class="q-num">8</span> A statistically significant result with a tiny effect size and a non-significant result with a real point-estimate gap both teach the same lesson: significance and ______ significance are different claims.</label>
+      <div class="fib-row">
+        <input type="text" id="q8" class="fib-blank" data-answers="practical" aria-label="Answer for question 8">
+        <button type="button" class="check-btn">Check</button>
+        <span class="fib-feedback" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="check-all-wrap">
+      <button type="button" id="check-all-btn" class="check-btn">Check All Answers</button>
+      <span id="quiz-score"></span>
+    </div>
+
+    <div class="quiz-celebration" id="quiz-celebration" aria-live="polite">
+      Perfect score. Chapter complete.
+    </div>
+  </form>
+
+  <div class="chapter-nav">
+    <a href="lesson.html">&larr; Back to Lesson</a>
+    <a href="exercises/index.html">Exercises &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../assets/quiz-engine.js"></script>
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

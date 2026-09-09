@@ -385,67 +385,52 @@ continuing, not redone.
   wherever its subject sits close to theirs — Chapter 1 modeled this
   directly in its "Why This Course Exists" section.
 
-## Current task: Chapter 8
+## Last completed: Chapter 8 (closes Module 4)
 
-**Build Chapter 8 — "Significance Testing for Model and Prompt
-Comparison" — closing Module 4 (Statistical Rigor for Evaluation).**
+**Chapter 8 — "Significance Testing for Model and Prompt Comparison" —
+is built, validated, registered, audited, and committed.** It answered
+the question Chapter 7 left open: given two measured eval scores (Prompt A
+vs. B, Model X vs. Y), is the difference statistically significant or
+plausibly sampling noise? It teaches paired-vs-unpaired comparison design,
+a paired permutation test and paired t-test for two mean scores, McNemar's
+test for two paired pass rates, what a p-value does and does not mean,
+statistical vs. practical significance, and the multiple-comparisons/
+p-hacking trap with a named guard — all self-implemented in stdlib
+(`math`/`random`, no `scipy.stats`) on disclosed fixed-seed simulated
+paired data. No live Ollama call (deliberate, disclosed choice, same
+reasoning Chapter 7 used). Registration updated
+(`assets/chapters-data.js` path, `index.html` hero "8 of 13 chapters /
+4 of 6 modules", `docs/curriculum/index.html` Ch. 8 "Live" + Module 4
+"Complete"); `scripts/local_check.sh` clean; exercises 25/25, practice
+8/8. Full record in `quality-audits/chapter-08-audit.md`, which extends
+the running fictional-org exclusion list to **96 orgs across Chapters
+1-8**. **The L3 Independent project was deliberately deferred** —
+`chapter-08/project/` is intentionally empty; it is now unblocked (see
+below).
 
-Full detail is in `PROJECT_STATE.md`'s "Next Recommended Task" section;
-summarized here:
+## Current task: pick up the next unit
 
-- **Answers the question Chapter 7 deliberately left open**: given two
-  measured eval scores (Prompt A vs. B, Model X vs. Y), is the
-  difference statistically significant or plausible sampling noise?
-  Chapter 7 built the toolkit for describing uncertainty in ONE score
-  (variance, CIs, sample sizing, bootstrap CIs); Chapter 8 owns comparing
-  TWO. Its own practice bank's `ai-paired.html` (Sedgeport Harbor
-  Authority) explicitly named "overlapping CIs don't prove there's no
-  real difference" as a fallacy and pointed forward to this chapter.
-- **Concrete scope**: paired vs. unpaired comparison design (paired —
-  same golden-set items scored under both candidates — is the right
-  default and has more power); a paired t-test (or bootstrap paired
-  comparison) for two mean scores; McNemar's test (not an
-  independent-samples test) for two paired pass rates; what a p-value
-  does and does not mean; statistical vs. practical significance; and
-  the multiple-comparisons/p-hacking trap when testing many prompt
-  variants against one fixed eval set, with at least one named guard
-  (held-out confirmation set, or a correction like Bonferroni).
-- **Self-implement everything in stdlib** (`math`/`random`, no
-  `scipy.stats`), matching this course's zero-dependency convention from
-  Chapters 2-7 — the paired t-test and McNemar's test should be
-  self-implemented the way Chapter 7 self-implemented Wilson and the
-  bootstrap.
-- **Live Ollama not strictly load-bearing** — same reasoning Chapter 7
-  used (disclosed, fixed-seed simulated paired data teaches this
-  correctly); make a fresh judgment call rather than treating Chapter
-  7's choice as binding.
-- **This chapter closes Module 4** — once shipped, update
-  `docs/curriculum/index.html`'s Module 4 feature card from "In
-  Progress" to "Complete," and unlocks the L3 Independent project per
-  the curriculum map's own ladder (decide and document in Chapter 8's
-  own audit whether the L3 project ships in the same session).
-- Build the same file structure Chapters 1-7 used:
-  `chapters/chapter-08-significance-testing-for-model-and-prompt-comparison/`
-  needs `lesson.html`, `quiz.html`, `interview-questions.md`+`.html`,
-  `practice/` and `exercises/` (each: `README.md`, `starter.py`,
-  `solution.py`, `index.html`, `ai-paired.html`), plus `project/` if the
-  L3 timing decision says it ships now.
-- Update registration in the same session: `assets/chapters-data.js`
-  (Chapter 8's `path`), root `index.html` (hero-stats "8 of 13"),
-  `docs/curriculum/index.html` (Chapter 8's card "Live", Module 4's
-  feature card "Complete").
-- Extend the fictional-org exclusion list in
-  `quality-audits/chapter-07-audit.md` (84 orgs across Chapters 1-7) —
-  do not reuse Emberdale, Briarcombe, Cranmere, or any of Chapter 7's 8
-  practice-bank orgs or Sedgeport.
-- Run `scripts/local_check.sh` clean before committing.
+See `PROJECT_STATE.md`'s "Next Recommended Task" section for full detail.
+Two candidates, in priority order:
 
-## Next task after that
+- **Option A (recommended): build the L3 Independent project** — "a
+  statistically rigorous comparison of two prompt/model candidates across
+  multiple task types," which Chapter 8 has now unlocked (it composes
+  Chapter 7's sample-size + CI half with Chapter 8's significance-testing
+  half). Deferred out of Chapter 8's own build so it can be a focused,
+  multi-task-type deliverable. Decide where it lands and document it.
+- **Option B: build Chapter 9, "Evaluating Classification and
+  Extraction," opening Module 5 (Evaluation by Task Type)** — precision,
+  recall, F1, confusion matrices, calibration curves, threshold
+  selection. Same build conventions as Ch. 1-8. Live Ollama becomes more
+  genuinely load-bearing for a task-type chapter — make a fresh judgment
+  call and check it fresh.
 
-Chapter 9, "Evaluating Classification and Extraction," opening Module 5
-(Evaluation by Task Type) — not started, no detail worked out yet. Do
-not build ahead of Chapter 8.
-
+Whichever is chosen: do NOT reuse any of the 96 excluded fictional orgs
+(`quality-audits/chapter-08-audit.md`); grep every sibling
+`*-for-everyone` repo before finalizing any new org name. Run
+`scripts/local_check.sh` clean before committing. Use a Sonnet background
+agent (not Opus) per the user's standing quota guidance.
 ## Important architectural decisions (see PROJECT_STATE.md for full detail)
 
 1. Model/API policy: `openai` Python package pointed at Ollama's local

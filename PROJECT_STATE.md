@@ -968,99 +968,73 @@ product).
   progress, not complete), and `scripts/local_check.sh` was re-run clean
   before this file was updated for handoff to Chapter 8.
 
+## Chapter 8 — COMPLETE (closes Module 4)
+
+Chapter 8 ("Significance Testing for Model and Prompt Comparison") is
+built, validated, registered, audited, and committed. All chapter files
+exist and are real content: `lesson.html` (8 code-window blocks, 17 total
+`<pre><code>` — matching the Ch. 1-7 density bar), `quiz.html`,
+`interview-questions.md`+`.html`, `exercises/` and `practice/` (each with
+`README.md`, `starter.py`, `solution.py`, `index.html`, `ai-paired.html`).
+The chapter self-implements the paired permutation test, paired t-test,
+and McNemar's test with Python stdlib only (`math`/`random`, no
+`scipy.stats`), on disclosed fixed-seed simulated paired score data — no
+live Ollama capture, by deliberate choice, disclosed in-lesson and in
+`quality-audits/chapter-08-audit.md`. Registration updated:
+`assets/chapters-data.js` (Ch. 8 now has a `path`, so it renders live),
+`index.html` hero ("8 of 13 chapters live", "4 of 6 modules complete"),
+`docs/curriculum/index.html` (Ch. 8 card "Live", Module 4 feature card
+"Complete"). `scripts/local_check.sh` passes clean; exercises `solution.py`
+scores 25/25, practice `solution.py` 8/8, both starters fail cleanly.
+Fictional-org check found zero collisions across all sibling repos and
+Chapters 1-7 for the 12 new orgs (Calderwood, Brackfield, Loxbury,
+Fairwick, Amberfield, Duskfield, Cresthill, Fallowmere, Hartsbrook,
+Winterbrook, Dunridge, Pallisworth). **Project-timing decision (recorded
+in the Ch. 8 audit): the L3 Independent project is DEFERRED to a dedicated
+follow-up session; `chapters/chapter-08-.../project/` is intentionally
+empty (`.gitkeep` only). The L3 project is now fully unblocked.**
+
+**Local-only**: still no remote/push until a human explicitly authorizes it.
+
 ## Next Recommended Task
 
-**Build Chapter 8 — "Significance Testing for Model and Prompt
-Comparison" — closing Module 4 (Statistical Rigor for Evaluation).**
+Two candidate next units, in priority order:
 
-- **Module 4's second half: "is this measured difference real?"**
-  Chapter 7 built the toolkit for describing the uncertainty in ONE
-  measured eval score (variance, standard error, confidence intervals for
-  a mean and a proportion, sample-size/minimum-detectable-effect sizing,
-  bootstrap CIs). Chapter 8 answers the next question: given two scores —
-  Prompt A vs. Prompt B, Model X vs. Model Y — is the difference between
-  them statistically significant, or could it plausibly be sampling
-  noise? This is the question Chapter 7's own practice-bank `ai-paired.html`
-  (Sedgeport Harbor Authority) deliberately left open, naming "overlapping
-  CIs don't prove there's no real difference" as a fallacy and pointing
-  forward to this exact chapter for the real answer.
-- **Concrete scope for Ch. 8**: paired vs. unpaired comparison (paired —
-  same golden-set items scored under both candidates — is almost always
-  the right design for a prompt/model comparison and has more statistical
-  power; explain why); a paired t-test (or a bootstrap-based paired
-  comparison) for comparing two mean scores on the SAME items; a test for
-  comparing two proportions/pass rates (e.g. McNemar's test for paired
-  binary outcomes, since the same golden-set items are scored under both
-  candidates — NOT an independent-samples test, which would be the wrong
-  tool here and worth naming explicitly as a common mistake); p-values and
-  what they do and do not mean (a well-known source of overclaiming —
-  handle this section with the same precision Chapter 7 gave confidence
-  intervals); statistical vs. practical significance (a tiny, real,
-  p<0.05 difference that doesn't matter for the product decision); and
-  the multiple-comparisons/p-hacking trap — testing many prompt variants
-  against a fixed eval set and cherry-picking the one that "wins" inflates
-  the false-positive rate, and the chapter should name at least one
-  concrete guard (e.g. a held-out confirmation set, or a Bonferroni-style
-  correction) against it. Bootstrap hypothesis testing (resampling the
-  PAIRED DIFFERENCES, not each candidate separately) is a natural, honest
-  bridge from Chapter 7's own bootstrap section and worth using as the
-  chapter's "practical tool when a formula-based test's assumptions don't
-  clearly hold," mirroring Chapter 7's own bootstrap-CI framing exactly.
-  Teach with real executed code (Python stdlib only — `math`/`random`,
-  no `scipy.stats` — matching this course's established zero-dependency
-  convention from Chapters 2-7; self-implement the paired t-test and
-  McNemar's test the same way Chapter 7 self-implemented Wilson and the
-  bootstrap), matching the 8+ code-window density bar of Ch. 1-7.
-- **Hook**: a fresh fictional org (checked against the exclusion list
-  below) whose team runs Prompt A against Prompt B on the same golden
-  set, sees a small point-estimate difference, and either (a) ships B
-  because its mean score is numerically higher with no significance
-  check, or (b) tests many prompt variants and picks whichever one
-  "won" against the fixed eval set without correcting for the number of
-  comparisons made — either failure mode sets up the chapter well. Do
-  NOT reuse Emberdale Logistics Group, Briarcombe Telecom, Cranmere
-  Credit Union, or any of Chapter 7's 8 practice-bank orgs (Wrenholt,
-  Rookwood, Bellcastle, Graymoor, Pennlevue, Fennwick, Larkmoor,
-  Marrowdale) or Sedgeport Harbor Authority.
-- **Live Ollama**: not strictly load-bearing here either, for the same
-  reason Chapter 7 gave — this is statistics on eval outputs, teachable
-  correctly on disclosed, fixed-seed simulated paired score data. If a
-  real capture is attempted, check Ollama fresh first
-  (`curl .../api/tags` then a `curl -m 170` smoke test), run any
-  load-bearing capture in the BACKGROUND while continuing other work, and
-  disclose honestly either way — do not treat Chapter 7's choice not to
-  use Ollama as a binding precedent; make a fresh judgment call.
-- **Project ladder**: per `docs/curriculum/CURRICULUM_MAP.md`, the L3
-  Independent project ("a statistically rigorous comparison of two
-  prompt/model candidates across multiple task types") ships AFTER
-  Chapter 8 — this is the chapter that finally unlocks it, since it
-  needs the significance-testing half alongside Chapter 7's sample-size
-  and confidence-interval half. Confirm whether the L3 project should
-  ship WITH Chapter 8 itself or in a later session, and state the
-  decision explicitly in the Ch. 8 audit either way, as every chapter's
-  audit has done for its own project-timing question.
-- **Structure to build, matching Ch. 1-7**:
-  `chapters/chapter-08-significance-testing-for-model-and-prompt-comparison/`
-  needs `lesson.html`, `quiz.html`, `interview-questions.md`+`.html`,
-  `practice/` and `exercises/` (each: `README.md`, `starter.py`,
-  `solution.py`, `index.html`, `ai-paired.html`), and — if the project
-  timing decision above says so — a `project/` directory for the L3
-  Independent project.
-- **Registration to update same session**: `assets/chapters-data.js`
-  (Ch. 8 path), root `index.html` (hero-stats "8 of 13 chapters live"),
-  `docs/curriculum/index.html` (Ch. 8 card "Live"; Module 4 feature card
-  from "In Progress" to "Complete," since Ch. 8 is Module 4's last
-  chapter).
-- **Validation**: `scripts/local_check.sh` clean before committing;
-  re-run every `solution.py`/`starter.py` manually as well, since this
-  course's own glob-coverage gap (noted in Chapter 6's handoff, for the
-  nested `chapter-04-.../project/chapter6-extension/` path) is a reminder
-  to verify nested project directories manually if Ch. 8 ships one.
-- **Fictional-org check**: extend the running exclusion list in
-  `quality-audits/chapter-07-audit.md` (84 orgs across Chapters 1-7; do
-  not restart it), and grep every sibling `*-for-everyone` repo before
-  finalizing any new org name — this check has found a real collision in
-  every chapter so far (6 in Chapter 7 alone: Millhaven, Thistledown,
-  Aldermarsh, Corrigan, Halloway, and an intermediate Fenbrook attempt).
-- **Local-only**: still no remote/push until a human explicitly
-  authorizes it.
+**Option A (recommended) — Build the L3 Independent project now that
+Chapter 8 has unlocked it.** Per `docs/curriculum/CURRICULUM_MAP.md`, the
+L3 Independent project is "a statistically rigorous comparison of two
+prompt/model candidates across multiple task types" — it composes Chapter
+7's sample-size + confidence-interval half with Chapter 8's
+significance-testing half. It was deliberately deferred out of Chapter 8's
+own build (see the Ch. 8 audit's project-timing decision) so it can be
+built as its own focused, multi-task-type deliverable rather than appended
+to a single chapter. Decide where it lands (a dedicated `projects/`-level
+artifact vs. `chapter-08/project/`) and state the decision explicitly.
+Reuse none of the 96 excluded fictional orgs (Ch. 7 audit's running list,
+extended by Ch. 8's 12 — see `quality-audits/chapter-08-audit.md`); grep
+every sibling `*-for-everyone` repo before finalizing any new org name, as
+that check has caught a real collision in every chapter so far.
+
+**Option B — Build Chapter 9 ("Evaluating Classification and Extraction"),
+opening Module 5 (Evaluation by Task Type).** Module 5 shifts from
+statistical machinery to per-task-type methodology. Chapter 9 scope
+(per the curriculum map): precision, recall, F1, confusion matrices,
+calibration curves, and threshold selection for classification and
+extraction eval. Same build conventions as Ch. 1-8: `python-for-everyone`
+file pattern per chapter, stdlib-only self-implemented code at the 8+
+code-window density bar, real live-fetched sources cited in-lesson, a
+fresh fictional hook org checked against the 96-org exclusion list,
+`scripts/local_check.sh` clean before commit, registration updated
+(`chapters-data.js` path, `index.html` hero counts, `docs/curriculum/
+index.html` card + Module 5 status), and a `quality-audits/
+chapter-09-audit.md` extending the running org list to 96+. Live Ollama
+becomes more genuinely load-bearing again for a task-type chapter — make a
+fresh judgment call and check it fresh (`curl .../api/tags` then a
+`curl -m 170` smoke test) rather than inheriting Ch. 7-8's not-needed
+decision.
+
+Whichever is chosen, follow this course's established handoff pattern:
+one self-contained background agent (Sonnet, not Opus, per the user's
+standing quota guidance), given full context pulled from this section;
+main session verifies the commit landed on disk before chaining onward;
+that finishing unit writes the next "Next Recommended Task" here.

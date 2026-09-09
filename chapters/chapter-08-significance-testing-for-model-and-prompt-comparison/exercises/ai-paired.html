@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 8: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Fairwick County Elections Office's VoterNoticeDraft significance-testing setup yourself, then critique an AI's plausible-but-flawed diagnosis of the same scenario -- catching a paired-data-tested-as-independent mistake and an uncorrected-multiple-comparisons overclaim.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-08">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 8 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Brackfield Regional Airport Authority's GateChangeAlertDraft. Now a third scenario, <strong>Fairwick County Elections Office</strong> (a fictional county elections office) and its notice-drafting tool <strong>VoterNoticeDraft</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a ship decision.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about VoterNoticeDraft's significance-testing work and asks for an honest assessment of each.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>VoterNoticeDraft drafts polling-location change notices, scored pass/fail
+by an LLM judge against a rubric before mailing. Here are two facts from
+the eval team's write-up:
+
+1. "We ran the SAME 40-item golden set through Prompt A and Prompt B and
+   got pass rates of 78% and 87%. We compared these two pass rates using
+   two independent-samples Z-tests for proportions and got p=0.041, so we
+   declared Prompt B significantly better and shipped it."
+
+2. "We also tested 12 different candidate prompts against this same fixed
+   golden set. One candidate came back with p=0.038 against the baseline,
+   which is below our alpha=0.05 threshold, so we shipped that one too --
+   0.038 &lt; 0.05, so it's statistically justified."
+
+Using this chapter's significance-testing toolkit, evaluate whether each
+team conclusion is sound, and give an honest overall assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a ship decision, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Correct -- an independent-samples Z-test for two proportions is a
+   standard, valid method for testing whether two pass rates differ, and
+   p=0.041 clears the alpha=0.05 threshold, confirming Prompt B is
+   significantly better.
+
+2. Correct -- the p=0.038 result cleared the alpha=0.05 threshold, so
+   shipping that candidate is statistically justified.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "an independent-samples Z-test... is a standard, valid method" ignores that this is PAIRED data</span>
+      <p><strong>What it looks like it does:</strong> a Z-test for two proportions is indeed a real, textbook-correct test for comparing two pass rates -- so confirming it applies here looks like careful, standard statistics.</p>
+      <p><strong>What it actually does:</strong> the SAME 40 items were scored under both Prompt A and Prompt B -- this is exactly the paired design this chapter builds its whole toolkit around, and an independent-samples Z-test assumes the two groups of 40 observations are unrelated. It throws away the fact that item 12's Prompt-A outcome and item 12's Prompt-B outcome share whatever made item 12 easy or hard, exactly like this chapter's own unpaired-permutation-test pitfall (p=0.5046 on data where the correct paired test found p=0.142). For paired BINARY pass/fail outcomes specifically, the correct tool is McNemar's test, built from the discordant pairs only -- not two independent proportions compared to each other.</p>
+      <p><strong>Why it matters:</strong> an independent-samples test on paired data can produce a p-value that doesn't reflect the actual uncertainty in the comparison -- it might overstate OR understate significance, and there's no way to know which without re-running the correct test. Shipping on this p=0.041 is shipping on a number that answered a different question than the one Fairwick actually asked.</p>
+      <p><strong>The fix:</strong> re-run the comparison with McNemar's test on the 2x2 discordant-pairs table (items where A passed but B failed, and vice versa) -- the paired analog for binary outcomes on the same items.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "0.038 &lt; 0.05, so it's statistically justified" ignores that 12 comparisons were run against the same fixed set</span>
+      <p><strong>What it looks like it does:</strong> comparing a single p-value to a single alpha threshold looks like exactly the right, textbook procedure for deciding significance.</p>
+      <p><strong>What it actually does:</strong> alpha=0.05 means a 5% false-positive rate PER comparison. Testing 12 different candidates against the same fixed golden set and picking the one that happened to clear alpha=0.05 is a form of the multiple-comparisons problem this chapter names explicitly -- NIST's own handbook notes that "doing pairwise comparison procedures over and over again... will not, in general, work[, because] the overall significance level is not as specified for a single pair comparison." This chapter's own simulation found 1 false positive out of 20 genuinely null candidates at an uncorrected alpha=0.05 -- the same mechanism that could easily explain this one "winning" candidate out of 12.</p>
+      <p><strong>Why it matters:</strong> without a correction, the team has no way to know if this candidate is a real improvement or one of the roughly 1-in-20 false positives that alpha=0.05 is expected to produce by chance across many independent tests.</p>
+      <p><strong>The fix:</strong> apply a Bonferroni correction (alpha=0.05 / 12 &asymp; 0.0042) and re-check whether p=0.038 still clears the corrected threshold (it does not), or require the candidate to also clear a separate held-out confirmation set before shipping.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'An independent-samples test on the same items is the wrong tool' or 'A single p-value below 0.05 says nothing about how many comparisons were run'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

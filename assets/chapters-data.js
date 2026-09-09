@@ -93,7 +93,8 @@ window.LEFE_MODULES = [
         id: "chapter-08",
         num: 8,
         title: "Significance Testing for Model and Prompt Comparison",
-        description: "Paired tests, bootstrapping, and avoiding p-hacking against a fixed eval set when comparing two candidates."
+        description: "Paired tests, bootstrapping, and avoiding p-hacking against a fixed eval set when comparing two candidates.",
+        path: "chapters/chapter-08-significance-testing-for-model-and-prompt-comparison/lesson.html"
       }
     ]
   },

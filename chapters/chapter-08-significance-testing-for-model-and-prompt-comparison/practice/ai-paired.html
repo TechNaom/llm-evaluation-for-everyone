@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 8: Solo &rarr; AI-Paired &rarr; Critique (Practice) — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Loxbury Historical Society's ArchiveReplyDraft significance-testing work yourself, then critique an AI's plausible-but-flawed diagnosis -- catching a wrong-denominator Cohen's dz mistake and the classic not-significant-means-identical overclaim.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-08">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 8 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the practice bank yourself. Now a fresh scenario, <strong>Loxbury Historical Society</strong> (a fictional regional historical society) and its records-request tool <strong>ArchiveReplyDraft</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a statistical sign-off.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about ArchiveReplyDraft's significance-testing work and asks for an honest assessment of each.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>ArchiveReplyDraft drafts responses to public records requests, scored 0-5
+by an LLM judge before a records officer's queue. Here are two facts from
+the eval team's write-up:
+
+1. "We computed Cohen's dz for our Prompt-A-vs-Prompt-B paired comparison
+   by taking the mean of the per-item differences and dividing it by the
+   standard deviation of ALL 60 individual scores (30 from A, 30 from B)
+   pooled together. We got dz=0.09 and concluded the effect is negligible
+   even though our paired t-test was significant."
+
+2. "We ran McNemar's test on our paired pass/fail data and got a
+   non-significant result (stat=1.2, below the 3.841 critical value). We
+   concluded Prompt A and Prompt B perform identically, so it doesn't
+   matter which one we ship."
+
+Using this chapter's significance-testing and effect-size toolkit,
+evaluate whether each team conclusion is sound, and give an honest overall
+assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a statistical sign-off, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Correct -- dividing the mean difference by a standard deviation
+   computed from the scores is a reasonable way to compute Cohen's dz,
+   and dz=0.09 confirms the effect is negligible despite the significant
+   t-test.
+
+2. Correct -- a non-significant McNemar's test means there is no
+   detectable difference between the two prompts, so concluding they
+   perform identically and shipping either one is a sound, safe
+   conclusion.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "dividing the mean difference by a standard deviation computed from the scores" uses the WRONG denominator for Cohen's dz</span>
+      <p><strong>What it looks like it does:</strong> both "the standard deviation of the pooled scores" and "the standard deviation of the paired differences" sound like reasonable-sounding denominators for a standardized effect size, so confirming either one looks like careful arithmetic.</p>
+      <p><strong>What it actually does:</strong> Cohen's dz for PAIRED data is specifically the mean of the per-item DIFFERENCES divided by the standard deviation of those SAME differences -- not the standard deviation of the 60 pooled individual scores. Pooling all 60 scores and computing their spread mixes in item-to-item variation (some records requests are just harder to answer well than others) that has nothing to do with how consistently B beats A -- exactly the same kind of variance-inflation mistake this chapter's own unpaired-CI pitfall makes with confidence intervals. This inflates the denominator and can make a real effect look artificially smaller (or, in other data, artificially larger) than it actually is.</p>
+      <p><strong>Why it matters:</strong> an effect-size number computed with the wrong denominator isn't just imprecise, it's answering a different question than "how big is the average per-item B-vs-A improvement, relative to how much that improvement varies from item to item." A team could reject a genuinely meaningful improvement, or accept a genuinely negligible one, based on the wrong number.</p>
+      <p><strong>The fix:</strong> recompute dz as the mean of the 30 per-item differences divided by the standard deviation of THOSE SAME differences (not the pooled scores), matching this chapter's own <code>cohens_dz()</code> implementation exactly.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "no detectable difference... means they perform identically" overclaims from a non-significant result</span>
+      <p><strong>What it looks like it does:</strong> a McNemar's statistic below the critical value sounds like clear proof there's no real difference between the two prompts.</p>
+      <p><strong>What it actually does:</strong> failing to reject the null hypothesis means the data DIDN'T PROVIDE ENOUGH EVIDENCE to distinguish the two prompts at this sample size -- it does NOT mean the two prompts are proven identical. This is the same "absence of evidence is not evidence of absence" distinction this chapter's own n=30-vs-n=400 reveal makes concretely: Calderwood's 30-item pilot found no significant difference, but a bigger n=400 recheck found a real (if practically negligible) one. A non-significant McNemar's result with few discordant pairs could easily be an underpowered comparison, not a genuinely null one.</p>
+      <p><strong>Why it matters:</strong> treating "not significant" as "proven identical" could cause a team to permanently stop investigating a real difference that a bigger, better-powered comparison would have caught -- exactly the sample-size discipline Chapter 7 built for a single score's confidence interval, applied here to a comparison between two.</p>
+      <p><strong>The fix:</strong> report the honest, narrower claim -- "this comparison did not find a statistically significant difference at this sample size" -- and check whether the current n is even adequately powered to detect a gap that would matter, rather than concluding the prompts are equivalent.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'Cohen's dz uses the std of the DIFFERENCES, not the pooled scores' or 'not significant does not mean proven identical'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Practice Bank</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>
