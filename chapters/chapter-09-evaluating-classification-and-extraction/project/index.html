@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluating Classification and Extraction Project — LLM Evaluation for Everyone</title>
+<meta name="description" content="Module 5 applied lab: build a classification-and-extraction evaluation with threshold selection for a fictional water utility's dispute-routing tool -- confusion matrix, macro/micro F1, token-level extraction F1, threshold selection, calibration, and a launch decision memo.">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-09">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../interview-questions.html">&larr; Back to interview questions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 9 Project &middot; Module 5 Applied Lab</span>
+    <span class="reading-time">~70 min</span>
+  </div>
+  <h1>Project: Ravensmoor Regional Water Authority's MeterDisputeSort</h1>
+  <p>
+    Ravensmoor Regional Water Authority, a fictional regional water
+    utility, uses <strong>MeterDisputeSort</strong> to classify incoming
+    meter-reading dispute tickets into one of five categories, extract the
+    referenced meter ID, and auto-flag "urgent-leak" tickets for same-day
+    dispatch using a confidence score. Your job: implement this chapter's
+    full toolkit yourself against real, fixed pilot data, and write a
+    launch decision memo.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this is Module 5's applied lab, not a numbered L-project</span>
+    Per <code>docs/curriculum/CURRICULUM_MAP.md</code>, Module 5's own lab
+    is "build a classification eval with threshold selection" -- a
+    single-chapter applied deliverable, distinct from the course's L1-L4
+    ladder projects (which compose skills across multiple chapters/modules
+    and land at their own designated points).
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run it</span>
+    Download <code>starter.py</code>, fill in every <code>&#35; TODO</code>
+    (TODOs 1-6 are deterministic; TODO 7 is an open-ended launch memo),
+    then run <code>python3 starter.py</code> to see your score. Compare
+    against <code>solution.py</code>, which scores a perfect 27/27, and
+    self-grade against <code>RUBRIC.md</code>.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+    <a href="RUBRIC.md">RUBRIC.md</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Confusion matrix + per-class P/R/F1</h3>
+    <p>Build the confusion matrix and per-class precision/recall/F1 for Ravensmoor's 40-item classification pilot.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Macro vs. micro F1</h3>
+    <p>Implement both averaging schemes and compare them against the 0.90 macro-F1 launch floor.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Token-level extraction F1</h3>
+    <p>Score the 10-item meter-ID extraction sample at the token level, against the 0.80 launch floor.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Threshold selection</h3>
+    <p>Select the urgent-leak auto-flag threshold against a stated 0.75 minimum-precision constraint.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> Calibration (reliability diagram + ECE)</h3>
+    <p>Check whether the confidence score behind the selected threshold is actually trustworthy.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">6</span> Combined task-type evaluation gate</h3>
+    <p>Bundle all three checks into one SHIP/HOLD verdict.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">7</span> <span class="badge-coming-soon">Open-ended</span> Launch decision memo</h3>
+    <p>Write the memo Ravensmoor's team actually needs -- every number cited, the highest-stakes failure mode named specifically, and an explicit SHIP or HOLD call.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../interview-questions.html">&larr; Back to Interview Questions</a>
+    <a href="../quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

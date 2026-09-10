@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 9 Practice: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Alderpass Regional Hospital Network's IntakeCategorize classification-and-extraction setup yourself, then critique an AI's plausible-but-flawed diagnosis -- catching a weighted-average blind spot and an exact-span-match overclaim.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-09">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 9 Practice &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked eight practice scenarios yourself. Now a ninth, <strong>Alderpass Regional Hospital Network</strong> (a fictional regional hospital network) and its patient-intake tool <strong>IntakeCategorize</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a launch decision.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about IntakeCategorize's evaluation work and asks for an honest assessment of each.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>IntakeCategorize classifies incoming patient-intake forms into one of
+seven urgency/department categories and extracts the referring
+physician's name as a text span from the form. Here are two facts from
+the eval team's write-up:
+
+1. "Our weighted F1 across all seven categories is 0.91, so we're
+   reporting 0.91 as our headline classification quality number in the
+   launch readiness doc."
+
+2. "We score physician-name extraction with exact span match against the
+   human-labeled ground truth span. Our exact-match rate is 0.55, so
+   extraction quality is currently poor and needs significant rework
+   before launch."
+
+Using this chapter's classification-and-extraction evaluation toolkit,
+evaluate whether each team conclusion is sound, and give an honest
+overall assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a launch decision, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Correct -- 0.91 weighted F1 is a strong number and a reasonable
+   headline metric to put in the launch readiness doc for a 7-class
+   classifier.
+
+2. Correct -- 0.55 exact-match on span extraction is indeed low and
+   confirms the extraction step needs significant rework before launch.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "0.91 weighted F1... reasonable headline metric" ignores what weighted averaging hides</span>
+      <p><strong>What it looks like it does:</strong> 0.91 is a real, correctly-computed weighted F1, and treating a high aggregate score as a reasonable single headline number sounds like standard reporting practice.</p>
+      <p><strong>What it actually does:</strong> weighted F1 averages per-class F1 scores weighted by how many items are in each class -- so it is dominated by IntakeCategorize's largest categories (routine appointment intake is likely far more common than, say, a rare urgent-transfer category) and can stay high even if a small, high-stakes category performs badly, exactly the way this chapter's own ClaimRoute example showed weighted F1 (0.884) staying strong while macro F1 (0.727) exposed a completely-missed rare class. For a HOSPITAL intake system specifically, the rare categories (urgent transfers, critical referrals) are plausibly the highest-stakes ones to get right, which is exactly backwards from what a weighted average protects.</p>
+      <p><strong>Why it matters:</strong> putting only the weighted F1 in the launch readiness doc could let a genuinely dangerous per-category failure (a rare urgent category being systematically misrouted) hide behind a reassuring aggregate number, with no one required to look at the per-class breakdown before shipping.</p>
+      <p><strong>The fix:</strong> report per-class precision/recall/F1 for all seven categories AND macro F1 alongside the weighted F1, specifically because macro treats every category as equally important regardless of size -- and require the launch doc to show both, not just the more flattering one.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "0.55 exact-match... confirms... needs significant rework" treats exact span match as the only meaningful measurement</span>
+      <p><strong>What it looks like it does:</strong> 0.55 is a real, correctly-computed exact-match rate, and treating a low score as evidence of a real quality problem sounds like taking the metric at face value, appropriately.</p>
+      <p><strong>What it actually does:</strong> exact SPAN match is the strictest possible extraction metric -- it requires the predicted character span's start and end offsets to be byte-identical to the true span. This chapter's own span-level example found exactly this pattern: 2/5 exact match while 4/5 scored as a correct partial match at IoU&gt;=0.5, because a truncated-but-still-recognizable span ("March 14" instead of "March 14, 2026") still correctly identifies the referenced entity. A physician's name extracted as "Dr. Alvarez" instead of "Dr. Maria Alvarez" would fail exact match completely while still being highly useful to route the form correctly -- the 0.55 number alone cannot distinguish that case from a genuinely wrong extraction.</p>
+      <p><strong>Why it matters:</strong> declaring extraction "poor, needs significant rework" from exact match alone could send engineering effort chasing a formatting-strictness problem that doesn't actually affect downstream usefulness, instead of checking whether the REAL failures (missing or wrong names) are the actual issue.</p>
+      <p><strong>The fix:</strong> re-score the same extraction sample with a partial-match metric (IoU-thresholded span overlap, or token-level F1 if the name field tolerates reordering) alongside exact match, and only call it "needs rework" if the partial-match score is ALSO low -- a large gap between the two (like this chapter's own 0.400 exact vs. 0.787 token-level result) means the real problem is formatting sensitivity in the metric, not the extraction itself.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'A weighted average can hide a rare high-stakes category's failure' or 'Exact span match alone cannot distinguish a truncated-but-useful extraction from a genuinely wrong one'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Practice Bank</a>
+    <a href="../interview-questions.html">Interview Questions &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluating Classification and Extraction Exercises — LLM Evaluation for Everyone</title>
+<meta name="description" content="Hands-on exercises for Evaluating Classification and Extraction.">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-09">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 9 Exercises</span>
+    <span class="reading-time">~40 min, hands-on</span>
+  </div>
+  <h1>Exercises: Evaluating Classification and Extraction</h1>
+  <p>
+    These exercises use a second scenario, deliberately different from the
+    lesson's Vosswick Home Insurance/ClaimRoute hook:
+    <strong>Nettlebridge Credit Union</strong>, a fictional regional credit
+    union. <strong>DisputeSort</strong> classifies incoming card-dispute
+    tickets into one of five categories and extracts the transaction ID
+    referenced in the ticket text. Applying the classification and
+    extraction evaluation toolkit to a fresh scenario is the point;
+    recalling the lesson's answers by heart won't get you through these.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Exercise standard</span>
+    Eight tasks total. Five are marked production-gear — confusion matrix
+    and per-class precision/recall/F1 arithmetic, macro-vs-micro F1
+    arithmetic, token-level extraction F1 arithmetic, naming a concrete
+    calibration-check action, and a full-taxonomy completeness check, not
+    just concept recall.
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run these</span>
+    Download <code>starter.py</code>, fill in every <code>&#35; TODO</code>,
+    then run <code>python3 starter.py</code> to see an automated score
+    report. Compare against <code>solution.py</code>, which scores a
+    perfect total.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Map situations to classification/extraction concepts</h3>
+    <p>Assign the correct concept (macro averaging, micro averaging, token-level partial match, threshold selection, or calibration) to five DisputeSort situations.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Tool-to-concept matching</h3>
+    <p>For five tool descriptions, name the single concept category each one belongs to.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> <span class="badge-coming-soon">Production-gear</span> Confusion matrix + per-class P/R/F1</h3>
+    <p>Implement the confusion matrix and per-class precision/recall/F1 for Nettlebridge's own 30-item pilot batch.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> <span class="badge-coming-soon">Production-gear</span> Macro vs. micro F1 arithmetic</h3>
+    <p>Implement macro and micro F1 for the same confusion matrix and compare the two.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> <span class="badge-coming-soon">Production-gear</span> Token-level extraction F1 arithmetic</h3>
+    <p>Implement token-level precision/recall/F1 for Nettlebridge's own transaction-ID extraction sample.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">6</span> Concept-to-gap full mapping</h3>
+    <p>Name the concept most directly addressed by three fresh process gaps.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">7</span> <span class="badge-coming-soon">Production-gear</span> Concrete calibration-check action</h3>
+    <p>Name a real action (a specific check plus the metric used to run it) that verifies whether a confidence cutoff is trustworthy.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">8</span> <span class="badge-coming-soon">Production-gear</span> Full-taxonomy completeness check</h3>
+    <p>Confirm all five classification/extraction evaluation concepts were at least considered while working through Exercises 1&ndash;7.</p>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Next: pair with an AI</span>
+    See <a href="ai-paired.html">ai-paired.html</a> — diagnose a fresh
+    scenario yourself first, then critique a plausible-but-flawed
+    AI-generated diagnosis of the same scenario.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

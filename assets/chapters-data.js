@@ -107,7 +107,8 @@ window.LEFE_MODULES = [
         id: "chapter-09",
         num: 9,
         title: "Evaluating Classification and Extraction",
-        description: "Precision, recall, F1, confusion matrices, calibration curves, and threshold selection."
+        description: "Precision, recall, F1, confusion matrices, calibration curves, and threshold selection.",
+        path: "chapters/chapter-09-evaluating-classification-and-extraction/lesson.html"
       },
       {
         id: "chapter-10",

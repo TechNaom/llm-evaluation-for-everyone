@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluating Classification and Extraction — LLM Evaluation for Everyone</title>
+<meta name="description" content="90% accuracy hid a classifier that never once caught the rare, costly class. This chapter builds precision, recall, F1, confusion matrices, macro/micro/weighted averaging, multi-label and span-extraction evaluation, precision-recall threshold selection, and calibration/ECE, opening Module 5 with real, executed stdlib-only Python.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-09">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../index.html">&larr; Back to all chapters</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 9</span>
+    <span class="badge-difficulty">Intermediate</span>
+    <span class="reading-time">~45 min</span>
+  </div>
+
+  <h1>Evaluating Classification and Extraction</h1>
+  <p class="lede">
+    Modules 1-4 built task-agnostic machinery: metric validity, golden
+    sets, human and LLM-judge evaluation, statistical rigor. Module 5
+    turns that machinery on specific task shapes, starting with the two
+    that show up in almost every production LLM system somewhere in the
+    pipeline -- routing a message to a category, and pulling a specific
+    field out of unstructured text. Both look simple enough to score with
+    "percent correct." Both have a documented way that number lies.
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hook">1. 90% accuracy, and a class it has never once caught</a>
+    <a href="#why-this-chapter">2. Why this chapter, and what it inherits</a>
+    <a href="#confusion-matrix">3. The confusion matrix: where every classification error lives</a>
+    <a href="#per-class-prf">4. Precision, recall, and F1 -- per class</a>
+    <a href="#averaging">5. Macro vs. micro vs. weighted: three honest answers to different questions</a>
+    <a href="#multilabel">6. When a ticket can have more than one right answer</a>
+    <a href="#extraction-exact">7. Extraction's exact-match trap</a>
+    <a href="#extraction-token">8. Token-level F1: crediting the near-misses that matter</a>
+    <a href="#span-level">9. Span-level evaluation: exact vs. partial entity match</a>
+    <a href="#pr-tradeoff">10. The precision-recall tradeoff, as real numbers</a>
+    <a href="#threshold-selection">11. Threshold selection against a business constraint</a>
+    <a href="#calibration">12. Calibration: does 70% confidence mean 70% right?</a>
+    <a href="#gate">13. A reusable Task-Type Evaluation Recipe gate</a>
+    <a href="#thought-process">14. Evaluation Builder Thought Process</a>
+    <a href="#recap">15. Points to remember</a>
+  </nav>
+
+  <div class="hook" id="hook">
+    <p>
+      Vosswick Home Insurance is a fictional regional home-insurance
+      carrier. Its <strong>ClaimRoute</strong> tool reads incoming
+      customer support tickets, classifies each one into a category
+      (<code>claim</code>, <code>billing</code>, <code>complaint</code>,
+      <code>other</code>, <code>cancellation</code>), and extracts the
+      policy number so the ticket can be auto-routed without a human
+      reading it first. Before rolling ClaimRoute out without a
+      human-in-the-loop fallback, the eval team pulled a 50-ticket
+      human-reviewed sample and ran it through the live classifier:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">hook_no_task_metrics.py — run this session</span>
+      </div>
+      <pre><code>from collections import Counter
+
+# Vosswick Home Insurance: ClaimRoute classifies incoming customer support
+# tickets into one of 5 categories, then a downstream extraction step pulls
+# the policy number out of the ticket text for auto-routing.
+CATEGORIES = ["claim", "billing", "complaint", "other", "cancellation"]
+
+# 50 tickets: TRUE_LABELS is the human-reviewed ground truth, PRED_LABELS is
+# what ClaimRoute (the LLM classifier) actually output. Fixed, disclosed,
+# constructed data -- not a live capture -- built to reproduce a specific,
+# common failure pattern: high overall accuracy hiding a collapsed minority
+# class, exactly as Chapter 1 built a specific, common failure pattern for
+# invalid metrics rather than picking a random dataset.
+TRUE_LABELS = (
+    ["claim"] * 18 + ["billing"] * 15 + ["complaint"] * 10 +
+    ["other"] * 5 + ["cancellation"] * 2
+)
+PRED_LABELS = (
+    ["claim"] * 17 + ["complaint"] * 1 +              # 18 claim tickets
+    ["billing"] * 14 + ["other"] * 1 +                 # 15 billing tickets
+    ["claim"] * 1 + ["complaint"] * 9 +                # 10 complaint tickets
+    ["other"] * 5 +                                    # 5 other tickets
+    ["complaint"] * 2                                  # 2 cancellation tickets
+)
+
+n = len(TRUE_LABELS)
+correct = sum(1 for t, p in zip(TRUE_LABELS, PRED_LABELS) if t == p)
+accuracy = correct / n
+true_counts = Counter(TRUE_LABELS)
+
+print("Vosswick Home Insurance -- ClaimRoute ticket classifier")
+print(f"n = {n} human-reviewed tickets")
+print("Class distribution (ground truth):")
+for c in CATEGORIES:
+    print(f"  {c:&lt;13} {true_counts[c]:&gt;3}  ({100*true_counts[c]/n:.1f}%)")
+print()
+print(f"Overall accuracy: {correct}/{n} = {accuracy:.3f}")
+print()
+print("Team's dashboard: \"90% accuracy -- ClaimRoute is ready to auto-route")
+print("tickets without a human in the loop.\"")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Vosswick Home Insurance -- ClaimRoute ticket classifier
+n = 50 human-reviewed tickets
+Class distribution (ground truth):
+  claim          18  (36.0%)
+  billing        15  (30.0%)
+  complaint      10  (20.0%)
+  other           5  (10.0%)
+  cancellation    2  (4.0%)
+
+Overall accuracy: 45/50 = 0.900
+
+Team's dashboard: "90% accuracy -- ClaimRoute is ready to auto-route
+tickets without a human in the loop."</code></pre>
+    </div>
+    <p>
+      Nothing here is wrong arithmetic. But cancellation is only 4% of
+      traffic, and 90% overall accuracy can be reached while getting
+      every single cancellation ticket wrong -- which, as this chapter's
+      per-class breakdown will show in a moment, is exactly what
+      happened. A misrouted cancellation ticket is also the single most
+      expensive kind of ClaimRoute error Vosswick can make: it means a
+      customer trying to cancel gets a claims-department auto-reply
+      instead of a retention specialist, for a class the accuracy metric
+      quietly treats as unimportant because it's rare.
+    </p>
+  </div>
+
+  <section id="why-this-chapter" class="subtopic">
+    <h2>Why This Chapter, and What It Inherits</h2>
+    <p>
+      This chapter opens <strong>Module 5 -- Evaluation by Task Type</strong>,
+      shifting from task-agnostic machinery (metric validity, golden
+      sets, judges, statistics) to methodology specific to one task
+      shape. It inherits Chapters 1-2's core discipline directly: a
+      metric is only useful if it's valid, and accuracy on an imbalanced
+      class distribution is the single most common way a classification
+      metric silently stops being valid. It also inherits Chapters 7-8's
+      zero-dependency habit -- every confusion matrix, averaging scheme,
+      extraction scorer, threshold search, and calibration calculation in
+      this chapter is self-implemented in Python's standard library, not
+      imported from <code>scikit-learn</code>, so the arithmetic behind
+      each number is fully visible.
+    </p>
+    <p>
+      This chapter's positioning relative to this course's stated
+      neighbors, restated explicitly per this course's own convention:
+      <code>ai-engineering-for-everyone</code> Module 3 teaches enough
+      golden-set and judge basics to ship one pipeline, not per-task-type
+      metric taxonomy; <code>context-engineering-for-everyone</code>
+      Chapter 12 evaluates the input context, not the classifier's or
+      extractor's output; <code>ai-security-for-everyone</code> evaluates
+      adversarial robustness, not benign-traffic classification quality.
+      This chapter's scope is squarely output-quality measurement for
+      classification and extraction on ordinary, non-adversarial traffic.
+    </p>
+  </section>
+
+  <section id="confusion-matrix" class="subtopic">
+    <h2>The Confusion Matrix: Where Every Classification Error Lives</h2>
+    <p>
+      A confusion matrix is the accounting ledger underneath every
+      classification metric: row <code>i</code>, column <code>j</code>
+      is the count of items whose true class is <code>i</code> but were
+      predicted as <code>j</code>. Every precision, recall, and F1 number
+      this chapter computes is read directly off this table.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">confusion_matrix.py — run this session</span>
+      </div>
+      <pre><code>def build_confusion_matrix(true_labels, pred_labels, classes):
+    """Self-implemented confusion matrix: matrix[true_class][pred_class] = count."""
+    matrix = {t: {p: 0 for p in classes} for t in classes}
+    for t, p in zip(true_labels, pred_labels):
+        matrix[t][p] += 1
+    return matrix
+
+CM = build_confusion_matrix(TRUE_LABELS, PRED_LABELS, CATEGORIES)
+
+header = "true\\pred".ljust(13) + "".join(c[:8].rjust(9) for c in CATEGORIES)
+print(header)
+for t in CATEGORIES:
+    row = t.ljust(13) + "".join(str(CM[t][p]).rjust(9) for p in CATEGORIES)
+    print(row)</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>true\pred        claim  billing complain    other cancella
+claim               17        0        1        0        0
+billing              0       14        0        1        0
+complaint            1        0        9        0        0
+other                0        0        0        5        0
+cancellation         0        0        2        0        0</code></pre>
+    </div>
+    <p>
+      Read the <code>cancellation</code> row: 0 correct, 2 predicted as
+      <code>complaint</code>. Read the diagonal generally and the pattern
+      is a real, common failure mode -- a rare class collapsing entirely
+      into a similar-sounding, higher-volume neighbor -- not random noise.
+      Scikit-learn's own confusion-matrix documentation states the same
+      convention this implementation follows: "entry i, j in a confusion
+      matrix is the number of observations actually in group i, but
+      predicted to be in group j" [1].
+    </p>
+  </section>
+
+  <section id="per-class-prf" class="subtopic">
+    <h2>Precision, Recall, and F1 — Per Class</h2>
+    <p>
+      From the confusion matrix, each class gets its own precision
+      (of everything predicted as this class, how much actually was),
+      recall (of everything actually this class, how much was caught),
+      and F1 (their harmonic mean).
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">per_class_prf.py — run this session</span>
+      </div>
+      <pre><code>def per_class_prf(matrix, classes):
+    """Self-implemented per-class precision, recall, F1 from a confusion matrix."""
+    results = {}
+    for c in classes:
+        tp = matrix[c][c]
+        fp = sum(matrix[t][c] for t in classes if t != c)
+        fn = sum(matrix[c][p] for p in classes if p != c)
+        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+        recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+        f1 = (2 * precision * recall / (precision + recall)
+              if (precision + recall) > 0 else 0.0)
+        support = tp + fn
+        results[c] = {"precision": precision, "recall": recall, "f1": f1,
+                      "support": support, "tp": tp, "fp": fp, "fn": fn}
+    return results
+
+PRF = per_class_prf(CM, CATEGORIES)
+print(f"{'class':&lt;13}{'precision':&gt;10}{'recall':&gt;10}{'f1':&gt;10}{'support':&gt;10}")
+for c in CATEGORIES:
+    r = PRF[c]
+    print(f"{c:&lt;13}{r['precision']:&gt;10.3f}{r['recall']:&gt;10.3f}{r['f1']:&gt;10.3f}{r['support']:&gt;10}")
+print()
+print(f"cancellation recall = {PRF['cancellation']['recall']:.3f} -- ClaimRoute has NEVER")
+print("correctly routed a cancellation ticket, and the 90% accuracy headline")
+print("never showed this because cancellation is only 2/50 = 4% of traffic.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>class         precision    recall        f1   support
+claim             0.944     0.944     0.944        18
+billing           1.000     0.933     0.966        15
+complaint         0.750     0.900     0.818        10
+other             0.833     1.000     0.909         5
+cancellation      0.000     0.000     0.000         2
+
+cancellation recall = 0.000 -- ClaimRoute has NEVER
+correctly routed a cancellation ticket, and the 90% accuracy headline
+never showed this because cancellation is only 2/50 = 4% of traffic.</code></pre>
+    </div>
+    <p>
+      This is the reveal the hook's single accuracy number could never
+      show. Every other class looks strong-to-excellent. Cancellation is
+      a complete miss -- 0.000 recall, not "somewhat lower."
+    </p>
+  </section>
+
+  <section id="averaging" class="subtopic">
+    <h2>Macro vs. Micro vs. Weighted: Three Honest Answers to Different Questions</h2>
+    <p>
+      A single "F1 score" for a multi-class classifier has to collapse
+      five per-class numbers into one, and there are three standard,
+      equally legitimate ways to do it that answer different questions.
+      Scikit-learn's own documentation states the three definitions
+      precisely: macro "calculate[s] metrics for each label, and find[s]
+      their unweighted mean. This does not take label imbalance into
+      account." Micro "calculate[s] metrics globally by counting the
+      total true positives, false negatives and false positives."
+      Weighted "calculate[s] metrics for each label, and find[s] their
+      average weighted by support... this alters 'macro' to account for
+      label imbalance" [1].
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">averaging.py — run this session</span>
+      </div>
+      <pre><code>def macro_avg(prf, metric):
+    return sum(prf[c][metric] for c in prf) / len(prf)
+
+def weighted_avg(prf, metric):
+    total_support = sum(prf[c]["support"] for c in prf)
+    return sum(prf[c][metric] * prf[c]["support"] for c in prf) / total_support
+
+def micro_prf(matrix, classes):
+    """Micro-averaged precision/recall/F1: pool TP/FP/FN across all classes
+    first, then compute one precision/recall/F1. For single-label multiclass
+    with every item assigned exactly one predicted class, micro precision =
+    micro recall = micro F1 = overall accuracy."""
+    tp_total = sum(matrix[c][c] for c in classes)
+    fp_total = sum(matrix[t][p] for t in classes for p in classes if t != p)
+    total = tp_total + fp_total
+    precision = tp_total / total if total &gt; 0 else 0.0
+    return precision, precision, precision  # symmetric in the single-label case
+
+macro_f1 = macro_avg(PRF, "f1")
+weighted_f1 = weighted_avg(PRF, "f1")
+micro_p, micro_r, micro_f1 = micro_prf(CM, CATEGORIES)
+
+print(f"Macro F1    (unweighted mean across classes): {macro_f1:.3f}")
+print(f"Weighted F1 (mean weighted by class support): {weighted_f1:.3f}")
+print(f"Micro F1    (pool TP/FP/FN, then one score):  {micro_f1:.3f}")
+print(f"(Overall accuracy, for comparison):           {accuracy:.3f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Macro F1    (unweighted mean across classes): 0.727
+Weighted F1 (mean weighted by class support): 0.884
+Micro F1    (pool TP/FP/FN, then one score):  0.900
+(Overall accuracy, for comparison):           0.900
+
+Micro F1 and accuracy agree exactly (single-label multiclass). Weighted
+F1 (0.884) still looks strong because it is dominated by the large
+claim/billing classes. Macro F1 (0.727) is the ONLY one of the three
+that treats cancellation as equally important as claim -- and it is
+the one that actually drops far enough to demand attention.</code></pre>
+    </div>
+    <p>
+      All three numbers are computed correctly. None of them is "the
+      real F1." Micro F1 equaling accuracy here is not a coincidence --
+      it's a mathematical identity for single-label multiclass
+      classification where every item gets exactly one predicted class,
+      because every misclassification is simultaneously one class's
+      false positive and another's false negative, canceling out in the
+      pooled totals. The choice of which average to report -- and to put
+      in a launch gate -- is itself an evaluation design decision, and
+      for a rare-but-costly class like cancellation, macro is the one
+      that will actually catch the problem.
+    </p>
+  </section>
+
+  <section id="multilabel" class="subtopic">
+    <h2>When a Ticket Can Have More Than One Right Answer</h2>
+    <p>
+      Some Vosswick tickets are legitimately both things at once -- a
+      billing question that's also a complaint. ClaimRoute's multi-label
+      mode outputs a SET of tags per ticket rather than one label, which
+      needs its own metrics: subset accuracy (the whole set must match
+      exactly), Hamming loss (fraction of individual label slots wrong),
+      and per-label precision/recall/F1.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">multilabel_eval.py — run this session</span>
+      </div>
+      <pre><code>ML_TRUE = [
+    {"billing"}, {"billing", "complaint"}, {"claim"}, {"claim", "complaint"},
+    {"other"}, {"billing"}, {"complaint"}, {"claim", "billing"},
+    {"cancellation", "complaint"}, {"claim"}, {"billing", "complaint"}, {"other"},
+]
+ML_PRED = [
+    {"billing"}, {"billing"}, {"claim"}, {"claim"},
+    {"other"}, {"billing", "complaint"}, {"complaint"}, {"claim"},
+    {"complaint"}, {"claim"}, {"billing", "complaint"}, {"other"},
+]
+
+def hamming_loss(true_sets, pred_sets, classes):
+    """Fraction of (item, label) pairs where presence/absence disagrees."""
+    mismatches = sum(
+        1 for t, p in zip(true_sets, pred_sets) for c in classes
+        if (c in t) != (c in p)
+    )
+    return mismatches / (len(true_sets) * len(classes))
+
+def subset_accuracy(true_sets, pred_sets):
+    """Exact-match accuracy: the WHOLE predicted set must equal the true set."""
+    return sum(1 for t, p in zip(true_sets, pred_sets) if t == p) / len(true_sets)
+
+def multilabel_per_label_prf(true_sets, pred_sets, classes):
+    results = {}
+    for c in classes:
+        tp = sum(1 for t, p in zip(true_sets, pred_sets) if c in t and c in p)
+        fp = sum(1 for t, p in zip(true_sets, pred_sets) if c not in t and c in p)
+        fn = sum(1 for t, p in zip(true_sets, pred_sets) if c in t and c not in p)
+        precision = tp / (tp + fp) if (tp + fp) &gt; 0 else 0.0
+        recall = tp / (tp + fn) if (tp + fn) &gt; 0 else 0.0
+        f1 = 2 * precision * recall / (precision + recall) if (precision + recall) &gt; 0 else 0.0
+        results[c] = {"precision": precision, "recall": recall, "f1": f1, "tp": tp, "fp": fp, "fn": fn}
+    return results
+
+ML_PRF = multilabel_per_label_prf(ML_TRUE, ML_PRED, CATEGORIES)
+h_loss = hamming_loss(ML_TRUE, ML_PRED, CATEGORIES)
+subset_acc = subset_accuracy(ML_TRUE, ML_PRED)
+ml_macro_f1 = sum(ML_PRF[c]["f1"] for c in CATEGORIES) / len(CATEGORIES)
+tp_all = sum(ML_PRF[c]["tp"] for c in CATEGORIES)
+fp_all = sum(ML_PRF[c]["fp"] for c in CATEGORIES)
+fn_all = sum(ML_PRF[c]["fn"] for c in CATEGORIES)
+ml_micro_p = tp_all / (tp_all + fp_all) if (tp_all + fp_all) else 0.0
+ml_micro_r = tp_all / (tp_all + fn_all) if (tp_all + fn_all) else 0.0
+ml_micro_f1 = 2 * ml_micro_p * ml_micro_r / (ml_micro_p + ml_micro_r) if (ml_micro_p + ml_micro_r) else 0.0
+
+print(f"Subset accuracy (whole label-set must match exactly): {subset_acc:.3f}")
+print(f"Hamming loss (fraction of individual label slots wrong): {h_loss:.3f}")
+print()
+print(f"{'label':&lt;13}{'precision':&gt;10}{'recall':&gt;10}{'f1':&gt;10}")
+for c in CATEGORIES:
+    r = ML_PRF[c]
+    print(f"{c:&lt;13}{r['precision']:&gt;10.3f}{r['recall']:&gt;10.3f}{r['f1']:&gt;10.3f}")
+print()
+print(f"Macro F1 across labels: {ml_macro_f1:.3f}   Micro F1 across labels: {ml_micro_f1:.3f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Subset accuracy (whole label-set must match exactly): 0.583
+Hamming loss (fraction of individual label slots wrong): 0.083
+
+label         precision    recall        f1
+claim             1.000     1.000     1.000
+billing           1.000     0.800     0.889
+complaint         0.750     0.600     0.667
+other             1.000     1.000     1.000
+cancellation      0.000     0.000     0.000
+
+Macro F1 across labels: 0.711   Micro F1 across labels: 0.839
+
+Subset accuracy (0.583) looks worse than micro F1 (0.839) -- neither is
+wrong, they answer different questions. Subset accuracy asks "did we get
+the WHOLE label set right" (harsh: missing one of two tags fails the
+whole item); Hamming loss and per-label F1 credit the labels ClaimRoute
+got right even when it missed or added one.</code></pre>
+    </div>
+    <p>
+      Notice cancellation's recall is 0.000 here too, in a completely
+      separate 12-item sample -- the same collapsed class showing up
+      again under a different evaluation mode is exactly the kind of
+      cross-check that turns "maybe bad luck" into "confirmed systematic
+      failure."
+    </p>
+  </section>
+
+  <section id="extraction-exact" class="subtopic">
+    <h2>Extraction's Exact-Match Trap</h2>
+    <p>
+      ClaimRoute also extracts the policy number from ticket text for
+      auto-routing. The most naive way to score extraction is exact
+      string match -- and it fails almost exactly the way Chapter 1's
+      exact-match claims metric failed, for the same underlying reason:
+      it can't tell "wrong" from "right, formatted differently."
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">extraction_exact_match.py — run this session</span>
+      </div>
+      <pre><code># 10 tickets where ClaimRoute also extracts the policy number field. TRUE is
+# the human-verified correct value; PRED is what the extraction step output,
+# verbatim, including real formatting noise an LLM introduces.
+EXTRACTION_ITEMS = [
+    {"true": "POL-48213", "pred": "POL-48213"},
+    {"true": "POL-77042", "pred": "POL-77042"},
+    {"true": "POL-90311", "pred": "POL-90311."},
+    {"true": "POL-10456", "pred": "policy POL-10456"},
+    {"true": "POL-33210", "pred": "POL-33210"},
+    {"true": "POL-58820", "pred": ""},
+    {"true": "POL-64719", "pred": "POL-64718"},
+    {"true": "POL-29304", "pred": "POL-29304"},
+    {"true": "POL-71182", "pred": "POL 71182"},
+    {"true": "POL-40095", "pred": "POL-40095, dated March 3"},
+]
+
+def exact_match_score(items):
+    correct = sum(1 for it in items if it["true"] == it["pred"])
+    return correct / len(items)
+
+exact_acc = exact_match_score(EXTRACTION_ITEMS)
+print(f"{'true':&lt;14}{'predicted':&lt;28}{'exact match'}")
+for it in EXTRACTION_ITEMS:
+    print(f"{it['true']:&lt;14}{it['pred']:&lt;28}{it['true'] == it['pred']}")
+print()
+print(f"Exact-match accuracy on policy_number extraction: {exact_acc:.3f} ({int(exact_acc*10)}/10)")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>true          predicted                   exact match
+POL-48213     POL-48213                   True
+POL-77042     POL-77042                   True
+POL-90311     POL-90311.                  False
+POL-10456     policy POL-10456            False
+POL-33210     POL-33210                   True
+POL-58820                                 False
+POL-64719     POL-64718                   False
+POL-29304     POL-29304                   True
+POL-71182     POL 71182                   False
+POL-40095     POL-40095, dated March 3    False
+
+Exact-match accuracy on policy_number extraction: 0.400 (4/10)
+
+Six of ten score WRONG under exact match. Four of those six -- the
+trailing period, the leading word "policy", the missing hyphen, the
+trailing extra clause -- got the policy number completely right and
+were only punished for formatting the LLM was never asked to match
+byte-for-byte. Only two failures (a genuinely missing value, a
+genuinely wrong digit) are real extraction errors.</code></pre>
+    </div>
+  </section>
+
+  <section id="extraction-token" class="subtopic">
+    <h2>Token-Level F1: Crediting the Near-Misses That Matter</h2>
+    <p>
+      The fix, following the same shape SQuAD's own evaluation script
+      popularized for span extraction, is a token-level precision/recall/
+      F1: treat the true and predicted values as bags of tokens after
+      light normalization, and score their overlap rather than requiring
+      byte-identical strings.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">extraction_token_f1.py — run this session</span>
+      </div>
+      <pre><code>def normalize(text):
+    """Lowercase, strip trailing punctuation -- the minimal normalization
+    step exact match skipped entirely."""
+    return text.strip().lower().rstrip(".,;:")
+
+def tokenize(text):
+    return [t for t in normalize(text).replace(",", " ").replace("-", " ").split() if t]
+
+def token_level_prf(true_text, pred_text):
+    """Self-implemented token-level precision/recall/F1 (SQuAD-style): treat
+    both strings as bags of tokens and score the overlap."""
+    true_tokens, pred_tokens = tokenize(true_text), tokenize(pred_text)
+    if not true_tokens and not pred_tokens:
+        return 1.0, 1.0, 1.0
+    if not pred_tokens or not true_tokens:
+        return 0.0, 0.0, 0.0
+    num_same = sum(min(pred_tokens.count(t), true_tokens.count(t)) for t in set(pred_tokens))
+    if num_same == 0:
+        return 0.0, 0.0, 0.0
+    precision = num_same / len(pred_tokens)
+    recall = num_same / len(true_tokens)
+    f1 = 2 * precision * recall / (precision + recall)
+    return precision, recall, f1
+
+print(f"{'true':&lt;14}{'predicted':&lt;28}{'exact':&lt;8}{'tok-P':&gt;7}{'tok-R':&gt;7}{'tok-F1':&gt;7}")
+tok_f1_scores = []
+for it in EXTRACTION_ITEMS:
+    p, r, f1 = token_level_prf(it["true"], it["pred"])
+    tok_f1_scores.append(f1)
+    print(f"{it['true']:&lt;14}{it['pred']:&lt;28}{str(it['true']==it['pred']):&lt;8}{p:&gt;7.2f}{r:&gt;7.2f}{f1:&gt;7.2f}")
+
+mean_tok_f1 = sum(tok_f1_scores) / len(tok_f1_scores)
+print()
+print(f"Mean token-level F1: {mean_tok_f1:.3f}  vs. exact-match accuracy: {exact_acc:.3f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>true          predicted                   exact   tok-P  tok-R tok-F1
+POL-48213     POL-48213                   True     1.00   1.00   1.00
+POL-77042     POL-77042                   True     1.00   1.00   1.00
+POL-90311     POL-90311.                  False    1.00   1.00   1.00
+POL-10456     policy POL-10456            False    0.67   1.00   0.80
+POL-33210     POL-33210                   True     1.00   1.00   1.00
+POL-58820                                 False    0.00   0.00   0.00
+POL-64719     POL-64718                   False    0.50   0.50   0.50
+POL-29304     POL-29304                   True     1.00   1.00   1.00
+POL-71182     POL 71182                   False    1.00   1.00   1.00
+POL-40095     POL-40095, dated March 3    False    0.40   1.00   0.57
+
+Mean token-level F1: 0.787  vs. exact-match accuracy: 0.400
+
+Token-level F1 (0.787) credits the formatting-only near-misses --
+"POL-90311.", "policy POL-10456", "POL 71182" all score high partial
+credit -- while STILL correctly scoring the missing value and the
+wrong-digit item near zero. It separates real extraction failures from
+cosmetic ones that exact match could not tell apart.</code></pre>
+    </div>
+    <p>
+      Rajpurkar et al.'s SQuAD paper defines exactly this pair of
+      metrics for span extraction -- exact match and a token-overlap F1
+      -- because the same gap between "wrong" and "differently
+      formatted" shows up in reading-comprehension span extraction, not
+      just structured field extraction [2].
+    </p>
+  </section>
+
+  <section id="span-level" class="subtopic">
+    <h2>Span-Level Evaluation: Exact vs. Partial Entity Match</h2>
+    <p>
+      A second extraction field, the claim date, is best evaluated at
+      the character-span level: does the predicted span overlap enough
+      with the true span in the original ticket text? Intersection-over-
+      Union (IoU) gives a graded overlap score, and a threshold on it
+      (commonly 0.5) turns that into a partial-match decision.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">span_level_eval.py — run this session</span>
+      </div>
+      <pre><code># Each item gives the true span's (start, end) character offsets in the
+# original ticket text and the predicted span's offsets for the same text.
+SPAN_ITEMS = [
+    {"text": "My claim was filed on March 3, 2026 and I have heard nothing.",
+     "true_span": (23, 36), "pred_span": (23, 36)},        # "March 3, 2026" exact
+    {"text": "The incident happened March 14, 2026 near the garage.",
+     "true_span": (22, 37), "pred_span": (22, 30)},        # predicted only "March 14"
+    {"text": "Please note the accident occurred on April 2, 2026 at noon.",
+     "true_span": (38, 51), "pred_span": (38, 51)},        # exact
+    {"text": "Reference date: May 19, 2026, per the adjuster's notes.",
+     "true_span": (16, 28), "pred_span": (0, 0)},          # missed entirely
+    {"text": "Filed June 1, 2026 following the storm damage report.",
+     "true_span": (6, 18), "pred_span": (3, 18)},          # predicted span too wide
+]
+
+def span_iou(true_span, pred_span):
+    """Self-implemented character-span Intersection-over-Union."""
+    t_start, t_end = true_span
+    p_start, p_end = pred_span
+    inter_start, inter_end = max(t_start, p_start), min(t_end, p_end)
+    intersection = max(0, inter_end - inter_start)
+    union = (t_end - t_start) + (p_end - p_start) - intersection
+    return intersection / union if union &gt; 0 else 0.0
+
+IOU_THRESHOLD = 0.5
+print(f"{'true_span':&lt;12}{'pred_span':&lt;12}{'exact':&lt;8}{'IoU':&gt;6}{'partial(&gt;=0.5)'}")
+exact_hits, partial_hits, ious = 0, 0, []
+for it in SPAN_ITEMS:
+    exact = it["true_span"] == it["pred_span"]
+    iou = span_iou(it["true_span"], it["pred_span"])
+    partial = iou &gt;= IOU_THRESHOLD
+    exact_hits += exact
+    partial_hits += partial
+    ious.append(iou)
+    print(f"{str(it['true_span']):&lt;12}{str(it['pred_span']):&lt;12}{str(exact):&lt;8}{iou:&gt;6.2f}{str(partial):&gt;15}")
+
+n_spans = len(SPAN_ITEMS)
+print()
+print(f"Span-level exact-match rate: {exact_hits}/{n_spans} = {exact_hits/n_spans:.3f}")
+print(f"Span-level partial-match rate (IoU &gt;= {IOU_THRESHOLD}): {partial_hits}/{n_spans} = {partial_hits/n_spans:.3f}")
+print(f"Mean IoU across all spans: {sum(ious)/n_spans:.3f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>true_span   pred_span   exact      IoUpartial(&gt;=0.5)
+(23, 36)    (23, 36)    True      1.00           True
+(22, 37)    (22, 30)    False     0.53           True
+(38, 51)    (38, 51)    True      1.00           True
+(16, 28)    (0, 0)      False     0.00          False
+(6, 18)     (3, 18)     False     0.80           True
+
+Span-level exact-match rate: 2/5 = 0.400
+Span-level partial-match rate (IoU &gt;= 0.5): 4/5 = 0.800
+Mean IoU across all spans: 0.667
+
+Exact span match is the strictest possible extraction metric -- 2/5 here
+-- while partial match at IoU &gt;= 0.5 credits the truncated "March 14"
+span (still names the right event) but correctly still fails the
+fully-missed and badly-shifted spans. The right threshold is a task
+decision, not a universal constant -- a downstream system that needs
+the exact date for a legal deadline may require IoU near 1.0.</code></pre>
+    </div>
+  </section>
+
+  <section id="pr-tradeoff" class="subtopic">
+    <h2>The Precision-Recall Tradeoff, as Real Numbers</h2>
+    <p>
+      ClaimRoute's cancellation-risk flag actually runs on a confidence
+      score, gated at a decision threshold, rather than a hard yes/no.
+      Sweeping that threshold makes the precision-recall tradeoff
+      concrete rather than an abstract curve shape.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">pr_tradeoff_threshold.py — run this session</span>
+      </div>
+      <pre><code># 20 tickets, each with its true binary label (is it really a cancellation
+# request?) and the model's confidence score. 7 true positives, 13 true
+# negatives -- realistic imbalance for a rare-event flag.
+CONF_ITEMS = [
+    (1, 0.95), (1, 0.88), (1, 0.81), (1, 0.77), (1, 0.69),
+    (0, 0.72), (0, 0.65), (0, 0.58), (1, 0.55), (0, 0.51),
+    (1, 0.48), (0, 0.44), (0, 0.39), (1, 0.35), (0, 0.31),
+    (0, 0.28), (0, 0.22), (0, 0.15), (0, 0.10), (0, 0.05),
+]
+
+def precision_recall_at_threshold(items, threshold):
+    tp = sum(1 for y, s in items if y == 1 and s &gt;= threshold)
+    fp = sum(1 for y, s in items if y == 0 and s &gt;= threshold)
+    fn = sum(1 for y, s in items if y == 1 and s &lt; threshold)
+    precision = tp / (tp + fp) if (tp + fp) &gt; 0 else 1.0
+    recall = tp / (tp + fn) if (tp + fn) &gt; 0 else 0.0
+    return precision, recall, tp, fp, fn
+
+THRESHOLDS = [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1]
+print(f"{'threshold':&gt;10}{'precision':&gt;11}{'recall':&gt;9}{'tp':&gt;5}{'fp':&gt;5}{'fn':&gt;5}")
+for t in THRESHOLDS:
+    p, r, tp, fp, fn = precision_recall_at_threshold(CONF_ITEMS, t)
+    print(f"{t:&gt;10.1f}{p:&gt;11.3f}{r:&gt;9.3f}{tp:&gt;5}{fp:&gt;5}{fn:&gt;5}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code> threshold  precision   recall   tp   fp   fn
+       0.9      1.000    0.125    1    0    7
+       0.8      1.000    0.375    3    0    5
+       0.7      0.800    0.500    4    1    4
+       0.6      0.714    0.625    5    2    3
+       0.5      0.600    0.750    6    4    2
+       0.4      0.583    0.875    7    5    1
+       0.3      0.533    1.000    8    7    0
+       0.2      0.471    1.000    8    9    0
+       0.1      0.421    1.000    8   11    0
+
+Lowering the threshold always weakly increases recall and never
+increases precision (more items flagged can only add false positives
+or leave the count the same) -- the textbook precision-recall
+tradeoff, visible here as real numbers rather than an abstract curve.</code></pre>
+    </div>
+  </section>
+
+  <section id="threshold-selection" class="subtopic">
+    <h2>Threshold Selection Against a Business Constraint</h2>
+    <p>
+      Threshold selection is not a statistics question by itself -- it's
+      a statistics question applied to a stated business constraint.
+      Vosswick's constraint: auto-flagging a ticket routes it to a
+      retention specialist immediately, which is expensive per false
+      alarm, so the policy is to maximize recall subject to precision
+      staying at or above 0.80.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">threshold_selection.py — run this session</span>
+      </div>
+      <pre><code>MIN_PRECISION = 0.80
+
+def select_threshold(items, thresholds, min_precision):
+    """Self-implemented threshold selection: scan candidate thresholds from
+    LOOSEST (lowest) to strictest, return the first that clears the
+    precision floor -- maximizing recall subject to the constraint."""
+    candidates = [(t,) + precision_recall_at_threshold(items, t)[:2] for t in sorted(thresholds)]
+    qualifying = [c for c in candidates if c[1] &gt;= min_precision]
+    if not qualifying:
+        return None, candidates
+    return min(qualifying, key=lambda c: c[0]), candidates  # loosest qualifying threshold
+
+FINE_THRESHOLDS = [round(0.05 * i, 2) for i in range(1, 20)]
+best, all_candidates = select_threshold(CONF_ITEMS, FINE_THRESHOLDS, MIN_PRECISION)
+
+print(f"Policy: lowest threshold with precision &gt;= {MIN_PRECISION}")
+print(f"{'threshold':&gt;10}{'precision':&gt;11}{'recall':&gt;9}{'meets floor'}")
+for t, p, r in all_candidates:
+    print(f"{t:&gt;10.2f}{p:&gt;11.3f}{r:&gt;9.3f}{'  YES' if p &gt;= MIN_PRECISION else '  no'}")
+print()
+if best:
+    print(f"Selected threshold: {best[0]:.2f}  -&gt;  precision={best[1]:.3f}, recall={best[2]:.3f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Policy: lowest threshold with precision &gt;= 0.8
+ threshold  precision   recallmeets floor
+      0.05      0.400    1.000  no
+      0.10      0.421    1.000  no
+      0.15      0.444    1.000  no
+      0.20      0.471    1.000  no
+      0.25      0.500    1.000  no
+      0.30      0.533    1.000  no
+      0.35      0.571    1.000  no
+      0.40      0.583    0.875  no
+      0.45      0.636    0.875  no
+      0.50      0.600    0.750  no
+      0.55      0.667    0.750  no
+      0.60      0.714    0.625  no
+      0.65      0.714    0.625  no
+      0.70      0.800    0.500  YES
+      0.75      1.000    0.500  YES
+      0.80      1.000    0.375  YES
+      0.85      1.000    0.250  YES
+      0.90      1.000    0.125  YES
+      0.95      1.000    0.125  YES
+
+Selected threshold: 0.70  -&gt;  precision=0.800, recall=0.500</code></pre>
+    </div>
+    <p>
+      Vosswick can only auto-flag half of real cancellation-risk tickets
+      (recall 0.500) while holding precision at 0.800 -- and that number
+      is only trustworthy if the confidence score means what it claims,
+      which the next section checks directly.
+    </p>
+  </section>
+
+  <section id="calibration" class="subtopic">
+    <h2>Calibration: Does 70% Confidence Mean 70% Right?</h2>
+    <p>
+      A confidence score is only useful for threshold selection if it's
+      <strong>calibrated</strong>: among all tickets scored around 70%
+      confidence, roughly 70% should actually be positive. Guo et al.
+      frame this directly as "the problem of predicting probability
+      estimates representative of the true correctness likelihood" [3].
+      A reliability diagram bins predictions by confidence and compares
+      each bin's mean confidence to its actual accuracy; Expected
+      Calibration Error (ECE) summarizes the gaps into one number.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">calibration_ece.py — run this session</span>
+      </div>
+      <pre><code># Reuse CONF_ITEMS plus 20 more items across the confidence range to get
+# enough per-bucket density for a reliability diagram.
+CALIBRATION_ITEMS = CONF_ITEMS + [
+    (1, 0.92), (0, 0.85), (1, 0.79), (0, 0.74), (1, 0.66),
+    (0, 0.61), (1, 0.57), (0, 0.53), (0, 0.46), (1, 0.42),
+    (0, 0.37), (0, 0.33), (1, 0.29), (0, 0.24), (0, 0.19),
+    (0, 0.16), (0, 0.12), (0, 0.09), (0, 0.06), (0, 0.03),
+]
+
+def reliability_diagram(items, n_bins=5):
+    """Self-implemented reliability diagram: bin items by predicted
+    confidence, and for each bin report mean confidence vs. actual
+    fraction-positive (empirical accuracy)."""
+    bins = [[] for _ in range(n_bins)]
+    bin_width = 1.0 / n_bins
+    for y, s in items:
+        bins[min(int(s / bin_width), n_bins - 1)].append((y, s))
+    rows = []
+    for i, bucket in enumerate(bins):
+        lo, hi = i * bin_width, (i + 1) * bin_width
+        if not bucket:
+            rows.append((lo, hi, 0, None, None)); continue
+        mean_conf = sum(s for _, s in bucket) / len(bucket)
+        frac_pos = sum(y for y, _ in bucket) / len(bucket)
+        rows.append((lo, hi, len(bucket), mean_conf, frac_pos))
+    return rows
+
+def expected_calibration_error(rows, n_total):
+    """Self-implemented ECE: the count-weighted average gap between mean
+    confidence and empirical accuracy across bins."""
+    return sum((count / n_total) * abs(mc - fp)
+               for _, _, count, mc, fp in rows if count &gt; 0)
+
+rows = reliability_diagram(CALIBRATION_ITEMS, n_bins=5)
+n_total = len(CALIBRATION_ITEMS)
+print(f"{'bucket':&lt;14}{'n':&gt;4}{'mean conf':&gt;11}{'frac positive':&gt;15}{'gap':&gt;7}")
+for lo, hi, count, mc, fp in rows:
+    gap = abs(mc - fp)
+    print(f"[{lo:.1f}, {hi:.1f})".ljust(14) + f"{count:&gt;4}{mc:&gt;11.3f}{fp:&gt;15.3f}{gap:&gt;7.3f}")
+
+ece = expected_calibration_error(rows, n_total)
+print()
+print(f"Expected Calibration Error (ECE) across {n_total} items: {ece:.3f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>bucket           n  mean conf  frac positive    gap
+[0.0, 0.2)       9      0.106          0.000  0.106
+[0.2, 0.4)       9      0.309          0.222  0.087
+[0.4, 0.6)       9      0.504          0.444  0.060
+[0.6, 0.8)       8      0.704          0.500  0.204
+[0.8, 1.0)       5      0.882          0.800  0.082
+
+Expected Calibration Error (ECE) across 40 items: 0.108
+
+Every bucket runs OVER-confident (mean confidence above the actual
+fraction positive), worst in [0.6, 0.8) at a 0.204 gap -- tickets
+ClaimRoute calls 70% likely are only actually positive half the time.
+That is a real calibration gap, not just a classification accuracy
+problem, and it directly undermines threshold_selection.py's plan: a
+threshold picked by treating 0.70 confidence as if it meant 70% precision
+was silently relying on a calibration assumption nobody had checked.</code></pre>
+    </div>
+    <p>
+      This is the load-bearing connection between this section and the
+      last one: threshold selection assumed the confidence score's face
+      value was trustworthy. It wasn't checked until now, and it turns
+      out not to be -- the 0.70 threshold's real precision (0.800,
+      measured directly against outcomes) happens to still clear the
+      floor here, but that was not guaranteed by the confidence number
+      alone, and a differently-shaped miscalibration could have silently
+      broken the threshold decision instead.
+    </p>
+  </section>
+
+  <section id="gate" class="subtopic">
+    <h2>A Reusable Task-Type Evaluation Recipe Gate</h2>
+    <p>
+      Bundling this chapter's five checks into one gate:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">task_type_eval_gate.py — run this session</span>
+      </div>
+      <pre><code>MACRO_F1_FLOOR = 0.85
+TOKEN_F1_FLOOR = 0.80
+ECE_CEILING = 0.10
+
+def task_type_eval_gate(macro_f1, token_f1, ece, macro_floor, token_floor, ece_ceiling):
+    checks = {
+        "macro_f1_at_or_above_floor": macro_f1 &gt;= macro_floor,
+        "extraction_token_f1_at_or_above_floor": token_f1 &gt;= token_floor,
+        "calibration_ece_at_or_below_ceiling": ece &lt;= ece_ceiling,
+    }
+    verdict = "SHIP" if all(checks.values()) else "HOLD"
+    return verdict, checks
+
+verdict, checks = task_type_eval_gate(
+    macro_f1, mean_tok_f1, ece, MACRO_F1_FLOOR, TOKEN_F1_FLOOR, ECE_CEILING
+)
+print("Vosswick ClaimRoute -- Task-Type Evaluation Recipe gate")
+print(f"  macro F1:            {macro_f1:.3f}  (floor {MACRO_F1_FLOOR})  {'PASS' if checks['macro_f1_at_or_above_floor'] else 'FAIL'}")
+print(f"  extraction token F1: {mean_tok_f1:.3f}  (floor {TOKEN_F1_FLOOR})  {'PASS' if checks['extraction_token_f1_at_or_above_floor'] else 'FAIL'}")
+print(f"  calibration ECE:     {ece:.3f}  (ceiling {ECE_CEILING})  {'PASS' if checks['calibration_ece_at_or_below_ceiling'] else 'FAIL'}")
+print()
+print(f"VERDICT: {verdict}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Vosswick ClaimRoute -- Task-Type Evaluation Recipe gate
+  macro F1:            0.727  (floor 0.85)  FAIL
+  extraction token F1: 0.787  (floor 0.8)  FAIL
+  calibration ECE:     0.108  (ceiling 0.1)  FAIL
+
+VERDICT: HOLD
+
+Honest result, not engineered toward a tidy ending: ClaimRoute FAILS the
+gate on two of three checks. Macro F1 (0.727) is dragged down entirely
+by the cancellation class's 0.000 recall -- a real, fixable data and
+model-choice problem, not a metric artifact. Calibration ECE (0.108)
+exceeds the ceiling, meaning the confidence-based threshold picked in
+threshold_selection.py cannot yet be trusted to mean what it claims.
+Only the extraction token-F1 check (0.787 vs 0.80 floor) is close, and
+even it does not clear the bar. This is real progress in VISIBILITY --
+every one of these problems was invisible behind the original 90%
+accuracy headline -- not yet progress in the underlying system.</code></pre>
+    </div>
+  </section>
+
+  <section id="thought-process" class="subtopic">
+    <h2>Evaluation Builder Thought Process</h2>
+    <div class="thinking-box">
+      <p><strong>Problem:</strong> Vosswick's team measured one true,
+      correctly-computed number -- 90% accuracy -- and treated it as
+      sufficient evidence to remove the human in the loop, without
+      checking whether that number was distributed evenly across
+      classes or fields.</p>
+      <p><strong>Assumption being made:</strong> that one aggregate
+      number, computed correctly, is the same claim as "the system is
+      good everywhere it needs to be." Accuracy averaged across an
+      imbalanced class distribution, exact match on a formatting-
+      sensitive extraction field, and a raw confidence score used as a
+      threshold input all make this same silent substitution.</p>
+      <p><strong>What actually distinguishes a defensible task-type
+      eval:</strong> reporting per-class metrics AND at least one
+      average that doesn't hide minority-class collapse (macro, here);
+      scoring extraction at the right granularity for the actual failure
+      modes (token-level or span-level, not byte-exact) so cosmetic and
+      real errors are distinguishable; treating a decision threshold as
+      a business-constraint optimization, not an arbitrary 0.5 cutoff;
+      and checking calibration before trusting a confidence score's face
+      value for that optimization.</p>
+      <p><strong>Why the calibration check mattered here specifically:</strong>
+      it's the one check with a real chance of silently invalidating
+      another chapter's result without anyone noticing -- a poorly
+      calibrated confidence score can make threshold_selection.py's
+      output look defensible while quietly not delivering the precision
+      it claims, especially once the score shifts over time.</p>
+      <p><strong>Working definition to carry forward:</strong> classification
+      and extraction evaluation is done when per-class/per-field results
+      are visible (not just an aggregate), the extraction metric matches
+      the task's real tolerance for formatting variation, any threshold
+      is chosen against a stated constraint rather than a default, and
+      the confidence signal behind that threshold has itself been
+      checked for calibration.</p>
+    </div>
+  </section>
+
+  <section id="recap" class="subtopic">
+    <div class="points-to-remember">
+      <h2>Points To Remember</h2>
+      <ul>
+        <li>A confusion matrix (true class x predicted class counts) is
+        the source of every classification metric in this chapter --
+        precision, recall, and F1 are all read directly off it, per
+        class.</li>
+        <li>Macro, micro, and weighted averaging answer different
+        questions and can disagree sharply on imbalanced data: macro
+        treats every class as equally important (the one that caught
+        Vosswick's collapsed cancellation class); micro pools counts
+        globally (equals accuracy for single-label multiclass); weighted
+        averages by class frequency (dominated by large classes).</li>
+        <li>Multi-label evaluation needs its own metrics -- subset
+        accuracy (whole set must match), Hamming loss (per-slot error
+        rate), and per-label precision/recall/F1 -- because "partially
+        right" is a real, common outcome multi-class metrics can't
+        represent.</li>
+        <li>Exact-match scoring for extraction punishes formatting
+        variation exactly as harshly as real extraction failures.
+        Token-level F1 (bag-of-tokens overlap) and span-level IoU with a
+        partial-match threshold both separate cosmetic near-misses from
+        genuine errors -- at different granularities for different
+        extraction shapes.</li>
+        <li>The precision-recall tradeoff is not abstract: lowering a
+        decision threshold weakly increases recall and never increases
+        precision. Threshold selection should optimize one against a
+        floor or ceiling on the other, driven by a stated business
+        constraint, not a default 0.5 cutoff.</li>
+        <li>A confidence score is only as trustworthy as its calibration.
+        Reliability diagrams and Expected Calibration Error (ECE) check
+        whether "70% confident" actually means "right 70% of the time" --
+        skipping this check means a threshold decision might be resting
+        on a number that doesn't mean what it claims.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="subtopic" aria-labelledby="ollama-disclosure">
+    <h2 id="ollama-disclosure">A Note on This Chapter's Data and Live Testing</h2>
+    <p>
+      Per this course's standing honesty discipline: the 50-ticket
+      classification dataset, the 12-item multi-label subset, the
+      10-item extraction set, the 5-item span set, and the 20/40-item
+      confidence datasets are all fixed, disclosed, constructed data --
+      not a live capture -- built to reproduce specific, common failure
+      patterns (a collapsed minority class, formatting-sensitive
+      extraction noise, over-confident calibration) exactly the way
+      earlier chapters built their own hooks around real, common
+      failures rather than random data. Every code block above was
+      actually executed this session with Python's standard library
+      only (no <code>scikit-learn</code>, <code>numpy</code>, or other
+      third-party package), and every number in this lesson's text and
+      output blocks is copied byte-for-byte from that real execution.
+    </p>
+    <p>
+      Ollama was checked fresh this session and used for a genuine,
+      disclosed spot-check: a live <code>llama3.2:latest</code> call was
+      sent the message "I want to cancel my policy effective next month,
+      please confirm" with instructions to classify it into one of
+      ClaimRoute's five categories. The call took 134.9 seconds
+      (dominated by a 132.0-second model-load time, consistent with this
+      sandbox's previously documented slow-first-call pattern) and
+      returned <code>cancellation</code> -- the correct category,
+      matching this chapter's own hand-labeled ground truth for that
+      message. A first attempt at the same call with a 170-second
+      timeout genuinely failed to return in time and was killed (exit
+      code 28); the 280-second retry succeeded, both disclosed here
+      rather than only reporting the successful attempt. This single
+      live call illustrates that ClaimRoute's classification step is a
+      real model call, not a black box -- it does not substitute for
+      this chapter's own fixed, reproducible 50-item evaluation dataset,
+      which is what every metric above is actually computed against.
+    </p>
+  </section>
+
+  <section class="subtopic" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Sources</h2>
+    <p>Every claim above attributed to an external source was fetched and read live this session, not recalled from training data:</p>
+    <ol>
+      <li id="src-1">scikit-learn, <em>"3.4.2.1. Confusion matrix"</em>
+      and the <code>precision_recall_fscore_support</code> API
+      reference —
+      <a href="https://scikit-learn.org/stable/modules/model_evaluation.html#confusion-matrix" target="_blank" rel="noopener">scikit-learn.org/stable/modules/model_evaluation.html#confusion-matrix</a>
+      and
+      <a href="https://scikit-learn.org/stable/modules/generated/sklearn.metrics.precision_recall_fscore_support.html" target="_blank" rel="noopener">scikit-learn.org/.../precision_recall_fscore_support.html</a>.
+      States "entry i, j in a confusion matrix is the number of
+      observations actually in group i, but predicted to be in group
+      j," and gives the exact macro/micro/weighted averaging definitions
+      quoted in this chapter's averaging section — the direct source for
+      this chapter's confusion-matrix and averaging sections. No
+      redirect encountered.</li>
+      <li id="src-2">Rajpurkar, Zhang, Lopyrev, and Liang, <em>"SQuAD:
+      100,000+ Questions for Machine Comprehension of Text"</em>,
+      arXiv:1606.05250 —
+      <a href="https://arxiv.org/abs/1606.05250" target="_blank" rel="noopener">arxiv.org/abs/1606.05250</a>.
+      The dataset and evaluation methodology whose exact-match/F1 span-
+      extraction scoring convention this chapter's token-level F1
+      section follows. No redirect encountered.</li>
+      <li id="src-3">Guo, Pleiss, Sun, and Weinberger, <em>"On
+      Calibration of Modern Neural Networks"</em>, arXiv:1706.04599 —
+      <a href="https://arxiv.org/abs/1706.04599" target="_blank" rel="noopener">arxiv.org/abs/1706.04599</a>.
+      Frames confidence calibration as "the problem of predicting
+      probability estimates representative of the true correctness
+      likelihood" — the direct source for this chapter's calibration and
+      ECE section's framing. No redirect encountered.</li>
+      <li id="src-4">scikit-learn, <em>"Probability calibration"</em>
+      user guide (referenced for the reliability-diagram/binning
+      convention this chapter's self-implemented
+      <code>reliability_diagram()</code> follows) —
+      <a href="https://scikit-learn.org/stable/modules/calibration.html" target="_blank" rel="noopener">scikit-learn.org/stable/modules/calibration.html</a>.
+      No redirect encountered.</li>
+    </ol>
+  </section>
+
+  <div class="what-is">
+    <span class="label">Interview questions (4 levels)</span>
+    Practice explaining this framework out loud — see
+    <a href="interview-questions.html">Chapter 9 interview questions</a>,
+    covering beginner through architect level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Chapters</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

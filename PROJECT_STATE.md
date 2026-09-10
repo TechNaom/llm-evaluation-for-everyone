@@ -1,5 +1,13 @@
 # PROJECT_STATE.md — LLM Evaluation for Everyone
 
+Last updated: 2026-09-10 (Chapter 9, "Evaluating Classification and
+Extraction," opening Module 5 — Evaluation by Task Type. 9 of 13 chapters
+now live; Modules 1-4 complete, Module 5 in progress. See "Chapter 9 —
+COMPLETE" below for full detail, and "Next Recommended Task" for Chapter
+10.)
+
+Earlier history below, preserved as originally written:
+
 Last updated: 2026-08-25 (Session 1, continued — Discovery, the
 curriculum map, the full repository scaffold, Chapter 1 ("Why
 Evaluation Is Its Own Discipline"), Chapter 2 ("Metrics That Measure
@@ -996,45 +1004,140 @@ empty (`.gitkeep` only). The L3 project is now fully unblocked.**
 
 **Local-only**: still no remote/push until a human explicitly authorizes it.
 
+## Chapter 9 — COMPLETE (opens Module 5, Evaluation by Task Type)
+
+Chapter 9 ("Evaluating Classification and Extraction") is built, validated,
+registered, audited, and committed. Module 5 shifts the course from
+task-agnostic machinery (Modules 1-4) to per-task-type methodology,
+starting with the task shape that shows up in almost every production LLM
+pipeline somewhere: routing to a category, and pulling a field out of
+unstructured text. Hook: **Vosswick Home Insurance's ClaimRoute**, a
+ticket-classification-and-extraction tool whose team reported "90%
+accuracy" and considered removing the human-in-the-loop review step,
+without noticing that its rarest class (`cancellation`, 4% of traffic) had
+a recall of exactly 0.000 — the same "one true aggregate number hides a
+real per-segment failure" pattern Chapter 1 built for metric validity,
+now applied to classification. Builds: confusion matrices; per-class
+precision/recall/F1; macro vs. micro vs. weighted averaging (macro F1
+0.727 exposed the collapse that weighted F1 0.884 and micro F1/accuracy
+0.900 both hid); multi-label evaluation (subset accuracy vs. Hamming loss
+vs. per-label F1); extraction's exact-match trap (0.400 exact-match vs.
+0.787 mean token-level F1 on the same 10-item sample); span-level
+exact-vs-partial (IoU-thresholded) matching; the precision-recall tradeoff
+as real swept-threshold numbers; threshold selection against a stated
+business constraint (0.70 selected threshold, precision=0.800,
+recall=0.500); calibration via a self-implemented reliability diagram and
+Expected Calibration Error (ECE=0.108, worst gap 0.204 in the [0.6, 0.8)
+bucket, revealing the threshold's own precision claim rested on an
+unchecked assumption); and a combined Task-Type Evaluation Recipe gate,
+honestly reported as **HOLD** (2 of 3 checks failed) rather than
+engineered toward a tidy ending.
+
+`lesson.html` contains **12 code-window blocks (24 total `<pre><code>`
+elements) — denser than every prior chapter's 8-block/17-element
+convention**, a deliberate increase per this session's own density brief;
+every block was actually executed in the scratchpad this session, with
+pasted output matching real execution byte-for-byte. All metric code is
+self-implemented in Python's standard library only (no `scikit-learn`,
+`numpy`, or other third-party package). **Ollama was checked fresh and
+genuinely used**: a first live classification call (170s timeout) failed
+and was killed (exit code 28, a worse instance of this sandbox's
+documented intermittent-hang pattern); a 280-second retry succeeded
+(134.9s total, 132.0s of which was model load) and correctly classified a
+live test message as `cancellation`, matching the chapter's own ground
+truth — disclosed as an illustrative spot-check, not a substitute for the
+chapter's own fixed, fully-reproducible 50-item dataset. Grounded in 4
+real, live-verified sources (scikit-learn's confusion-matrix and
+`precision_recall_fscore_support` docs; Rajpurkar et al.'s SQuAD paper,
+arXiv:1606.05250; Guo et al.'s "On Calibration of Modern Neural Networks,"
+arXiv:1706.04599; scikit-learn's probability-calibration guide).
+
+8 exercises (Nettlebridge Credit Union/DisputeSort, 29/29 on
+`solution.py`), 8 practice scenarios (8 fresh orgs, 8/8 on `solution.py`),
+two `ai-paired.html` pages (Quarrymont Municipal Utilities/
+ServiceRequestRoute for exercises, Alderpass Regional Hospital Network/
+IntakeCategorize for practice), 8 interview questions across all 4 levels,
+a real quiz, and **this chapter's own Module 5 applied-lab project**
+(Ravensmoor Regional Water Authority's MeterDisputeSort — per the
+curriculum map's own Module 5 lab description, "build a classification
+eval with threshold selection," a single-chapter deliverable distinct from
+the course's numbered L1-L4 ladder projects; `solution.py` scores a
+perfect 27/27, combining 6 deterministic checks with a structurally-graded
+open-ended launch decision memo). Fictional-org check found zero
+collisions across all sibling repos and this course's own Chapters 1-8 for
+13 new orgs (Vosswick, Nettlebridge, Quarrymont, Alderpass, Copperlane,
+Brackendale, Harrowmere, Silverquill, Marlowick, Cindergate, Thistlebrook,
+Oakenfield, Ravensmoor) — two candidate names (Fennimore, Coldharbor) were
+caught colliding with sibling/own-course content and struck before use.
+Registration updated: `assets/chapters-data.js` (Ch. 9 now has a `path`),
+`index.html` hero ("9 of 13 chapters live"), `docs/curriculum/index.html`
+(Ch. 9 card "Live", Module 5 feature card "In Progress").
+`scripts/local_check.sh` passes clean; all three `solution.py` files
+(exercises 29/29, practice 8/8, project 27/27) run clean, all three
+starters fail cleanly (low score, no crash) with every TODO unfilled. See
+`quality-audits/chapter-09-audit.md` for full detail.
+
+**Local-only**: still no remote/push until a human explicitly authorizes it.
+
 ## Next Recommended Task
 
-Two candidate next units, in priority order:
+**Build Chapter 10 ("Evaluating Generation, RAG, and Multi-Turn
+Systems"), continuing Module 5 (Evaluation by Task Type).** Chapter 9
+("Evaluating Classification and Extraction") is complete and live,
+opening Module 5 with classification/extraction-specific metrics
+(confusion matrices, per-class/macro/micro/weighted P/R/F1, multi-label
+eval, extraction exact-vs-partial and token/span-level matching,
+threshold selection, calibration/ECE). Chapter 10 is the module's middle
+chapter, per `docs/curriculum/CURRICULUM_MAP.md`'s own scope: faithfulness
+and groundedness for generated/RAG output (does the output actually
+reflect the retrieved/source content, without fabrication), relevance
+(does the output actually answer what was asked), and multi-turn-specific
+evaluation (coherence across turns, goal completion across a whole
+conversation, not just a single-turn score). The curriculum map's own
+Module 5 lab for this chapter: "build a RAG-answer faithfulness/
+groundedness eval."
 
-**Option A (recommended) — Build the L3 Independent project now that
-Chapter 8 has unlocked it.** Per `docs/curriculum/CURRICULUM_MAP.md`, the
-L3 Independent project is "a statistically rigorous comparison of two
-prompt/model candidates across multiple task types" — it composes Chapter
-7's sample-size + confidence-interval half with Chapter 8's
-significance-testing half. It was deliberately deferred out of Chapter 8's
-own build (see the Ch. 8 audit's project-timing decision) so it can be
-built as its own focused, multi-task-type deliverable rather than appended
-to a single chapter. Decide where it lands (a dedicated `projects/`-level
-artifact vs. `chapter-08/project/`) and state the decision explicitly.
-Reuse none of the 96 excluded fictional orgs (Ch. 7 audit's running list,
-extended by Ch. 8's 12 — see `quality-audits/chapter-08-audit.md`); grep
-every sibling `*-for-everyone` repo before finalizing any new org name, as
-that check has caught a real collision in every chapter so far.
+Same build conventions as Ch. 1-9: `python-for-everyone` file pattern per
+chapter (`lesson.html`, `quiz.html`, `interview-questions.md`+`.html`,
+`exercises/`, `practice/`, and a `project/` if the curriculum map's own
+Module 5 lab structure calls for one at this chapter, each with
+`README.md`+`starter.py`+`solution.py`+`index.html`, `ai-paired.html` in
+exercises/practice), stdlib-only self-implemented code (no `scikit-learn`,
+`numpy`, or other third-party metrics package — self-implement any
+n-gram/overlap/faithfulness-checking logic the same way Chapter 9
+self-implemented every classification/extraction metric), real
+live-fetched sources cited in-lesson (strong candidates: RAGAS's own
+faithfulness/answer-relevance metric definitions, a groundedness/
+hallucination-detection paper, and any multi-turn dialogue evaluation
+paper — verify all live via `WebFetch`/`WebSearch`, do not cite from
+training-data memory), a fresh fictional hook org, and **push the
+code-window density bar at least as high as Chapter 9's own 12-block/
+24-`<pre><code>`-element count — Chapter 9 was a deliberate, disclosed
+increase over Chapters 2-8's 8-block/17-element convention, and this
+should not regress back down.**
 
-**Option B — Build Chapter 9 ("Evaluating Classification and Extraction"),
-opening Module 5 (Evaluation by Task Type).** Module 5 shifts from
-statistical machinery to per-task-type methodology. Chapter 9 scope
-(per the curriculum map): precision, recall, F1, confusion matrices,
-calibration curves, and threshold selection for classification and
-extraction eval. Same build conventions as Ch. 1-8: `python-for-everyone`
-file pattern per chapter, stdlib-only self-implemented code at the 8+
-code-window density bar, real live-fetched sources cited in-lesson, a
-fresh fictional hook org checked against the 96-org exclusion list,
-`scripts/local_check.sh` clean before commit, registration updated
-(`chapters-data.js` path, `index.html` hero counts, `docs/curriculum/
-index.html` card + Module 5 status), and a `quality-audits/
-chapter-09-audit.md` extending the running org list to 96+. Live Ollama
-becomes more genuinely load-bearing again for a task-type chapter — make a
-fresh judgment call and check it fresh (`curl .../api/tags` then a
-`curl -m 170` smoke test) rather than inheriting Ch. 7-8's not-needed
-decision.
+**Fictional-org exclusion list is now 108 orgs across Chapters 1-9** (the
+96 from Chapter 8's audit plus Chapter 9's 13 new names: Vosswick,
+Nettlebridge, Quarrymont, Alderpass, Copperlane, Brackendale, Harrowmere,
+Silverquill, Marlowick, Cindergate, Thistlebrook, Oakenfield, Ravensmoor —
+see `quality-audits/chapter-09-audit.md`). Reuse none of these 108; grep
+every sibling `*-for-everyone` repo AND this repo's own Chapters 1-9
+before finalizing any new org name — that check has caught a real
+collision in every chapter so far (Chapter 9's own build caught two,
+Fennimore and Coldharbor, before use).
 
-Whichever is chosen, follow this course's established handoff pattern:
-one self-contained background agent (Sonnet, not Opus, per the user's
-standing quota guidance), given full context pulled from this section;
-main session verifies the commit landed on disk before chaining onward;
-that finishing unit writes the next "Next Recommended Task" here.
+Live Ollama is a genuine, fresh judgment call for Chapter 10 specifically:
+a RAG-faithfulness/groundedness eval plausibly benefits from at least one
+real generation call to check against retrieved context, but budget for
+this sandbox's documented intermittent-hang pattern (Chapter 9's own
+build needed a 280-second timeout after a 170-second one failed) — check
+`curl .../api/tags` first, then a generously-timed smoke test, and decide
+based on that fresh result rather than assuming either a prior chapter's
+live-call success or Ch. 7-8's not-needed decision generalizes here.
+
+Follow this course's established handoff pattern: one self-contained
+background agent (Sonnet, not Opus, per the user's standing quota
+guidance), given full context pulled from this section; main session
+verifies the commit landed on disk before chaining onward; that finishing
+unit writes the next "Next Recommended Task" here (Chapter 11, "Evaluating
+Agents and Tool-Use," closing Module 5).

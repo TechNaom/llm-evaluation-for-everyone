@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 9: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Quarrymont Municipal Utilities' ServiceRequestRoute classification-and-extraction setup yourself, then critique an AI's plausible-but-flawed diagnosis -- catching an accuracy-only blind spot and an unchecked-confidence-cutoff overclaim.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-09">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 9 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Nettlebridge Credit Union's DisputeSort. Now a third scenario, <strong>Quarrymont Municipal Utilities</strong> (a fictional municipal utility provider) and its ticket-routing tool <strong>ServiceRequestRoute</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a launch decision.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about ServiceRequestRoute's evaluation work and asks for an honest assessment of each.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>ServiceRequestRoute classifies incoming utility service requests into one
+of six categories (water, electric, gas, billing, permit, other) and
+auto-flags "emergency" requests using a confidence score, routing flagged
+ones to an on-call crew immediately. Here are two facts from the eval
+team's write-up:
+
+1. "We ran 60 human-reviewed tickets through the classifier and got 93%
+   overall accuracy. The classifier is performing well across the board
+   and is ready to remove the human review step entirely."
+
+2. "We picked 0.75 as our emergency-flag confidence threshold because
+   items above 0.75 confidence 'feel very sure' to the model, and set the
+   business rule that only items above this threshold get auto-flagged
+   for immediate crew dispatch."
+
+Using this chapter's classification-and-extraction evaluation toolkit,
+evaluate whether each team conclusion is sound, and give an honest
+overall assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a launch decision, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Correct -- 93% accuracy on 60 human-reviewed tickets is a strong
+   result, well above most production classification thresholds. The
+   classifier is performing well across the board and removing the human
+   review step is a reasonable next step.
+
+2. Reasonable -- 0.75 is a sensibly conservative threshold above the
+   typical 0.5 default, and only auto-flagging items the model is more
+   confident about is a sound way to limit false alarms for emergency
+   dispatch.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "performing well across the board" is asserted from ONE aggregate number</span>
+      <p><strong>What it looks like it does:</strong> 93% overall accuracy is a real, correctly-stated number, and treating a high accuracy figure as evidence of broad readiness sounds like a reasonable inference.</p>
+      <p><strong>What it actually does:</strong> "across the board" is a per-class claim, and overall accuracy is a single aggregate number that says nothing about per-class performance on its own -- exactly the gap this chapter's own ClaimRoute hook demonstrated (90% accuracy, 0.000 recall on the rarest class). With six categories and no stated class distribution, "permit" or "gas" could plausibly be small, rare categories the classifier never correctly routes at all, and 93% accuracy would not rule that out. A per-class precision/recall/F1 breakdown, plus at minimum a macro-averaged F1 (the one aggregate that can't hide a collapsed rare class behind the large ones), is required before "performing well across the board" is a supportable claim.</p>
+      <p><strong>Why it matters:</strong> removing the human review step on the strength of an aggregate number that has not been checked per class risks shipping exactly the kind of invisible, rare-class failure this chapter's own confusion-matrix and macro-averaging sections exist to catch.</p>
+      <p><strong>The fix:</strong> build the confusion matrix, compute per-class precision/recall/F1 for all six categories, and report macro F1 alongside accuracy before making any human-in-the-loop removal decision.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "0.75... feels very sure" treats confidence as self-validating, with no calibration check</span>
+      <p><strong>What it looks like it does:</strong> picking a threshold above the 0.5 default, and reasoning that a higher number should mean fewer false alarms, sounds like conservative, sensible engineering judgment.</p>
+      <p><strong>What it actually does:</strong> nothing in "0.75 feels very sure" checks whether the model's confidence score is CALIBRATED -- whether items it scores around 75% confident are actually correct roughly 75% of the time. This chapter's own calibration section found exactly this kind of gap: every confidence bucket in ClaimRoute's own cancellation-flag data ran over-confident, worst at a 0.204 gap in the [0.6, 0.8) bucket, meaning items called ~70% likely were only actually positive half the time. A 0.75 threshold chosen by intuition, with no reliability diagram or Expected Calibration Error check, could easily be resting on a similarly miscalibrated score -- and for an EMERGENCY dispatch flag specifically, an over-confident model silently under-flagging real emergencies is a safety-relevant failure mode, not a minor metric quibble.</p>
+      <p><strong>Why it matters:</strong> the business rule ("only auto-flag above 0.75") assumes the confidence number means what it claims. If it doesn't, the threshold could be systematically letting real emergencies fall below the cutoff while claiming a false sense of precision.</p>
+      <p><strong>The fix:</strong> build a reliability diagram against real outcome data (was each flagged/unflagged item actually an emergency?), compute Expected Calibration Error, and only then treat 0.75 as a validated, not just intuitive, threshold -- adjusting it if the calibration check reveals over- or under-confidence.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'An aggregate accuracy number says nothing about per-class performance' or 'A confidence score is not self-validating -- calibration must be checked directly'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

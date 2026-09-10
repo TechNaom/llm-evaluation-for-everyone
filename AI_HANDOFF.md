@@ -49,12 +49,12 @@ its subject sits close to one of these three neighbors — not just in
 `docs/discovery-notes.md`. This is the discipline that keeps the course
 from drifting into duplicating a sibling course over many sessions.
 
-## Current state (as of 2026-08-30)
+## Current state (as of 2026-09-10)
 
 **Read `PROJECT_STATE.md` for the authoritative, up-to-date status.**
-Short version: Chapters 1-7 are built and live (Modules 1-3 complete,
-Module 4 in progress) — see the two new bullets above for Chapters 6-7's
-own summaries, and `PROJECT_STATE.md`'s "Completed" and "Session Log"
+Short version: Chapters 1-9 are built and live (Modules 1-4 complete,
+Module 5 in progress) — see "Last completed: Chapter 9" above for its own
+summary, and `PROJECT_STATE.md`'s "Completed" and "Session Log"
 sections for full detail. The narrative below describes the course's
 **first session** (interrupted FOUR times — a connection error, a 403
 auth error, and two separate account session/usage-limit cutoffs — none
@@ -385,7 +385,39 @@ continuing, not redone.
   wherever its subject sits close to theirs — Chapter 1 modeled this
   directly in its "Why This Course Exists" section.
 
-## Last completed: Chapter 8 (closes Module 4)
+## Last completed: Chapter 9 (opens Module 5)
+
+**Chapter 9 — "Evaluating Classification and Extraction" — is built,
+validated, registered, audited, and committed.** It opens Module 5
+(Evaluation by Task Type), shifting from Modules 1-4's task-agnostic
+machinery to methodology specific to classification and extraction: the
+confusion matrix; per-class precision/recall/F1; macro vs. micro vs.
+weighted averaging (and why they can disagree sharply on imbalanced
+data); multi-label evaluation (subset accuracy, Hamming loss, per-label
+P/R/F1); extraction's exact-match trap and the token-level/span-level
+partial-match fix; the precision-recall tradeoff and threshold selection
+against a stated business constraint; and calibration (reliability
+diagrams, Expected Calibration Error). All self-implemented in Python
+stdlib only (no `scikit-learn`/`numpy`). Hook: Vosswick Home Insurance's
+ClaimRoute, whose "90% accuracy" hid a rare class (`cancellation`) with
+0.000 recall — the same "an aggregate number hides a real failure"
+pattern Chapter 1 established, now applied to classification. `lesson.html`
+contains **12 code-window blocks (24 total `<pre><code>` elements) — a
+deliberate density increase over Chapters 2-8's 8-block/17-element
+convention.** Ollama was checked fresh and genuinely used for one
+disclosed spot-check (a first 170s-timeout call failed/killed, a
+280s-timeout retry succeeded in 134.9s and correctly classified a live
+test message) — illustrative, not a substitute for the chapter's own
+fixed 50-item dataset. Registration updated (`assets/chapters-data.js`
+path, `index.html` hero "9 of 13 chapters", `docs/curriculum/index.html`
+Ch. 9 "Live" + Module 5 "In Progress"); `scripts/local_check.sh` clean;
+exercises 29/29, practice 8/8, and this chapter's own Module 5
+applied-lab project (Ravensmoor Regional Water Authority/MeterDisputeSort)
+27/27. Full record in `quality-audits/chapter-09-audit.md`, which extends
+the running fictional-org exclusion list to **108 orgs across Chapters
+1-9**.
+
+## Last completed before that: Chapter 8 (closes Module 4)
 
 **Chapter 8 — "Significance Testing for Model and Prompt Comparison" —
 is built, validated, registered, audited, and committed.** It answered
@@ -411,26 +443,30 @@ below).
 ## Current task: pick up the next unit
 
 See `PROJECT_STATE.md`'s "Next Recommended Task" section for full detail.
-Two candidates, in priority order:
 
-- **Option A (recommended): build the L3 Independent project** — "a
-  statistically rigorous comparison of two prompt/model candidates across
-  multiple task types," which Chapter 8 has now unlocked (it composes
-  Chapter 7's sample-size + CI half with Chapter 8's significance-testing
-  half). Deferred out of Chapter 8's own build so it can be a focused,
-  multi-task-type deliverable. Decide where it lands and document it.
-- **Option B: build Chapter 9, "Evaluating Classification and
-  Extraction," opening Module 5 (Evaluation by Task Type)** — precision,
-  recall, F1, confusion matrices, calibration curves, threshold
-  selection. Same build conventions as Ch. 1-8. Live Ollama becomes more
-  genuinely load-bearing for a task-type chapter — make a fresh judgment
-  call and check it fresh.
+**Build Chapter 10, "Evaluating Generation, RAG, and Multi-Turn Systems,"
+continuing Module 5.** Scope per the curriculum map: faithfulness/
+groundedness for generated and RAG output, relevance, and multi-turn
+coherence/goal completion. The module's own lab for this chapter: "build
+a RAG-answer faithfulness/groundedness eval." Same build conventions as
+Ch. 1-9, stdlib-only self-implemented code, real live-fetched sources
+(RAGAS's faithfulness/answer-relevance definitions and a groundedness/
+hallucination paper are strong candidates — verify live, do not cite from
+memory), and **match or exceed Chapter 9's own 12-block/24-element code
+density** (a deliberate increase this session made over Chapters 2-8's
+8-block/17-element convention — do not regress).
 
-Whichever is chosen: do NOT reuse any of the 96 excluded fictional orgs
-(`quality-audits/chapter-08-audit.md`); grep every sibling
-`*-for-everyone` repo before finalizing any new org name. Run
-`scripts/local_check.sh` clean before committing. Use a Sonnet background
-agent (not Opus) per the user's standing quota guidance.
+Do NOT reuse any of the **108 excluded fictional orgs**
+(`quality-audits/chapter-09-audit.md`); grep every sibling
+`*-for-everyone` repo AND this repo's own Chapters 1-9 before finalizing
+any new org name — Chapter 9's own build caught two candidate collisions
+(Fennimore, Coldharbor) this way before use. Run `scripts/local_check.sh`
+clean before committing. Use a Sonnet background agent (not Opus) per the
+user's standing quota guidance. Check Ollama fresh
+(`curl .../api/tags` then a generously-timed smoke test, budgeting for
+this sandbox's documented intermittent-hang pattern) and make an
+independent judgment call for this chapter rather than assuming any prior
+chapter's live-Ollama decision generalizes.
 ## Important architectural decisions (see PROJECT_STATE.md for full detail)
 
 1. Model/API policy: `openai` Python package pointed at Ollama's local
