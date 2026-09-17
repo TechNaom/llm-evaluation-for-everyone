@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluating Agents and Tool-Use Project — LLM Evaluation for Everyone</title>
+<meta name="description" content="Module 5 applied lab: build an agent-trajectory eval for a fictional IT-services company's helpdesk agent -- per-step trajectory classification, a dependency/order-violation checker, task completion, a combined SHIP/HOLD gate, and a launch decision memo.">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-11">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../interview-questions.html">&larr; Back to interview questions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 11 Project &middot; Module 5 Applied Lab</span>
+    <span class="reading-time">~60 min</span>
+  </div>
+  <h1>Project: Wickfield IT Services' HelpDeskPilot</h1>
+  <p>
+    Wickfield IT Services, a fictional corporate IT support provider, uses
+    <strong>HelpDeskPilot</strong> to handle employee tickets -- password
+    resets, access grants, and hardware escalations -- by calling tools.
+    Your job: implement this chapter's own trajectory-classification,
+    order-violation, and task-completion toolkit yourself against real,
+    fixed pilot data, and write a launch decision memo.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this is Module 5's applied lab, not a numbered L-project</span>
+    Per <code>docs/curriculum/CURRICULUM_MAP.md</code>, Module 5's own lab
+    for this chapter is "build an agent-trajectory eval" -- a
+    single-chapter applied deliverable, distinct from the course's L1-L4
+    ladder projects (which compose skills across multiple chapters/modules
+    and land at their own designated points).
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run it</span>
+    Download <code>starter.py</code>, fill in every <code>&#35; TODO</code>
+    (TODOs 1-4 are deterministic; TODO 5 is an open-ended launch memo),
+    then run <code>python3 starter.py</code> to see your score. Compare
+    against <code>solution.py</code>, which scores a perfect 40/40, and
+    self-grade against <code>RUBRIC.md</code>.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+    <a href="RUBRIC.md">RUBRIC.md</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Per-step trajectory classification</h3>
+    <p>Implement tool-name alignment-based classification (CORRECT / WRONG_ARGS / WRONG_TOOL / MISSING_STEP / EXTRA_STEP) for HelpDeskPilot's 10-ticket pilot batch.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Dependency/order-violation checking</h3>
+    <p>Implement a checker that flags when a sensitive action happens before identity is verified for the same employee.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Task completion (ground truth)</h3>
+    <p>Implement a ground-truth completion check comparing each ticket's actual final resolving call to its correct tool and arguments.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Combined Agent-Trajectory Eval gate</h3>
+    <p>Bundle task completion rate, tool-call precision, and order violations into one SHIP/HOLD verdict against stated floors.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> <span class="badge-coming-soon">Open-ended</span> Launch decision memo</h3>
+    <p>Write the memo Wickfield's team actually needs -- all three numbers cited, the specific order-violation tickets named, and an explicit SHIP or HOLD call.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../interview-questions.html">&larr; Back to Interview Questions</a>
+    <a href="../quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

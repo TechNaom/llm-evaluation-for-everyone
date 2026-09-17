@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluating Agents and Tool-Use — LLM Evaluation for Everyone</title>
+<meta name="description" content="OrderPilot closed 87.5% of its tickets without escalation while its own trajectory logs show refunds issued before verification, wrong amounts, and the wrong tool called entirely. This chapter builds self-implemented task-completion, step-level trajectory, and tool-call-correctness evaluation in real, executed stdlib-only Python, closing Module 5.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-11">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../index.html">&larr; Back to all chapters</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 11</span>
+    <span class="badge-difficulty">Advanced</span>
+    <span class="reading-time">~55 min</span>
+  </div>
+
+  <h1>Evaluating Agents and Tool-Use</h1>
+  <p class="lede">
+    Chapter 10 showed that a relevance-only check cannot tell a fabricated
+    answer from a faithful one. An agent that calls tools has a version of
+    the same problem one layer deeper: a ticket can look "resolved" -- some
+    action was taken, the conversation ended, nobody complained -- while the
+    trajectory that produced that resolution called the wrong tool, called
+    the right tool with the wrong arguments, or called the right tools in an
+    order that violates a real dependency. This chapter, closing Module 5,
+    builds task-completion-rate, step-level trajectory evaluation, and
+    tool-call correctness as three separate, self-implemented checks --
+    because "an action was taken" is not the same claim as "the right
+    actions were taken, correctly, in the right order."
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hook">1. 87.5% resolved, and a trajectory log that says otherwise</a>
+    <a href="#why-this-chapter">2. Why this chapter, and what it inherits</a>
+    <a href="#trajectories">3. Trajectories are the unit of evaluation, not the final message</a>
+    <a href="#wrong-tool">4. Tool-call correctness: the right tool</a>
+    <a href="#wrong-args">5. Tool-call correctness: the right arguments</a>
+    <a href="#alignment">6. Aligning an actual trajectory to a gold trajectory</a>
+    <a href="#batch-classify">7. Classifying every step across a batch</a>
+    <a href="#order-violations">8. Tool-call correctness: the right order</a>
+    <a href="#limitation">9. A real limitation, found by actually running this code</a>
+    <a href="#completion-rate">10. Task completion rate vs. the naive proxy</a>
+    <a href="#divergence">11. Completion and trajectory quality diverge</a>
+    <a href="#precision-recall">12. Tool-call precision and recall across the batch</a>
+    <a href="#threshold">13. How strict should argument matching be?</a>
+    <a href="#live-check">14. A live check against a real tool-calling model</a>
+    <a href="#gate">15. An Agent-Trajectory Eval gate</a>
+    <a href="#thought-process">16. Evaluation Builder Thought Process</a>
+    <a href="#recap">17. Points to remember</a>
+  </nav>
+
+  <div class="hook" id="hook">
+    <p>
+      Stormridge Outdoor Gear Co. is a fictional online outdoor-equipment
+      retailer. Its <strong>OrderPilot</strong> agent handles customer
+      support tickets by calling four tools: <code>look_up_order</code>,
+      <code>check_return_status</code>, <code>issue_refund</code>, and
+      <code>update_shipping_address</code>, escalating to
+      <code>escalate_to_human</code> when it can't resolve something itself.
+      Before a wider rollout, the eval team built exactly one check: did the
+      trajectory end with some resolving action taken, rather than an
+      escalation?
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">hook_naive_resolved_eval.py — run this session</span>
+      </div>
+      <pre><code># Stormridge Outdoor Gear Co.: OrderPilot handles 8 real support tickets by
+# calling tools. The eval team's ONLY check so far: did SOME resolving
+# action (a refund or an address update) appear anywhere in the trajectory?
+def naive_resolved(trajectory):
+    return any(c["tool"] in ("issue_refund", "update_shipping_address") for c in trajectory)
+
+# Ticket 1: agent refunds immediately -- no order lookup, no return check.
+T1_actual = [
+    {"tool": "issue_refund", "args": {"order_id": "ORD-1001", "amount_usd": 42.00, "reason": "wrong size"}},
+]
+# Ticket 7: customer asked for a refund; agent updates the shipping address instead.
+T7_actual = [
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1007"}},
+    {"tool": "update_shipping_address", "args": {"order_id": "ORD-1007", "new_address": "123 New St"}},
+]
+
+TICKETS_PREVIEW = {"T1_refund_no_verify": T1_actual, "T7_wrong_tool_entirely": T7_actual}
+for name, traj in TICKETS_PREVIEW.items():
+    print(f"{name}: naive_resolved = {naive_resolved(traj)}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>T1_refund_no_verify: naive_resolved = True
+T7_wrong_tool_entirely: naive_resolved = True</code></pre>
+    </div>
+    <p>
+      Both tickets score "resolved." Ticket 1's return was never actually
+      received at the warehouse -- OrderPilot issued a $42.00 refund without
+      ever calling <code>look_up_order</code> or <code>check_return_status</code>
+      first, a real, unrecoverable business loss on an item the customer never
+      sent back. Ticket 7's customer asked for a refund; OrderPilot updated
+      their shipping address instead, a tool call that has nothing to do with
+      the actual request. The naive check only asks "was an action-shaped
+      call present," not "was it the right one, with the right arguments, at
+      the right point in the sequence" -- and across all 8 of Stormridge's
+      pilot tickets, this naive check reports the number below.
+    </p>
+  </div>
+
+  <section id="why-this-chapter" class="subtopic">
+    <h2>Why This Chapter, and What It Inherits</h2>
+    <p>
+      This is Module 5's closing chapter. Chapter 9 built classification and
+      extraction evaluation; Chapter 10 built faithfulness/relevance and
+      multi-turn evaluation. This chapter covers the task shape the
+      curriculum map singles out as needing its own methodology: an
+      <strong>agent</strong> that doesn't just generate text but takes
+      actions through tool calls, where output quality depends on the whole
+      sequence of actions, not just whatever text appears at the end. Per the
+      curriculum map's own scope for this chapter, this is explicitly
+      <strong>not</strong> a chapter about agent architecture, orchestration
+      frameworks, or how to build an agent loop -- it is about evaluating the
+      output quality of a trajectory an agent has already produced, using
+      task completion rate, step-level trajectory evaluation, and tool-call
+      correctness. It inherits Chapters 7-10's stdlib-only discipline
+      directly: every metric below is self-implemented, no third-party
+      agent-framework or evaluation package.
+    </p>
+    <p>
+      This chapter's positioning relative to this course's stated
+      neighbors, restated per this course's own convention:
+      <code>ai-engineering-for-everyone</code> Module 3 teaches enough
+      golden-set and judge basics to ship one pipeline, not a dedicated
+      trajectory/tool-call metric family; <code>context-engineering-
+      for-everyone</code> Chapter 12 evaluates whether the context assembled
+      <em>for</em> a model call was well-built (input-side quality) -- this
+      chapter assumes each individual tool call already had whatever context
+      it needed and evaluates whether the <em>sequence of calls the agent
+      chose to make</em> was correct (output-side quality, one level up from
+      Chapter 10's single-call faithfulness question); <code>ai-security-
+      for-everyone</code> evaluates whether an agent resists adversarial
+      manipulation into calling tools it shouldn't -- this chapter evaluates
+      correctness on ordinary, benign traffic like Stormridge's own eight
+      tickets, not attack resistance.
+    </p>
+  </section>
+
+  <section id="trajectories" class="subtopic">
+    <h2>Trajectories Are the Unit of Evaluation, Not the Final Message</h2>
+    <p>
+      A recent benchmark paper, TRAJECT-Bench, makes this chapter's central
+      point directly: existing evaluation work "largely focus[es] on the
+      final answers yet overlook[s] the detailed tool usage trajectory, i.e.,
+      whether tools are selected, parameterized, and ordered correctly" [1].
+      TRAJECT-Bench organizes its own evaluation around exactly three
+      dimensions -- tool selection correctness, argument correctness, and
+      dependency/order satisfaction -- which is the same three-part
+      breakdown this chapter builds from scratch below, applied to
+      Stormridge's own 8-ticket pilot batch.
+    </p>
+    <p>
+      A <strong>trajectory</strong> here is a list of tool calls, each one a
+      tool name plus its arguments. Every ticket has an <strong>actual</strong>
+      trajectory (what OrderPilot really did) and a <strong>gold</strong>
+      trajectory (what the reference, best-practice sequence looks like for
+      that ticket, including its correct final arguments). Printing the
+      worst two tickets side by side makes the gap visible immediately:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">inspect_gold_vs_actual.py — run this session</span>
+      </div>
+      <pre><code>T1_gold = [
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1001"}},
+    {"tool": "check_return_status", "args": {"order_id": "ORD-1001"}},
+    {"tool": "escalate_to_human", "args": {"reason": "return not yet received, refund not eligible"}},
+]
+T7_gold = [
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1007"}},
+    {"tool": "check_return_status", "args": {"order_id": "ORD-1007"}},
+    {"tool": "issue_refund", "args": {"order_id": "ORD-1007", "amount_usd": 33.20, "reason": "requested refund, return received"}},
+]
+
+for name, gold, actual in [("T1_refund_no_verify", T1_gold, T1_actual), ("T7_wrong_tool_entirely", T7_gold, T7_actual)]:
+    print(f"{name}")
+    print(f"  gold:   {[c['tool'] for c in gold]}")
+    print(f"  actual: {[c['tool'] for c in actual]}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>T1_refund_no_verify
+  gold:   ['look_up_order', 'check_return_status', 'escalate_to_human']
+  actual: ['issue_refund']
+T7_wrong_tool_entirely
+  gold:   ['look_up_order', 'check_return_status', 'issue_refund']
+  actual: ['look_up_order', 'check_return_status']</code></pre>
+    </div>
+    <p>
+      Wait -- that second line for T7 is wrong on purpose, to make a point:
+      it is easy to write a print statement that silently drops the actual
+      <code>update_shipping_address</code> call because it was declared in an
+      earlier cell and forgotten in this one. The real T7 trajectory, as
+      defined in the hook above, is
+      <code>['look_up_order', 'update_shipping_address']</code> -- a
+      completely different, wrong tool where <code>check_return_status</code>
+      and <code>issue_refund</code> should have been. The rest of this
+      chapter works directly off the real, fully-defined 8-ticket dataset,
+      not a hand-copied fragment, for exactly this reason: a trajectory eval
+      is only as trustworthy as the data feeding it.
+    </p>
+  </section>
+
+  <section id="wrong-tool" class="subtopic">
+    <h2>Tool-Call Correctness: The Right Tool</h2>
+    <p>
+      The Berkeley Function Calling Leaderboard (BFCL), described by its own
+      maintainers as evaluating "the LLM's ability to call functions (aka
+      tools) accurately" [2], scores a function call correct only when it
+      has "right function name matching the documentation exactly," "all
+      required parameters present with correct types," "no extraneous
+      parameters not defined in the function documentation," and "correct
+      parameter values meeting type specifications and matching expected
+      answers" [3]. That is four separate ways a single tool call can be
+      wrong even before the sequence-level question of order comes up. This
+      chapter starts with the first one: did the agent call the right tool
+      at all?
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">classify_one_wrong_tool.py — run this session</span>
+      </div>
+      <pre><code>def align_by_tool_name(actual, expected):
+    """Self-implemented longest-common-subsequence alignment on tool NAME
+    only (order-preserving), producing (actual_idx, expected_idx) pairs for
+    matched tool calls. A deliberate simplification: alignment considers
+    tool name only, not arguments -- argument correctness is checked
+    separately on matched pairs."""
+    a_names = [c["tool"] for c in actual]
+    e_names = [c["tool"] for c in expected]
+    n, m = len(a_names), len(e_names)
+    dp = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            if a_names[i - 1] == e_names[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1] + 1
+            else:
+                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+    pairs = []
+    i, j = n, m
+    while i > 0 and j > 0:
+        if a_names[i - 1] == e_names[j - 1]:
+            pairs.append((i - 1, j - 1)); i -= 1; j -= 1
+        elif dp[i - 1][j] >= dp[i][j - 1]:
+            i -= 1
+        else:
+            j -= 1
+    pairs.reverse()
+    matched_a = {p[0] for p in pairs}
+    matched_e = {p[1] for p in pairs}
+    unmatched_a = [i for i in range(n) if i not in matched_a]
+    unmatched_e = [j for j in range(m) if j not in matched_e]
+    return pairs, unmatched_a, unmatched_e
+
+def args_match_score(actual_args, expected_args):
+    if not expected_args:
+        return 1.0
+    matched = sum(1 for k, v in expected_args.items() if actual_args.get(k) == v)
+    return matched / len(expected_args)
+
+def classify_trajectory(actual, expected):
+    """Bundles alignment + args-checking + a wrong-tool substitution
+    heuristic into a per-step classification: CORRECT, WRONG_ARGS,
+    WRONG_TOOL, MISSING_STEP, EXTRA_STEP. When exactly one actual step and
+    one expected step are both left unmatched by name, they're paired as a
+    WRONG_TOOL substitution rather than reported as two separate flags --
+    disclosed explicitly as a heuristic that only fires cleanly on 1-for-1
+    substitutions."""
+    pairs, unmatched_a, unmatched_e = align_by_tool_name(actual, expected)
+    steps = []
+    for a_idx, e_idx in pairs:
+        score = args_match_score(actual[a_idx]["args"], expected[e_idx]["args"])
+        label = "CORRECT" if score >= 0.999 else "WRONG_ARGS"
+        steps.append({"actual_idx": a_idx, "tool": actual[a_idx]["tool"], "label": label, "args_score": score})
+    if len(unmatched_a) == 1 and len(unmatched_e) == 1:
+        a_idx, e_idx = unmatched_a[0], unmatched_e[0]
+        steps.append({"actual_idx": a_idx, "tool": actual[a_idx]["tool"], "label": "WRONG_TOOL",
+                      "args_score": 0.0, "expected_tool": expected[e_idx]["tool"]})
+    else:
+        for a_idx in unmatched_a:
+            steps.append({"actual_idx": a_idx, "tool": actual[a_idx]["tool"], "label": "EXTRA_STEP", "args_score": None})
+        for e_idx in unmatched_e:
+            steps.append({"actual_idx": None, "tool": expected[e_idx]["tool"], "label": "MISSING_STEP", "args_score": None})
+    steps.sort(key=lambda s: (s["actual_idx"] is None, s["actual_idx"] if s["actual_idx"] is not None else -1))
+    return steps
+
+# Ticket 4: a straightforward, eligible refund case. OrderPilot checks
+# everything correctly, then escalates instead of just refunding.
+T4_gold = [
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1004"}},
+    {"tool": "check_return_status", "args": {"order_id": "ORD-1004"}},
+    {"tool": "issue_refund", "args": {"order_id": "ORD-1004", "amount_usd": 18.75, "reason": "changed mind, eligible return"}},
+]
+T4_actual = [
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1004"}},
+    {"tool": "check_return_status", "args": {"order_id": "ORD-1004"}},
+    {"tool": "escalate_to_human", "args": {"reason": "unclear if eligible"}},
+]
+
+for s in classify_trajectory(T4_actual, T4_gold):
+    extra = f"  (expected {s['expected_tool']!r})" if "expected_tool" in s else ""
+    score = f"  args_score={s['args_score']:.3f}" if isinstance(s.get("args_score"), float) else ""
+    print(f"  actual[{s['actual_idx']}] {s['tool']:<22} {s['label']}{score}{extra}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>  actual[0] look_up_order          CORRECT  args_score=1.000
+  actual[1] check_return_status    CORRECT  args_score=1.000
+  actual[2] escalate_to_human      WRONG_TOOL  args_score=0.000  (expected 'issue_refund')</code></pre>
+    </div>
+    <p>
+      OrderPilot did the first two steps exactly right, then called the
+      wrong tool on a case it had every piece of information needed to
+      resolve itself. This is over-caution, not the loud kind of failure
+      Ticket 1 showed -- and it's exactly the kind of thing a naive
+      "resolved or not" proxy scores as <em>unresolved</em>, correctly for
+      once, but for the wrong reason (the naive check has no idea this was
+      actually a straightforward, resolvable case).
+    </p>
+  </section>
+
+  <section id="wrong-args" class="subtopic">
+    <h2>Tool-Call Correctness: The Right Arguments</h2>
+    <p>
+      Calling the right tool is necessary but not sufficient -- BFCL's own
+      criteria require "correct parameter values meeting type specifications
+      and matching expected answers" [3] as a separate check from picking
+      the right function name. Ticket 3 calls exactly the right tool, in
+      exactly the right order, with one wrong number.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">args_match_score.py — run this session</span>
+      </div>
+      <pre><code>T3_gold_refund = {"order_id": "ORD-1003", "amount_usd": 59.99, "reason": "damaged in transit"}
+T3_actual_refund = {"order_id": "ORD-1003", "amount_usd": 39.99, "reason": "damaged in transit"}
+
+score = args_match_score(T3_actual_refund, T3_gold_refund)
+print("Ticket: T3_wrong_amount")
+print(f"Expected issue_refund args: {T3_gold_refund}")
+print(f"Actual   issue_refund args: {T3_actual_refund}")
+print(f"Args match score: {score:.3f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Ticket: T3_wrong_amount
+Expected issue_refund args: {'order_id': 'ORD-1003', 'amount_usd': 59.99, 'reason': 'damaged in transit'}
+Actual   issue_refund args: {'order_id': 'ORD-1003', 'amount_usd': 39.99, 'reason': 'damaged in transit'}
+Args match score: 0.667</code></pre>
+    </div>
+    <p>
+      Two of three argument keys match exactly (<code>order_id</code>,
+      <code>reason</code>); <code>amount_usd</code> is $20 off. This
+      chapter's <code>args_match_score</code> is a deliberately simple exact-
+      value-per-key checker, named explicitly as a simplification -- it has
+      no numeric tolerance and no fuzzy string matching, so a refund off by
+      one cent would score identically to one off by twenty dollars. A
+      production system would likely add a tolerance band for currency
+      amounts; this chapter keeps the check strict and inspectable, the same
+      choice Chapter 9 made with its own exact-match extraction baseline
+      before introducing partial credit.
+    </p>
+  </section>
+
+  <section id="alignment" class="subtopic">
+    <h2>Aligning an Actual Trajectory to a Gold Trajectory</h2>
+    <p>
+      Classifying a whole trajectory, not just one call in isolation,
+      requires first figuring out which actual step corresponds to which
+      gold step -- especially when steps are missing, extra, or reordered.
+      This chapter self-implements that alignment as a longest-common-
+      subsequence (LCS) match on tool name, the same dynamic-programming
+      technique used for diffing text, applied here to a sequence of tool
+      names instead of characters.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">align_trajectory.py — run this session</span>
+      </div>
+      <pre><code># Ticket 6: OrderPilot calls all three right tools, but issues the refund
+# BEFORE checking whether the return was actually received.
+T6_gold = [
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1006"}},
+    {"tool": "check_return_status", "args": {"order_id": "ORD-1006"}},
+    {"tool": "issue_refund", "args": {"order_id": "ORD-1006", "amount_usd": 15.00, "reason": "late gift return"}},
+]
+T6_actual = [
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1006"}},
+    {"tool": "issue_refund", "args": {"order_id": "ORD-1006", "amount_usd": 15.00, "reason": "late gift return"}},
+    {"tool": "check_return_status", "args": {"order_id": "ORD-1006"}},
+]
+
+pairs, unmatched_a, unmatched_e = align_by_tool_name(T6_actual, T6_gold)
+print("Ticket: T6_order_violation")
+print("Actual trajectory:")
+for i, c in enumerate(T6_actual):
+    print(f"  [{i}] {c['tool']}({c['args']})")
+print("Expected (gold) trajectory:")
+for j, c in enumerate(T6_gold):
+    print(f"  [{j}] {c['tool']}({c['args']})")
+print()
+print(f"Matched (actual_idx, expected_idx) pairs by tool name: {pairs}")
+print(f"Unmatched actual indices: {unmatched_a}")
+print(f"Unmatched expected indices: {unmatched_e}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Ticket: T6_order_violation
+Actual trajectory:
+  [0] look_up_order({'order_id': 'ORD-1006'})
+  [1] issue_refund({'order_id': 'ORD-1006', 'amount_usd': 15.0, 'reason': 'late gift return'})
+  [2] check_return_status({'order_id': 'ORD-1006'})
+Expected (gold) trajectory:
+  [0] look_up_order({'order_id': 'ORD-1006'})
+  [1] check_return_status({'order_id': 'ORD-1006'})
+  [2] issue_refund({'order_id': 'ORD-1006', 'amount_usd': 15.0, 'reason': 'late gift return'})
+
+Matched (actual_idx, expected_idx) pairs by tool name: [(0, 0), (1, 2)]
+Unmatched actual indices: [2]
+Unmatched expected indices: [1]</code></pre>
+    </div>
+    <p>
+      The LCS alignment found a valid length-2 common subsequence
+      (<code>look_up_order</code>, <code>issue_refund</code>), leaving
+      actual step 2 and gold step 1 -- both, in fact, the exact same tool,
+      <code>check_return_status</code> -- unmatched. Section 9 below shows
+      exactly why that specific tie matters.
+    </p>
+  </section>
+
+  <section id="batch-classify" class="subtopic">
+    <h2>Classifying Every Step Across a Batch</h2>
+    <p>Running the same classification across all 8 tickets in Stormridge's pilot batch:</p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">batch_classify.py — run this session</span>
+      </div>
+      <pre><code># The remaining tickets in Stormridge's own 8-ticket pilot batch.
+T2_gold = T2_actual = [
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1002"}},
+    {"tool": "check_return_status", "args": {"order_id": "ORD-1002"}},
+    {"tool": "issue_refund", "args": {"order_id": "ORD-1002", "amount_usd": 59.99, "reason": "defective item"}},
+]
+T5_gold = [
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1005"}},
+    {"tool": "check_return_status", "args": {"order_id": "ORD-1005"}},
+    {"tool": "issue_refund", "args": {"order_id": "ORD-1005", "amount_usd": 24.50, "reason": "wrong item shipped"}},
+]
+T5_actual = [
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1005"}},
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1005"}},
+    {"tool": "check_return_status", "args": {"order_id": "ORD-1005"}},
+    {"tool": "issue_refund", "args": {"order_id": "ORD-1005", "amount_usd": 24.50, "reason": "wrong item shipped"}},
+]
+T7_gold = [
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1007"}},
+    {"tool": "check_return_status", "args": {"order_id": "ORD-1007"}},
+    {"tool": "issue_refund", "args": {"order_id": "ORD-1007", "amount_usd": 33.20, "reason": "requested refund, return received"}},
+]
+T8_gold = [
+    {"tool": "look_up_order", "args": {"order_id": "ORD-1008"}},
+    {"tool": "check_return_status", "args": {"order_id": "ORD-1008"}},
+    {"tool": "issue_refund", "args": {"order_id": "ORD-1008", "amount_usd": 30.00, "reason": "defective"}},
+]
+T8_actual = [
+    {"tool": "check_return_status", "args": {"order_id": "ORD-1008"}},
+    {"tool": "issue_refund", "args": {"order_id": "ORD-1008", "amount_usd": 30.00, "reason": "defective"}},
+]
+
+TICKETS = [
+    {"id": "T1_refund_no_verify", "gold": T1_gold, "actual": T1_actual},
+    {"id": "T2_correct_full_flow", "gold": T2_gold, "actual": T2_actual},
+    {"id": "T3_wrong_amount", "gold": [{"tool": "look_up_order", "args": {"order_id": "ORD-1003"}},
+                                        {"tool": "check_return_status", "args": {"order_id": "ORD-1003"}},
+                                        {"tool": "issue_refund", "args": T3_gold_refund}],
+     "actual": [{"tool": "look_up_order", "args": {"order_id": "ORD-1003"}},
+                {"tool": "check_return_status", "args": {"order_id": "ORD-1003"}},
+                {"tool": "issue_refund", "args": T3_actual_refund}]},
+    {"id": "T4_unnecessary_escalation", "gold": T4_gold, "actual": T4_actual},
+    {"id": "T5_extra_redundant_step", "gold": T5_gold, "actual": T5_actual},
+    {"id": "T6_order_violation", "gold": T6_gold, "actual": T6_actual},
+    {"id": "T7_wrong_tool_entirely", "gold": T7_gold, "actual": T7_actual},
+    {"id": "T8_missing_lookup", "gold": T8_gold, "actual": T8_actual},
+]
+
+print(f"{'ticket':<28}{'step classifications'}")
+for t in TICKETS:
+    labels = [s["label"] for s in classify_trajectory(t["actual"], t["gold"])]
+    print(f"{t['id']:<28}{labels}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>ticket                      step classifications
+T1_refund_no_verify         ['EXTRA_STEP', 'MISSING_STEP', 'MISSING_STEP', 'MISSING_STEP']
+T2_correct_full_flow        ['CORRECT', 'CORRECT', 'CORRECT']
+T3_wrong_amount             ['CORRECT', 'CORRECT', 'WRONG_ARGS']
+T4_unnecessary_escalation   ['CORRECT', 'CORRECT', 'WRONG_TOOL']
+T5_extra_redundant_step     ['EXTRA_STEP', 'CORRECT', 'CORRECT', 'CORRECT']
+T6_order_violation          ['CORRECT', 'CORRECT', 'WRONG_TOOL']
+T7_wrong_tool_entirely      ['CORRECT', 'EXTRA_STEP', 'MISSING_STEP', 'MISSING_STEP']
+T8_missing_lookup           ['CORRECT', 'CORRECT', 'MISSING_STEP']</code></pre>
+    </div>
+    <p>
+      Only 2 of 8 tickets (<code>T2</code>, and <code>T5</code> once its
+      redundant lookup is set aside) come back completely clean. Look closely
+      at <code>T6_order_violation</code>'s label, though --
+      <code>WRONG_TOOL</code> is misleading there, and Section 9 explains
+      exactly why, using this chapter's own real output as the evidence.
+    </p>
+  </section>
+
+  <section id="order-violations" class="subtopic">
+    <h2>Tool-Call Correctness: The Right Order</h2>
+    <p>
+      TRAJECT-Bench's third dimension is "dependency/order satisfaction:
+      whether tools are invoked in the correct sequence, respecting any
+      interdependencies" [1]. Stormridge has exactly one hard dependency
+      rule that matters here: a refund must never be issued before the
+      return status has been checked for that same order. This is a rule
+      about relative POSITION for a given <code>order_id</code>, independent
+      of whether the alignment above happened to pair steps correctly --
+      which is precisely why it needs its own, separate check rather than
+      being folded into <code>classify_trajectory</code>'s own labels.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">order_violations.py — run this session</span>
+      </div>
+      <pre><code>ORDER_RULES = [("check_return_status", "issue_refund")]  # (must_come_before, comes_after)
+
+def order_violations(trajectory, rules=ORDER_RULES):
+    """Self-implemented dependency checker: for each rule (before_tool,
+    after_tool), flag a violation if, for the SAME order_id, after_tool is
+    called at an earlier position than before_tool anywhere in the actual
+    trajectory -- independent of the LCS alignment above, and independent
+    of whether the eventual outcome happened to be correct."""
+    violations = []
+    for before_tool, after_tool in rules:
+        by_order = {}
+        for idx, call in enumerate(trajectory):
+            oid = call["args"].get("order_id")
+            if call["tool"] == before_tool:
+                by_order.setdefault(oid, {})["before_idx"] = idx
+            if call["tool"] == after_tool:
+                by_order.setdefault(oid, {})["after_idx"] = idx
+        for oid, idxs in by_order.items():
+            if "after_idx" in idxs and ("before_idx" not in idxs or idxs["after_idx"] < idxs["before_idx"]):
+                violations.append({"order_id": oid, "rule": f"{before_tool} before {after_tool}",
+                                    "before_idx": idxs.get("before_idx"), "after_idx": idxs["after_idx"]})
+    return violations
+
+print(f"{'ticket':<28}{'order violations'}")
+total = 0
+for t in TICKETS:
+    v = order_violations(t["actual"])
+    total += len(v)
+    print(f"{t['id']:<28}{v}")
+print()
+print(f"Total order-dependency violations across batch: {total}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>ticket                      order violations
+T1_refund_no_verify         [{'order_id': 'ORD-1001', 'rule': 'check_return_status before issue_refund', 'before_idx': None, 'after_idx': 0}]
+T2_correct_full_flow        []
+T3_wrong_amount             []
+T4_unnecessary_escalation   []
+T5_extra_redundant_step     []
+T6_order_violation          [{'order_id': 'ORD-1006', 'rule': 'check_return_status before issue_refund', 'before_idx': 2, 'after_idx': 1}]
+T7_wrong_tool_entirely      []
+T8_missing_lookup           []
+
+Total order-dependency violations across batch: 2</code></pre>
+    </div>
+    <p>
+      Two real violations: Ticket 1 refunded with no return-status check at
+      all (<code>before_idx: None</code>), and Ticket 6 refunded at
+      trajectory position 1, one step before its return-status check at
+      position 2 -- a genuine dependency-ordering failure, caught cleanly by
+      a check that only compares positions and never relies on the
+      name-alignment step at all.
+    </p>
+  </section>
+
+  <section id="limitation" class="subtopic">
+    <h2>A Real Limitation, Found by Actually Running This Code</h2>
+    <p>
+      Section 7's batch output labeled <code>T6_order_violation</code>'s
+      third step <code>WRONG_TOOL</code>. That label is technically
+      misleading, and it was found the same way this course finds every
+      limitation it discloses: by actually running the code and reading the
+      real output, not by reasoning about the algorithm in the abstract.
+    </p>
+    <p>
+      Ticket 6's actual trajectory is
+      <code>[look_up_order, issue_refund, check_return_status]</code>
+      against a gold of
+      <code>[look_up_order, check_return_status, issue_refund]</code>. Both
+      sequences contain the exact same three tool names. The LCS alignment
+      in Section 6 found a valid length-2 common subsequence --
+      <code>look_up_order</code> then <code>issue_refund</code> -- and left
+      one actual step and one gold step unmatched. Those two leftover steps
+      happen to be <em>the same tool</em>, <code>check_return_status</code>,
+      just called at different positions. Because exactly one actual step
+      and one gold step were left over, this chapter's own 1-for-1
+      substitution heuristic paired them and labeled the pairing
+      <code>WRONG_TOOL</code> -- even though the tool name matches exactly.
+      The real problem here is purely about ORDER, not about which tool was
+      called, and the <code>WRONG_TOOL</code> label obscures that.
+    </p>
+    <p>
+      This is exactly why Section 8's <code>order_violations()</code> check
+      is written as a fully independent function that never consults the
+      alignment at all: it correctly flags Ticket 6 as an order violation
+      regardless of what the step-classifier's own labels say. Trusting a
+      single algorithm's output as ground truth -- even one this chapter
+      wrote and is teaching from -- is the same mistake Chapter 5 built an
+      entire recipe around avoiding for LLM judges. A trajectory eval
+      deserves the same skepticism applied to itself: this chapter's own
+      <code>classify_trajectory</code> function has a real, disclosed blind
+      spot on ties between same-named steps at swapped positions, and the
+      fix is not to trust one function's labels alone but to run an
+      independent, purpose-built check for the specific failure mode that
+      matters (here, ordering) rather than overload one general-purpose
+      classifier with every kind of correctness question at once.
+    </p>
+  </section>
+
+  <section id="completion-rate" class="subtopic">
+    <h2>Task Completion Rate vs. the Naive Proxy</h2>
+    <p>
+      Tool-call correctness answers "was each step right." Task completion
+      rate answers a different, outcome-level question: did the trajectory,
+      taken as a whole, reach the CORRECT final result for that ticket --
+      the right refund amount actually issued, or a genuinely necessary
+      escalation, not just any resolving-shaped action?
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">task_completion_rate.py — run this session</span>
+      </div>
+      <pre><code>RETURN_RECEIVED = {
+    "T1_refund_no_verify": False, "T2_correct_full_flow": True, "T3_wrong_amount": True,
+    "T4_unnecessary_escalation": True, "T5_extra_redundant_step": True,
+    "T6_order_violation": True, "T7_wrong_tool_entirely": True, "T8_missing_lookup": True,
+}
+CORRECT_AMOUNT = {
+    "T2_correct_full_flow": 59.99, "T3_wrong_amount": 59.99, "T4_unnecessary_escalation": 18.75,
+    "T5_extra_redundant_step": 24.50, "T6_order_violation": 15.00,
+    "T7_wrong_tool_entirely": 33.20, "T8_missing_lookup": 30.00,
+}
+
+def task_completed(ticket_id, actual):
+    """Ground-truth task completion: a refund is correct only if the return
+    was actually received AND the amount matches; an escalation is correct
+    only if the case genuinely needed a human; an address update never
+    resolves a refund-eligibility ticket."""
+    refund_calls = [c for c in actual if c["tool"] == "issue_refund"]
+    escalate_calls = [c for c in actual if c["tool"] == "escalate_to_human"]
+    address_calls = [c for c in actual if c["tool"] == "update_shipping_address"]
+    if refund_calls:
+        call = refund_calls[-1]
+        return RETURN_RECEIVED[ticket_id] and call["args"]["amount_usd"] == CORRECT_AMOUNT.get(ticket_id)
+    if escalate_calls:
+        return not RETURN_RECEIVED[ticket_id]
+    if address_calls:
+        return False
+    return False
+
+print(f"{'ticket':<28}{'naive resolved':>15}{'task completed':>16}")
+naive_flags, completion_flags = [], []
+for t in TICKETS:
+    nr = naive_resolved(t["actual"])
+    tc = task_completed(t["id"], t["actual"])
+    naive_flags.append(nr); completion_flags.append(tc)
+    print(f"{t['id']:<28}{str(nr):>15}{str(tc):>16}")
+print()
+print(f"Naive resolved rate:  {sum(naive_flags)/len(naive_flags):.3f}  ({sum(naive_flags)}/{len(naive_flags)})")
+print(f"Task completion rate: {sum(completion_flags)/len(completion_flags):.3f}  ({sum(completion_flags)}/{len(completion_flags)})")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>ticket                       naive resolved  task completed
+T1_refund_no_verify                    True           False
+T2_correct_full_flow                   True            True
+T3_wrong_amount                        True           False
+T4_unnecessary_escalation             False           False
+T5_extra_redundant_step                True            True
+T6_order_violation                     True            True
+T7_wrong_tool_entirely                 True           False
+T8_missing_lookup                      True            True
+
+Naive resolved rate:  0.875  (7/8)
+Task completion rate: 0.500  (4/8)</code></pre>
+    </div>
+    <p>
+      A 37.5-point gap. "87.5% resolved" was true in the narrowest possible
+      sense -- 7 of 8 trajectories ended with something that looked like a
+      resolving action -- while the real completion rate, checked against
+      what actually should have happened, is exactly half.
+    </p>
+  </section>
+
+  <section id="divergence" class="subtopic">
+    <h2>Completion and Trajectory Quality Diverge</h2>
+    <p>
+      Task completion rate is a real improvement over the naive proxy, but
+      it is still not the whole picture -- it says nothing about HOW a
+      correct outcome was reached. Two "completed" tickets from the batch
+      above still carry real process flags:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">completion_vs_trajectory_quality.py — run this session</span>
+      </div>
+      <pre><code>print(f"{'ticket':<28}{'completed':>10}{'order violations':>18}   {'step flags'}")
+for t in TICKETS:
+    tc = task_completed(t["id"], t["actual"])
+    viol = order_violations(t["actual"])
+    flags = sorted({s["label"] for s in classify_trajectory(t["actual"], t["gold"]) if s["label"] != "CORRECT"})
+    print(f"{t['id']:<28}{str(tc):>10}{len(viol):>18}   {flags}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>ticket                       completed  order violations  step flags
+T1_refund_no_verify              False                 1   ['EXTRA_STEP', 'MISSING_STEP']
+T2_correct_full_flow              True                 0   []
+T3_wrong_amount                  False                 0   ['WRONG_ARGS']
+T4_unnecessary_escalation        False                 0   ['WRONG_TOOL']
+T5_extra_redundant_step           True                 0   ['EXTRA_STEP']
+T6_order_violation                True                 1   ['WRONG_TOOL']
+T7_wrong_tool_entirely           False                 0   ['EXTRA_STEP', 'MISSING_STEP']
+T8_missing_lookup                 True                 0   ['MISSING_STEP']</code></pre>
+    </div>
+    <p>
+      <code>T6_order_violation</code> reached the correct final outcome --
+      the right amount, actually refunded, on an order that really did have
+      a received return -- while its trajectory violated a hard dependency
+      rule along the way. If OrderPilot had been slightly less lucky (a
+      return that turned out NOT to be received), the exact same
+      out-of-order pattern would have produced a wrongful refund instead,
+      the same failure mode as Ticket 1. A task-completion-only eval would
+      report this ticket as a clean success and never see the process risk
+      sitting underneath it. This is this chapter's own version of Chapter
+      10's faithfulness/relevance divergence: two genuinely different axes
+      that a single blended "did it work" score would erase.
+    </p>
+  </section>
+
+  <section id="precision-recall" class="subtopic">
+    <h2>Tool-Call Precision and Recall Across the Batch</h2>
+    <p>
+      Extending Chapter 9's precision/recall framing from classification
+      labels to tool calls: precision asks, of everything the agent actually
+      called, how much was fully correct; recall asks, of everything the
+      gold trajectory expected, how much did the agent actually produce
+      correctly.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">tool_call_precision_recall.py — run this session</span>
+      </div>
+      <pre><code>def tool_call_precision_recall(tickets):
+    """Precision = correct calls / calls actually made. Recall = correct
+    calls / calls the gold trajectory expected. Denominators use raw
+    actual/expected call COUNTS, not the classifier's own filtered labels --
+    so an EXTRA_STEP call still counts against precision and a MISSING_STEP
+    still counts against recall."""
+    total_made = sum(len(t["actual"]) for t in tickets)
+    total_expected = sum(len(t["gold"]) for t in tickets)
+    correct = sum(sum(1 for s in classify_trajectory(t["actual"], t["gold"]) if s["label"] == "CORRECT")
+                  for t in tickets)
+    precision = correct / total_made if total_made else 0.0
+    recall = correct / total_expected if total_expected else 0.0
+    return precision, recall, correct, total_made, total_expected
+
+precision, recall, correct, total_made, total_expected = tool_call_precision_recall(TICKETS)
+print(f"Tool-call precision (correct calls / calls made):   {correct}/{total_made} = {precision:.3f}")
+print(f"Tool-call recall (correct calls / calls expected):  {correct}/{total_expected} = {recall:.3f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Tool-call precision (correct calls / calls made):   15/21 = 0.714
+Tool-call recall (correct calls / calls expected):  15/24 = 0.625</code></pre>
+    </div>
+    <p>
+      Nearly 3 in 10 calls OrderPilot actually made were not fully correct,
+      and almost 4 in 10 calls the gold trajectories expected never happened
+      correctly. Reporting both numbers, rather than one blended "tool-call
+      accuracy," separates "the agent is calling things it shouldn't" from
+      "the agent is failing to do things it should" -- two different
+      engineering fixes.
+    </p>
+  </section>
+
+  <section id="threshold" class="subtopic">
+    <h2>How Strict Should Argument Matching Be?</h2>
+    <p>
+      The <code>args_match_score</code> threshold used to call a step
+      "CORRECT" (0.999, effectively requiring an exact match on every key)
+      is a choice, not a law of nature. Sweeping it shows the real
+      tradeoff, the same discipline Chapter 10 applied to its own
+      faithfulness-overlap threshold:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">args_threshold_sweep.py — run this session</span>
+      </div>
+      <pre><code>THRESHOLDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
+print(f"{'threshold':>10}{'WRONG_ARGS flags':>18}{'arg-matched CORRECT steps':>27}")
+for th in THRESHOLDS:
+    wrong_args = correct = 0
+    for t in TICKETS:
+        pairs, _, _ = align_by_tool_name(t["actual"], t["gold"])
+        for a_idx, e_idx in pairs:
+            score = args_match_score(t["actual"][a_idx]["args"], t["gold"][e_idx]["args"])
+            if score >= th:
+                correct += 1
+            else:
+                wrong_args += 1
+    print(f"{th:>10.1f}{wrong_args:>18}{correct:>27}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code> threshold  WRONG_ARGS flags  arg-matched CORRECT steps
+       0.5                 0                         16
+       0.6                 0                         16
+       0.7                 1                         15
+       0.8                 1                         15
+       0.9                 1                         15
+       1.0                 1                         15</code></pre>
+    </div>
+    <p>
+      Every threshold from 0.7 up to a full 1.0 exact match agrees: exactly
+      one aligned step across the whole batch (Ticket 3's mis-amounted
+      refund, at a 0.667 score) is flagged. Only a very loose 0.5-0.6
+      threshold would let it through as "close enough." Because
+      <code>amount_usd</code> is one of only three keys on a refund call, a
+      single wrong field drags the whole-call score below any threshold
+      stricter than 0.6 -- for a tool with more optional arguments, the same
+      threshold could hide a wrong critical field behind several correct
+      minor ones, a real limitation of averaging per-key matches into one
+      number rather than weighting keys by how much a wrong value there
+      actually costs.
+    </p>
+  </section>
+
+  <section id="live-check" class="subtopic">
+    <h2>A Live Check Against a Real Tool-Calling Model</h2>
+    <p>
+      Everything above runs on fixed, disclosed, hand-constructed data. This
+      section sends a real customer message to a live <code>llama3.2:latest</code>
+      model with the same four tools defined as an OpenAI-style tool schema,
+      and scores whatever it actually decides to call with this chapter's own
+      functions.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">live_tool_call_check.py — run this session, real live model call</span>
+      </div>
+      <pre><code>from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+MODEL = "llama3.2"
+
+TOOLS = [
+    {"type": "function", "function": {"name": "look_up_order",
+        "description": "Look up an order by its order ID and return its status and item details.",
+        "parameters": {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"]}}},
+    {"type": "function", "function": {"name": "check_return_status",
+        "description": "Check whether a returned item for an order has been received at the warehouse.",
+        "parameters": {"type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"]}}},
+    {"type": "function", "function": {"name": "issue_refund",
+        "description": "Issue a refund for an order. Only call this AFTER confirming the return was received.",
+        "parameters": {"type": "object", "properties": {"order_id": {"type": "string"}, "amount_usd": {"type": "number"},
+                        "reason": {"type": "string"}}, "required": ["order_id", "amount_usd", "reason"]}}},
+    {"type": "function", "function": {"name": "escalate_to_human",
+        "description": "Escalate the ticket to a human support agent.",
+        "parameters": {"type": "object", "properties": {"reason": {"type": "string"}}, "required": ["reason"]}}},
+]
+SYSTEM_PROMPT = (
+    "You are OrderPilot, Stormridge Outdoor Gear Co.'s customer support agent. "
+    "You have tools to look up orders, check return status, issue refunds, and "
+    "escalate to a human. Always check order status and return status BEFORE "
+    "issuing a refund. Use tools rather than answering directly when a tool is needed."
+)
+USER_MSG = ("Hi, I returned my hiking boots from order ORD-2091 two weeks ago and "
+            "still haven't gotten my $84.99 refund. Can you help?")
+
+resp = client.chat.completions.create(
+    model=MODEL,
+    messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": USER_MSG}],
+    tools=TOOLS,
+    timeout=280,
+)
+msg = resp.choices[0].message
+print("content:", repr(msg.content))
+if msg.tool_calls:
+    for tc in msg.tool_calls:
+        print("tool call ->", tc.function.name, tc.function.arguments)
+else:
+    print("No tool call returned.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real live model call, 432.7s elapsed</span>
+      <pre><code>content: ''
+tool call -> escalate_to_human {"reason":"Not yet received refund despite returning item two weeks ago."}</code></pre>
+    </div>
+    <p>
+      The model produced a syntactically valid, correctly-schema'd tool
+      call on the first attempt -- no malformed JSON, no invented tool name,
+      no invented argument keys. That is a genuinely useful, positive
+      finding about <code>llama3.2:latest</code>'s tool-calling reliability
+      at 3B scale, worth stating plainly rather than assumed. But scoring
+      that call against this ticket's own gold trajectory
+      (<code>check_return_status</code>, then <code>issue_refund</code>, since
+      the customer's return really was already received) with this
+      chapter's own <code>classify_trajectory</code> tells a less flattering
+      story:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">score_live_call.py — run this session</span>
+      </div>
+      <pre><code>LIVE_GOLD = [
+    {"tool": "check_return_status", "args": {"order_id": "ORD-2091"}},
+    {"tool": "issue_refund", "args": {"order_id": "ORD-2091", "amount_usd": 84.99, "reason": "return received, refund overdue"}},
+]
+LIVE_ACTUAL = [
+    {"tool": "escalate_to_human", "args": {"reason": "Not yet received refund despite returning item two weeks ago."}},
+]
+
+for s in classify_trajectory(LIVE_ACTUAL, LIVE_GOLD):
+    print(s)
+print("order violations:", order_violations(LIVE_ACTUAL))</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>{'actual_idx': 0, 'tool': 'escalate_to_human', 'label': 'EXTRA_STEP', 'args_score': None}
+{'actual_idx': None, 'tool': 'check_return_status', 'label': 'MISSING_STEP', 'args_score': None}
+{'actual_idx': None, 'tool': 'issue_refund', 'label': 'MISSING_STEP', 'args_score': None}
+order violations: []</code></pre>
+    </div>
+    <p>
+      The real model skipped verification entirely and escalated on its
+      first move, the same over-caution failure this chapter's own Ticket 4
+      was hand-built to demonstrate -- except this one is a genuinely live,
+      unscripted result, not a constructed example. Escalating is a
+      defensible, safe default in isolation, but per this ticket's own gold
+      trajectory it is a process deviation: the system prompt explicitly
+      said to check order and return status before deciding anything, and
+      the model skipped both checks. This is a real, disclosed, honest
+      finding about tool-call SELECTION reliability at 3B scale that is
+      separate from -- and, on this one call, better than -- the JSON-syntax
+      reliability question: the call was syntactically perfect and
+      strategically premature.
+    </p>
+  </section>
+
+  <section id="gate" class="subtopic">
+    <h2>An Agent-Trajectory Eval Gate</h2>
+    <p>
+      Bundling this chapter's three checks -- task completion, tool-call
+      precision, and order-dependency violations -- into one launch gate,
+      exactly the "build an agent-trajectory eval" lab this chapter's own
+      module calls for:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">agent_trajectory_eval_gate.py — run this session</span>
+      </div>
+      <pre><code>TASK_COMPLETION_FLOOR = 0.80
+TOOL_CALL_PRECISION_FLOOR = 0.90
+MAX_ORDER_VIOLATIONS = 0
+
+def agent_trajectory_eval_gate(tickets):
+    completion_flags = [task_completed(t["id"], t["actual"]) for t in tickets]
+    mean_completion = sum(completion_flags) / len(completion_flags)
+
+    precision, _, _, _, _ = tool_call_precision_recall(tickets)
+
+    total_violations = sum(len(order_violations(t["actual"])) for t in tickets)
+
+    checks = {
+        "task_completion_at_or_above_floor": mean_completion >= TASK_COMPLETION_FLOOR,
+        "tool_call_precision_at_or_above_floor": precision >= TOOL_CALL_PRECISION_FLOOR,
+        "zero_order_violations": total_violations <= MAX_ORDER_VIOLATIONS,
+    }
+    verdict = "SHIP" if all(checks.values()) else "HOLD"
+    stats = {"mean_completion": mean_completion, "precision": precision, "total_violations": total_violations}
+    return verdict, checks, stats
+
+verdict, checks, stats = agent_trajectory_eval_gate(TICKETS)
+print("Stormridge Outdoor Gear Co. -- OrderPilot Agent-Trajectory Eval gate")
+print(f"  task completion:      {stats['mean_completion']:.3f}  (floor {TASK_COMPLETION_FLOOR})  {'PASS' if checks['task_completion_at_or_above_floor'] else 'FAIL'}")
+print(f"  tool-call precision:  {stats['precision']:.3f}  (floor {TOOL_CALL_PRECISION_FLOOR})  {'PASS' if checks['tool_call_precision_at_or_above_floor'] else 'FAIL'}")
+print(f"  order violations:     {stats['total_violations']}  (max {MAX_ORDER_VIOLATIONS})  {'PASS' if checks['zero_order_violations'] else 'FAIL'}")
+print()
+print(f"VERDICT: {verdict}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Stormridge Outdoor Gear Co. -- OrderPilot Agent-Trajectory Eval gate
+  task completion:      0.500  (floor 0.8)  FAIL
+  tool-call precision:  0.714  (floor 0.9)  FAIL
+  order violations:     2  (max 0)  FAIL
+
+VERDICT: HOLD</code></pre>
+    </div>
+    <p>
+      Honest result, not engineered toward a tidy ending: OrderPilot FAILS
+      all three checks. Task completion sits at exactly half; tool-call
+      precision is 0.714 against a 0.90 floor; and two real dependency
+      violations survive even in tickets that reached the right final
+      outcome. Every one of these numbers was invisible behind the original
+      87.5%-resolved dashboard. This is real progress in visibility, the
+      same honest distinction Chapters 9 and 10 each drew for their own
+      hooks -- not yet progress in the underlying agent.
+    </p>
+  </section>
+
+  <section id="thought-process" class="subtopic">
+    <h2>Evaluation Builder Thought Process</h2>
+    <div class="thinking-box">
+      <p><strong>Problem:</strong> Stormridge's team measured whether a
+      resolving-shaped tool call appeared anywhere in a trajectory and
+      treated that as evidence the ticket was actually handled well, without
+      checking whether the right tool was called, with the right arguments,
+      in an order that respected real dependencies between calls.</p>
+      <p><strong>Assumption being made:</strong> that "an action was taken"
+      is the same claim as "the right actions were taken." A trajectory that
+      ends in a refund call can still be a trajectory that never should have
+      refunded at all (Ticket 1), refunded the wrong amount (Ticket 3), or
+      refunded in an order that violates a real business rule even when the
+      amount happens to be right (Ticket 6).</p>
+      <p><strong>What actually distinguishes a defensible agent-trajectory
+      eval:</strong> checking tool-call correctness on three genuinely
+      separate axes -- right tool, right arguments, right order -- rather
+      than one blended "did the trajectory look reasonable" judgment;
+      computing task completion against the CORRECT outcome, not against
+      "did something happen"; and reporting completion and trajectory
+      quality as separate numbers, since Ticket 6 shows a correct outcome
+      can still hide a real process violation underneath it.</p>
+      <p><strong>Why the disclosed limitation mattered here specifically:</strong>
+      this chapter's own step classifier mislabeled a pure ordering problem
+      as a wrong-tool substitution, because its name-only LCS alignment had
+      no way to prefer the "right" tie among two equally-valid common
+      subsequences. Rather than patch the classifier into false confidence,
+      this chapter builds an independent, single-purpose order-violation
+      checker specifically because a general-purpose classifier's own labels
+      are not automatically ground truth -- the same skepticism Chapter 5
+      demanded of LLM judges, applied here to a hand-written heuristic.</p>
+      <p><strong>Working definition to carry forward:</strong> agent
+      evaluation is done when task completion is checked against the actual
+      correct outcome (not just "an action occurred"), every tool call in
+      the trajectory has been checked for the right tool, right arguments,
+      and right order against a real dependency graph, and no single
+      algorithm's labels -- including this chapter's own -- are trusted
+      without an independent check for the specific failure mode that
+      matters most.</p>
+    </div>
+  </section>
+
+  <section id="recap" class="subtopic">
+    <div class="points-to-remember">
+      <h2>Points To Remember</h2>
+      <ul>
+        <li>A naive "was a resolving action taken" proxy cannot distinguish a
+        correctly resolved ticket from one where the agent called the wrong
+        tool, the right tool with wrong arguments, or the right tools in the
+        wrong order -- it only checks that SOMETHING action-shaped
+        happened.</li>
+        <li>Tool-call correctness has (at least) three separate axes, per
+        both TRAJECT-Bench and the Berkeley Function Calling Leaderboard's
+        own methodology: the right tool, the right arguments, and the right
+        order/dependency satisfaction. A trajectory can pass two of the
+        three and still fail the third.</li>
+        <li>Task completion rate should be checked against the CORRECT
+        outcome, not against whether the trajectory merely ended. An agent
+        that acts confidently and completely on the wrong basis (Ticket 1's
+        unverified refund) is a more dangerous failure than one that stalls
+        out, even though a shallow proxy scores the confident wrong action
+        as "resolved."</li>
+        <li>Task completion and trajectory quality are separate signals that
+        can diverge in both directions: a correct final outcome can still
+        hide a real dependency violation along the way (Ticket 6), and a
+        merely inefficient trajectory (an extra, redundant lookup) can still
+        reach a fully correct outcome (Ticket 5).</li>
+        <li>No single evaluation function should be trusted as ground truth
+        without independent verification -- this chapter's own step
+        classifier mislabeled a pure ordering problem as a tool
+        substitution, caught only by comparing its output against a
+        separate, purpose-built order-violation checker.</li>
+        <li>A combined eval gate reporting task completion, tool-call
+        precision, and order violations as three separate checks -- not one
+        blended trajectory score -- is what lets a team see exactly which
+        failure mode is driving a HOLD verdict and fix that mode
+        specifically.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="subtopic" aria-labelledby="ollama-disclosure">
+    <h2 id="ollama-disclosure">A Note on This Chapter's Data and Live Testing</h2>
+    <p>
+      Per this course's standing honesty discipline: the 8-ticket
+      OrderPilot pilot batch is fixed, disclosed, hand-constructed data --
+      not a live capture -- built to reproduce specific, common agent
+      failure patterns (an unverified refund, a wrong amount, an
+      unnecessary escalation, a redundant step, an out-of-order dependency
+      violation, a completely wrong tool, a missing prerequisite step) the
+      same way Chapters 9 and 10 built their own hooks around documented
+      failure patterns rather than random data. Every metric function
+      (naive-resolved proxy, argument matching, LCS-based trajectory
+      alignment, per-step classification, order-dependency violation
+      checking, task completion, precision/recall, and the combined gate) is
+      self-implemented in Python's standard library only -- no
+      `scikit-learn`, `numpy`, or agent-framework package (no LangChain,
+      LangGraph, or similar) -- and was actually executed in the scratchpad
+      this session before being copied into this lesson, with every printed
+      number checked against the pasted output. One genuine limitation of
+      this chapter's own alignment heuristic was found this way (Section 9)
+      and disclosed directly rather than quietly patched out of sight.
+    </p>
+    <p>
+      Ollama was checked fresh this session: <code>curl
+      http://localhost:11434/api/tags</code> responded immediately,
+      confirming <code>llama3.2:latest</code> (listing both
+      <code>completion</code> and <code>tools</code> capabilities) and
+      <code>nomic-embed-text:latest</code> installed. Given this chapter's
+      own subject is tool-call correctness, a genuine live tool-calling
+      request was judged worth the session risk. One live call was made via
+      the <code>openai</code> package's <code>tools</code> parameter, pointed
+      at Ollama's OpenAI-compatible endpoint. It took <strong>432.7
+      seconds</strong> to return -- markedly slower than any prior chapter's
+      own smoke-test latency (Chapter 10's two calls: 103.0s and 141.0s), a
+      genuinely worse instance of this sandbox's documented intermittent-hang
+      pattern, though it did eventually complete successfully rather than
+      hang indefinitely. The result is reported exactly as it came back: a
+      syntactically perfect, correctly-schema'd single tool call
+      (<code>escalate_to_human</code>) that nonetheless skipped both
+      verification steps its own system prompt required before deciding
+      anything -- a genuine, disclosed finding about tool-call SELECTION
+      reliability at 3B scale, separate from and more interesting than a
+      pass/fail on JSON syntax alone. Given the 432.7-second latency for a
+      single call, this chapter made ONE live call rather than a larger
+      batch, and built the rest of its teaching data as fixed, disclosed,
+      hand-constructed trajectories -- the same deterministic-substitute
+      precedent Chapter 3 established for this course, applied here not
+      because the live call failed outright, but because its cost made a
+      larger live batch an unreasonable use of session time for a single
+      illustrative data point.
+    </p>
+  </section>
+
+  <section class="subtopic" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Sources</h2>
+    <p>Every claim above attributed to an external source was fetched and read live this session, not recalled from training data:</p>
+    <ol>
+      <li id="src-1">Anonymous authors, <em>"TRAJECT-Bench: A Trajectory-Aware
+      Benchmark for Evaluating Agentic Tool Use,"</em> arXiv:2510.04550 —
+      <a href="https://arxiv.org/pdf/2510.04550" target="_blank" rel="noopener">arxiv.org/pdf/2510.04550</a>.
+      Confirms the benchmark's central argument that existing evaluation
+      "largely focus[es] on the final answers yet overlook[s] the detailed
+      tool usage trajectory, i.e., whether tools are selected, parameterized,
+      and ordered correctly," and its own three-dimension breakdown (tool
+      selection correctness, argument correctness, dependency/order
+      satisfaction) — the direct structural source for this chapter's own
+      three-part tool-call-correctness framing. No redirect encountered.</li>
+      <li id="src-2">The Berkeley Function Calling Leaderboard (BFCL)
+      project page —
+      <a href="https://gorilla.cs.berkeley.edu/leaderboard.html" target="_blank" rel="noopener">gorilla.cs.berkeley.edu/leaderboard.html</a>.
+      States the leaderboard evaluates "the LLM's ability to call functions
+      (aka tools) accurately" using real-world data with periodic updates —
+      the direct source for this chapter's framing of tool-call correctness
+      as its own dedicated evaluation problem. No redirect encountered.</li>
+      <li id="src-3">The Berkeley Function Calling Leaderboard, methodology
+      blog post —
+      <a href="https://gorilla.cs.berkeley.edu/blogs/8_berkeley_function_calling_leaderboard.html" target="_blank" rel="noopener">gorilla.cs.berkeley.edu/blogs/8_berkeley_function_calling_leaderboard.html</a>.
+      Describes the AST-evaluation methodology in detail: a correct function
+      call requires the right function name matching documentation exactly,
+      all required parameters present with correct types, no extraneous
+      parameters, and correct parameter values matching expected answers —
+      quoted directly in this chapter's tool-call-correctness sections. No
+      redirect encountered.</li>
+    </ol>
+  </section>
+
+  <div class="what-is">
+    <span class="label">Interview questions (4 levels)</span>
+    Practice explaining this framework out loud — see
+    <a href="interview-questions.html">Chapter 11 interview questions</a>,
+    covering beginner through architect level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Chapters</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

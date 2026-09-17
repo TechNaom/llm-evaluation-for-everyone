@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluating Agents and Tool-Use Exercises — LLM Evaluation for Everyone</title>
+<meta name="description" content="Hands-on exercises for Evaluating Agents and Tool-Use.">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-11">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 11 Exercises</span>
+    <span class="reading-time">~40 min, hands-on</span>
+  </div>
+  <h1>Exercises: Evaluating Agents and Tool-Use</h1>
+  <p>
+    These exercises use a second scenario, deliberately different from the
+    lesson's Stormridge Outdoor Gear Co./OrderPilot hook:
+    <strong>Millstone Regional Hospital Network</strong>, a fictional
+    regional hospital network. <strong>ApptPilot</strong> handles patient
+    appointment-scheduling requests by calling tools to look up patients,
+    check provider availability, book appointments, cancel appointments,
+    and escalate to a human. Applying the agent-trajectory evaluation
+    toolkit to a fresh scenario is the point; recalling the lesson's
+    answers by heart won't get you through these.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Exercise standard</span>
+    Eight tasks total. Three are marked production-gear — implementing a
+    single-call tool-match classifier, a dependency/order-violation
+    checker, and a ground-truth task-completion check compared against a
+    naive proxy, not just concept recall.
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run these</span>
+    Download <code>starter.py</code>, fill in every <code>&#35; TODO</code>,
+    then run <code>python3 starter.py</code> to see an automated score
+    report. Compare against <code>solution.py</code>, which scores a
+    perfect total.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Map situations to agent/tool-use concepts</h3>
+    <p>Assign the correct concept (tool-selection correctness, argument correctness, dependency/order violation, task completion vs. naive proxy, or completion/trajectory divergence) to five ApptPilot situations.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Mechanism-to-concept matching</h3>
+    <p>For five evaluation-mechanism descriptions, name the single concept category each one belongs to.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> <span class="badge-coming-soon">Production-gear</span> Single-call tool-match classification</h3>
+    <p>Implement a tool-call classifier that returns CORRECT, WRONG_TOOL, or WRONG_ARGS for five ApptPilot ticket pairs.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> <span class="badge-coming-soon">Production-gear</span> Dependency/order-violation checking</h3>
+    <p>Implement a checker that flags when a booking call happens before its required availability check, for three ApptPilot trajectories.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> <span class="badge-coming-soon">Production-gear</span> Task completion vs. naive proxy</h3>
+    <p>Implement a ground-truth completion check for five ApptPilot tickets, and see how far it diverges from the naive "an action was taken" proxy.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">6</span> Concept-to-gap full mapping</h3>
+    <p>Name the concept most directly addressed by three fresh process gaps.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">7</span> <span class="badge-coming-soon">Production-gear</span> Concrete trajectory-check action</h3>
+    <p>Name a real action (a specific check plus the metric used to run it) that verifies whether ApptPilot's scheduling trajectories are launch-ready.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">8</span> <span class="badge-coming-soon">Production-gear</span> Full-taxonomy completeness check</h3>
+    <p>Confirm all five agent/tool-use evaluation concepts were at least considered while working through Exercises 1&ndash;7.</p>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Next: pair with an AI</span>
+    See <a href="ai-paired.html">ai-paired.html</a> — diagnose a fresh
+    scenario yourself first, then critique a plausible-but-flawed
+    AI-generated diagnosis of the same scenario.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

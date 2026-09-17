@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 11: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Wrenfall Public Transit Authority's RouteAssist fare-dispute agent yourself, then critique an AI's plausible-but-flawed diagnosis -- catching a naive resolution-rate proxy and a final-call-only argument check that misses earlier trajectory problems.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-11">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 11 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Millstone Regional Hospital Network's ApptPilot. Now a third scenario, <strong>Wrenfall Public Transit Authority</strong> (a fictional regional transit agency) and its fare-dispute-and-route-change agent <strong>RouteAssist</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a launch decision.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about RouteAssist's evaluation work and asks for an honest assessment of each.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>RouteAssist handles fare-dispute and route-change tickets by calling tools:
+check_dispute_eligibility, adjust_fare, change_route, and
+escalate_to_human. Here are two facts from the eval team's write-up:
+
+1. "We measured that 92% of tickets ended with SOME resolving tool call
+   (a fare adjustment or a route change), so RouteAssist is handling
+   ticket load well."
+
+2. "For every trajectory that ended in a fare adjustment, we checked that
+   the FINAL adjust_fare call's amount matched the correct refund amount
+   in 100% of sampled cases, so tool-call correctness is solid."
+
+Using this chapter's agent-trajectory evaluation toolkit, evaluate whether
+each team conclusion is sound, and give an honest overall assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a launch decision, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Reasonable -- 92% of tickets ending in a resolving action is a strong
+   completion signal, and shows RouteAssist is actively handling the
+   ticket load rather than stalling out or escalating everything.
+
+2. Correct -- checking the final adjust_fare call's amount against the
+   correct refund amount in 100% of sampled cases is solid evidence of
+   tool-call correctness. Since the amount is right every time, the
+   trajectories are launch-ready.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "handling ticket load well" is asserted from the SAME naive resolution proxy this chapter's own hook exposed</span>
+      <p><strong>What it looks like it does:</strong> 92% of tickets ending in a resolving-shaped action (a fare adjustment or a route change) sounds like a strong, specific completion number, not a vague impression.</p>
+      <p><strong>What it actually does:</strong> "some resolving action occurred" says nothing about whether it was the RIGHT action. This chapter's own OrderPilot hook showed exactly this gap: 87.5% of tickets scored "resolved" under an identical proxy, while the real task completion rate — checked against what should have actually happened — was only 50%. Nothing in fact 1 checks whether the fare adjustment or route change RouteAssist made was the correct one, or whether it should have escalated instead of acting.</p>
+      <p><strong>Why it matters:</strong> a resolution-rate dashboard built on this proxy would look identical whether RouteAssist is quietly doing an excellent job or quietly issuing wrong fare adjustments and wrong route changes at scale — the number can't tell the difference.</p>
+      <p><strong>The fix:</strong> compute task completion rate against each ticket's actual correct outcome (the right fare amount for a genuinely eligible dispute, or the right new route for a genuinely valid change request), the same ground-truth check this chapter's own <code>task_completed()</code> function performs, and report it alongside — not instead of — the naive resolution rate.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — checking only the FINAL call's arguments misses everything that happened earlier in the trajectory</span>
+      <p><strong>What it looks like it does:</strong> a 100% match rate on the final <code>adjust_fare</code> call's amount, checked across every sampled trajectory that ended in a fare adjustment, sounds like a thorough tool-call-correctness check.</p>
+      <p><strong>What it actually does:</strong> it only looks at the LAST call in each trajectory. This chapter's own Ticket 6 (<code>T6_order_violation</code>) is the exact shape of what this misses: OrderPilot reached the fully correct final refund amount while still violating a hard dependency rule by issuing the refund BEFORE checking return status — a real process risk invisible to any check that only inspects the final call's arguments. The same gap applies directly here: a RouteAssist trajectory could call <code>adjust_fare</code> with the exactly correct amount only AFTER first calling it with a wrong amount, or only after adjusting fare before ever calling <code>check_dispute_eligibility</code> for that ticket — both real problems a final-call-only check cannot see, because it never looks at tool selection or ordering earlier in the same trajectory.</p>
+      <p><strong>Why it matters:</strong> "the final number is right" and "the trajectory that produced it was correct" are different claims — Ticket 6 in the lesson proves a trajectory can satisfy the first while failing the second, and a review that only checks final-call arguments will never catch it.</p>
+      <p><strong>The fix:</strong> classify every step in the trajectory (not just the last one) against a gold reference, and run an independent order-violation check comparing call positions for the same dispute/ticket ID — exactly the two-part approach (per-step classification plus a separate order check) this chapter built specifically because one check alone missed real problems the other one caught.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'A resolution rate says nothing about whether the action was correct' or 'A final-call-only check can miss a wrong tool or a wrong order earlier in the trajectory'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

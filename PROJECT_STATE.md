@@ -1,5 +1,13 @@
 # PROJECT_STATE.md — LLM Evaluation for Everyone
 
+Last updated: 2026-09-17 (Chapter 11, "Evaluating Agents and Tool-Use,"
+closing Module 5 — Evaluation by Task Type. 11 of 13 chapters now live;
+Modules 1-5 complete (5 of 6 modules), Module 6 not started. See
+"Chapter 11 — COMPLETE" below for full detail, and "Next Recommended Task"
+for Chapter 12.)
+
+Earlier history below, preserved as originally written:
+
 Last updated: 2026-09-17 (Chapter 10, "Evaluating Generation, RAG, and
 Multi-Turn Systems," continuing Module 5 — Evaluation by Task Type. 10 of
 13 chapters now live; Modules 1-4 complete, Module 5 in progress (2 of 3
@@ -1174,7 +1182,193 @@ starters fail cleanly (low score, no crash) with every TODO unfilled. See
 
 **Local-only**: still no remote/push until a human explicitly authorizes it.
 
+## Chapter 11 — COMPLETE (closes Module 5, Evaluation by Task Type)
+
+Chapter 11 ("Evaluating Agents and Tool-Use") is built, validated,
+registered, audited, and committed. It closes Module 5 (Evaluation by Task
+Type — Chapters 9-11 all live) with task completion rate, step-level
+trajectory evaluation, and tool-call correctness (right tool, right
+arguments, right order) for agentic systems — explicitly output-quality
+evaluation of a trajectory an agent already produced, not agent
+architecture or orchestration design, per the curriculum map's own scope.
+Hook: **Stormridge Outdoor Gear Co.'s OrderPilot**, a customer-support
+agent whose team's only check was whether SOME resolving tool call
+(a refund or address update) appeared anywhere in a trajectory — 87.5%
+(7/8) of pilot tickets scored "resolved" under that proxy, while the real
+task completion rate, checked against each ticket's actual correct
+outcome, was only 50% (4/8). Builds: a self-implemented longest-common-
+subsequence (LCS) trajectory alignment by tool name; per-key exact-match
+argument scoring; a combined per-step classifier (CORRECT/WRONG_ARGS/
+WRONG_TOOL/MISSING_STEP/EXTRA_STEP); an independent dependency/order-
+violation checker (2 real violations found: a refund issued with no
+return-status check at all, and a refund issued one step before its
+required return-status check); ground-truth task completion vs. the naive
+proxy; a completion-vs.-trajectory-quality divergence demonstration
+(Ticket 6 reached the correct outcome while violating a hard dependency
+rule); tool-call precision/recall (15/21 = 0.714 precision, 15/24 = 0.625
+recall); an argument-matching threshold sensitivity sweep; a live
+tool-calling model call scored against its own gold trajectory; and a
+combined Agent-Trajectory Eval gate, honestly reported as **HOLD** (all
+three checks failed: task completion 0.500 vs. 0.80 floor, tool-call
+precision 0.714 vs. 0.90 floor, 2 order violations vs. a 0 floor). **A
+real, disclosed limitation was found by actually running this chapter's
+own code**: the step classifier's 1-for-1 substitution heuristic
+mislabeled a pure ordering problem (Ticket 6) as a `WRONG_TOOL`
+substitution, because its LCS alignment left two IDENTICALLY-NAMED
+`check_return_status` steps unmatched at swapped positions — caught only
+because the independent `order_violations()` check, which never consults
+the alignment, correctly flagged the same ticket as an order violation
+regardless. Named explicitly in-lesson (its own dedicated section) as a
+worked demonstration of this course's own standing discipline: an eval
+harness deserves the same skepticism as the system it evaluates.
+
+`lesson.html` contains **14 code-window blocks (28 total `<pre><code>`
+elements)**, exceeding Chapter 10's own 13/26. Every block was
+independently re-extracted from the final `lesson.html` and re-run
+cumulatively this session (skipping only the one live-network block),
+matching pasted output byte-for-byte after one real formatting bug (a
+missing header-spacing gap) was found and fixed by that same verification
+pass. Grounded in 3 real, live-verified sources (an anonymous
+"TRAJECT-Bench" paper, arXiv:2510.04550, whose own three-dimension
+breakdown — tool selection correctness, argument correctness, dependency/
+order satisfaction — is the direct structural source for this chapter's
+own framing; the Berkeley Function Calling Leaderboard's project page; and
+its own AST-evaluation methodology blog post, quoted directly for its
+"right function name / correct required parameters / no extraneous
+parameters / correct parameter values" correctness criteria). **Ollama was
+checked fresh and genuinely used for one live tool-calling call**, via the
+`openai` package's `tools` parameter against a 4-tool schema — it
+succeeded but took **432.7 seconds**, the slowest single live-call latency
+recorded by any chapter in this course to date, and returned a
+syntactically perfect `escalate_to_human` call that nonetheless skipped
+both verification steps its own system prompt required — a genuine,
+disclosed finding about tool-call SELECTION reliability at 3B scale,
+distinct from (and better than) JSON-syntax reliability. Given that
+latency, only one live call was made; the rest of the chapter's teaching
+data is fixed, disclosed, hand-constructed trajectories, the same
+deterministic-substitute precedent Chapter 3 established. A second,
+unplanned re-execution of the same live call during this session's own
+code-verification pass (an off-by-one block-index slip) returned much
+faster and produced a DIFFERENT tool call (`check_return_status`) — real,
+disclosed evidence of genuine sampling non-determinism, noted in the audit
+but not used in `lesson.html`, which reports only the original captured
+call.
+
+8 exercises (Millstone Regional Hospital Network/ApptPilot, 33/33 on
+`solution.py`), 8 practice scenarios (8 fresh orgs, 8/8 on `solution.py`),
+two `ai-paired.html` pages (Wrenfall Public Transit Authority/RouteAssist
+for exercises, Duskvale Event Planning Collective/VendorBot for practice),
+8 interview questions across all 4 levels, a real quiz, and **this
+chapter's own Module 5 applied-lab project** (Wickfield IT Services'
+HelpDeskPilot — per the curriculum map's own Module 5 lab description,
+"build an agent-trajectory eval," a single-chapter deliverable distinct
+from the course's numbered L1-L4 ladder projects; `solution.py` scores a
+perfect 40/40, combining per-step trajectory classification, an
+order-violation checker enforcing "identity must be verified before any
+password reset or access grant" as a real security requirement, ground-
+truth task completion, a combined gate, and a structurally-graded launch
+decision memo — HOLD verdict, task completion 0.700, tool-call precision
+0.750, 2 order violations, both security-relevant). Fictional-org check
+found zero collisions across all sibling repos and this course's own
+Chapters 1-10 for 13 new orgs (Stormridge, Millstone, Wrenfall, Duskvale,
+Cragfield, Alderwick, Foxmere, Harrowdale, Brackenford, Oldmarsh,
+Ravensworth, Hallowick, Wickfield) — several candidate names (Thistlewood,
+Grovemont, Ashcombe, Fenwick, Coldwater, Pinehaven, Larkspur, Nettlewood,
+Rushbrook) were caught colliding with sibling/own-course content and
+struck before use. Registration updated: `assets/chapters-data.js` (Ch. 11
+now has a `path`), `index.html` hero ("11 of 13 chapters live", "5 of 6
+modules complete"), `docs/curriculum/index.html` (Ch. 11 card "Live";
+Module 5 feature card updated from "In Progress" to "Complete", matching
+how Chapter 8 closed Module 4 and Chapter 6 closed Module 3).
+`scripts/local_check.sh` passes clean (verified via `bash -x` trace to
+pick up and execute all three of Chapter 11's own `solution.py` files);
+all three `solution.py` files (exercises 33/33, practice 8/8, project
+40/40) run clean, all three starters fail cleanly (low score, no crash)
+with every TODO unfilled. See `quality-audits/chapter-11-audit.md` for
+full detail, including the running fictional-org exclusion list now at
+**134 orgs across Chapters 1-11**.
+
+**Local-only**: still no remote/push until a human explicitly authorizes it.
+
 ## Next Recommended Task
+
+**Build Chapter 12 ("Building an Evaluation Platform"), opening Module 6
+(Evaluation Infrastructure and Capstone).** Chapter 11 ("Evaluating Agents
+and Tool-Use") is complete and live, closing Module 5 — all of Modules 1-5
+are now complete (Chapters 1-11 live), leaving only Module 6 (Chapters 12-
+13) before this course is fully built. Chapter 12's scope per
+`docs/curriculum/CURRICULUM_MAP.md`: moving from one harness embedded in
+one pipeline to reusable evaluation infrastructure that serves MULTIPLE
+systems over time — eval-dataset versioning, dashboards, drift monitoring,
+and the organizational/governance question of who owns an eval suite as
+systems and models change under it. This is explicitly an
+infrastructure/systems-design chapter, not a new metric-family chapter
+like Chapters 9-11 — the shift in kind should be stated explicitly
+in-lesson the same way each task-type chapter named its own boundary.
+Module 6's own assessment is "infrastructure-design exercise (Ch. 12) +
+capstone rubric (Ch. 13)" — no numbered L1-L4 ladder project lands in
+Module 6 either (the L4 Architecture Challenge is the Ch. 13 capstone
+itself, not a Ch. 12 deliverable), so Chapter 12 should follow Chapters
+9-11's own precedent of shipping a single-chapter Module 6 applied lab
+(a versioned eval-suite / drift-monitoring design-and-implementation
+exercise) rather than a numbered ladder project.
+
+Same build conventions as Ch. 1-11: `python-for-everyone` file pattern per
+chapter (`lesson.html`, `quiz.html`, `interview-questions.md`+`.html`,
+`exercises/`, `practice/`, and this chapter's own applied-lab `project/`
+per the curriculum map's own Module 6 lab structure, each with
+`README.md`+`starter.py`+`solution.py`+`index.html`, `RUBRIC.md` in
+`project/`, `ai-paired.html` in exercises/practice), stdlib-only
+self-implemented code (no `scikit-learn`, `numpy`, or other third-party
+package — self-implement any versioning/drift-detection logic the same way
+Chapters 9-11 self-implemented every metric), real live-fetched sources
+cited in-lesson (strong candidates: an eval-infrastructure/MLOps-for-
+evaluation blog post or paper from a company running evaluation at scale,
+a dataset-versioning or data-drift-detection paper or tool doc such as
+Evidently AI or a similar drift-monitoring reference, and/or a paper on
+statistical drift-detection tests such as population stability index or
+KL-divergence-based monitoring — verify all live via `WebFetch`/
+`WebSearch`, do not cite from training-data memory), a fresh fictional
+hook org, and **push the code-window density bar at least as high as
+Chapter 11's own 14-block/28-`<pre><code>`-element count — Chapter 9 set
+12/24, Chapter 10 raised it to 13/26, and Chapter 11 raised it again to
+14/28; this should not regress back down.**
+
+**Fictional-org exclusion list is now 134 orgs across Chapters 1-11** (the
+121 from Chapter 10's audit plus Chapter 11's 13 new names: Stormridge,
+Millstone, Wrenfall, Duskvale, Cragfield, Alderwick, Foxmere, Harrowdale,
+Brackenford, Oldmarsh, Ravensworth, Hallowick, Wickfield — see
+`quality-audits/chapter-11-audit.md`). Reuse none of these 134; grep every
+sibling `*-for-everyone` repo AND this repo's own Chapters 1-11 before
+finalizing any new org name — that check has caught real collisions in
+every chapter so far (Chapter 11's own build caught nine candidate names
+colliding before use: Thistlewood, Grovemont, Ashcombe, Fenwick,
+Coldwater, Pinehaven, Larkspur, Nettlewood, Rushbrook).
+
+Live Ollama is a genuine, fresh judgment call for Chapter 12 specifically.
+An evaluation-infrastructure chapter (dataset versioning, dashboards, drift
+monitoring) plausibly does NOT need a load-bearing live model call the way
+Chapters 9-11's own task-type metrics did — Chapters 7-8's own precedent
+(statistics content teaches equally well on disclosed, fixed-seed
+simulated data) may generalize better here than Chapters 9-11's own
+live-call precedent, since this chapter's subject is monitoring
+INFRASTRUCTURE around eval runs rather than scoring a specific model
+output. Still, check `curl .../api/tags` first, then make a fresh,
+independent judgment call based on this chapter's own actual content shape
+rather than assuming either precedent generalizes — and budget generously
+(Chapter 11's own single live call took 432.7 seconds, the worst latency
+recorded by any chapter to date; this sandbox's intermittent-hang pattern
+shows no sign of resolving and should be assumed to persist, not improve,
+in any future session).
+
+Follow this course's established handoff pattern: one self-contained
+background agent (Sonnet, not Opus, per the user's standing quota
+guidance), given full context pulled from this section; main session
+verifies the commit landed on disk before chaining onward; that finishing
+unit writes the next "Next Recommended Task" here (Chapter 13, the
+capstone, "Designing a Complete LLM Evaluation System").
+
+## Superseded: prior "Next Recommended Task" for Chapter 11 (preserved for history)
 
 **Build Chapter 11 ("Evaluating Agents and Tool-Use"), closing Module 5
 (Evaluation by Task Type).** Chapter 10 ("Evaluating Generation, RAG, and

@@ -52,11 +52,10 @@ from drifting into duplicating a sibling course over many sessions.
 ## Current state (as of 2026-09-17)
 
 **Read `PROJECT_STATE.md` for the authoritative, up-to-date status.**
-Short version: Chapters 1-10 are built and live (Modules 1-4 complete,
-Module 5 in progress, 2 of 3 chapters) — see "Last completed: Chapter 10"
-below for its own summary, and `PROJECT_STATE.md`'s "Completed" and
-"Session Log" sections for full detail. The narrative below describes
-the course's
+Short version: Chapters 1-11 are built and live (Modules 1-5 complete, 5 of
+6 modules; Module 6 not started) — see "Last completed: Chapter 11" below
+for its own summary, and `PROJECT_STATE.md`'s "Completed" and "Session
+Log" sections for full detail. The narrative below describes the course's
 **first session** (interrupted FOUR times — a connection error, a 403
 auth error, and two separate account session/usage-limit cutoffs — none
 a content problem), which built Discovery
@@ -468,37 +467,85 @@ lab description. See `quality-audits/chapter-10-audit.md` for full detail,
 including the 13 new fictional orgs and the running exclusion list now at
 121 orgs across Chapters 1-10.
 
+## Last completed: Chapter 11 (closes Module 5)
+
+**Chapter 11 ("Evaluating Agents and Tool-Use") is built and live, closing
+Module 5**. See `quality-audits/chapter-11-audit.md`. Hook: Stormridge
+Outdoor Gear Co.'s OrderPilot, a customer-support agent whose team's only
+check was whether SOME resolving tool call appeared anywhere in a
+trajectory — 87.5% "resolved" under that proxy vs. a real 50% task
+completion rate once checked against each ticket's actual correct outcome.
+Builds a self-implemented LCS-based trajectory alignment, per-key argument
+scoring, a combined per-step classifier (CORRECT/WRONG_ARGS/WRONG_TOOL/
+MISSING_STEP/EXTRA_STEP), an independent dependency/order-violation
+checker, ground-truth task completion vs. a naive proxy, a completion-vs.-
+trajectory-quality divergence demonstration, tool-call precision/recall,
+an argument-threshold sweep, a live tool-calling model call, and a
+combined Agent-Trajectory Eval gate (HOLD: all three checks failed). **A
+real, disclosed limitation was found by actually running this chapter's
+own code**: the step classifier's own alignment heuristic mislabeled a
+pure ordering problem as a tool substitution, caught only by an
+independent order-violation check — named explicitly in-lesson as a worked
+demonstration of this course's own "an eval harness deserves the same
+skepticism as the system it evaluates" discipline. `lesson.html` contains
+14 code-window blocks (28 total `<pre><code>` elements), exceeding Chapter
+10's 13/26. One live Ollama tool-calling call succeeded but took 432.7
+seconds — the worst latency recorded by any chapter to date — and returned
+a syntactically perfect tool call that nonetheless skipped required
+verification steps, a genuine finding about tool-call SELECTION
+reliability distinct from JSON-syntax reliability. 8 exercises (Millstone
+Regional Hospital Network/ApptPilot, 33/33), 8 practice scenarios, two
+`ai-paired.html` pages, 8 interview questions, a real quiz, and this
+chapter's own Module 5 applied-lab project (Wickfield IT Services'
+HelpDeskPilot, 40/40) per the curriculum map's own "build an
+agent-trajectory eval" lab description. Registration updated (Ch. 11 live,
+Module 5 marked "Complete", matching how Chapter 8 closed Module 4 and
+Chapter 6 closed Module 3); `scripts/local_check.sh` clean. Fictional-org
+exclusion list now 134 orgs across Chapters 1-11.
+
 ## Current task: pick up the next unit
 
 See `PROJECT_STATE.md`'s "Next Recommended Task" section for full detail.
 
-**Build Chapter 11, "Evaluating Agents and Tool-Use," closing Module 5.**
-Scope per the curriculum map: task completion rate, trajectory/step-level
-evaluation, and tool-call correctness — output quality for agentic
-systems, not agent architecture. The module's own lab for this chapter:
-"build an agent-trajectory eval." This closes Module 5 (Chapters 9-11 all
-live) — update `docs/curriculum/index.html`'s Module 5 feature card to
-"Complete" after this chapter. Same build conventions as Ch. 1-10,
-stdlib-only self-implemented code, real live-fetched sources (a tool-use/
-function-calling benchmark paper and/or an agent-trajectory-evaluation
-paper are strong candidates — verify live, do not cite from memory), and
-**match or exceed Chapter 10's own 13-block/26-element code density** (a
-deliberate increase this session made over Chapter 9's own 12/24 — do not
-regress).
+**Build Chapter 12, "Building an Evaluation Platform," opening Module 6
+(Evaluation Infrastructure and Capstone).** All of Modules 1-5 are now
+complete (Chapters 1-11 live) — only Module 6 (Chapters 12-13) remains.
+Scope per the curriculum map: moving from one harness embedded in one
+pipeline to reusable evaluation infrastructure serving MULTIPLE systems
+over time — eval-dataset versioning, dashboards, drift monitoring, and
+the governance question of who owns an eval suite as systems and models
+change under it. This is an infrastructure/systems-design chapter, a
+genuine shift in kind from Chapters 9-11's own metric-family chapters —
+state that shift explicitly in-lesson. No numbered L1-L4 ladder project
+lands in Module 6 (the L4 Architecture Challenge is the Ch. 13 capstone
+itself); Chapter 12 should instead ship its own single-chapter Module 6
+applied lab, following Chapters 9-11's own precedent.
 
-Do NOT reuse any of the **121 excluded fictional orgs**
-(`quality-audits/chapter-10-audit.md`); grep every sibling
-`*-for-everyone` repo AND this repo's own Chapters 1-10 before finalizing
-any new org name — Chapter 10's own build caught nine candidate collisions
-this way before use. Run `scripts/local_check.sh` clean before committing.
-Use a Sonnet background agent (not Opus) per the user's standing quota
-guidance. Check Ollama fresh (`curl .../api/tags` then a generously-timed
-smoke test, budgeting for this sandbox's documented intermittent-hang
-pattern) and make an independent judgment call for this chapter rather
-than assuming any prior chapter's live-Ollama decision generalizes — note
-that `llama3.2:latest`'s own tool-calling reliability at 3B scale is an
-open question worth checking directly, with a deterministic disclosed
-substitute as a fully legitimate fallback if it proves unreliable.
+Same build conventions as Ch. 1-11, stdlib-only self-implemented code
+(self-implement any versioning/drift-detection logic — no third-party
+MLOps/monitoring package), real live-fetched sources (an eval-
+infrastructure/MLOps-at-scale reference, a dataset-versioning or
+data-drift-detection paper or tool doc, and/or a statistical
+drift-detection method such as population stability index — verify live,
+do not cite from memory), and **match or exceed Chapter 11's own
+14-block/28-element code density** (do not regress).
+
+Do NOT reuse any of the **134 excluded fictional orgs**
+(`quality-audits/chapter-11-audit.md`); grep every sibling
+`*-for-everyone` repo AND this repo's own Chapters 1-11 before finalizing
+any new org name — every chapter's own build has caught real collisions
+this way. Run `scripts/local_check.sh` clean before committing. Use a
+Sonnet background agent (not Opus) per the user's standing quota guidance.
+Check Ollama fresh (`curl .../api/tags` then a generously-timed smoke
+test) and make an independent judgment call for this chapter rather than
+assuming any prior chapter's live-Ollama decision generalizes — an
+infrastructure/monitoring chapter plausibly does NOT need a load-bearing
+live model call the way Chapters 9-11's own task-type metrics did
+(Chapters 7-8's own no-live-call precedent may generalize better here),
+but budget generously regardless: Chapter 11's own single live call took
+432.7 seconds, the worst latency recorded by any chapter to date, and this
+sandbox's intermittent-hang pattern shows no sign of resolving.
+
 ## Important architectural decisions (see PROJECT_STATE.md for full detail)
 
 1. Model/API policy: `openai` Python package pointed at Ollama's local

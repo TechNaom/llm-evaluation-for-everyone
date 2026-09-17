@@ -121,7 +121,8 @@ window.LEFE_MODULES = [
         id: "chapter-11",
         num: 11,
         title: "Evaluating Agents and Tool-Use",
-        description: "Task completion rate, trajectory/step-level evaluation, and tool-call correctness -- output quality, not agent architecture."
+        description: "Task completion rate, trajectory/step-level evaluation, and tool-call correctness -- output quality, not agent architecture.",
+        path: "chapters/chapter-11-evaluating-agents-and-tool-use/lesson.html"
       }
     ]
   },

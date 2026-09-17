@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 11 Practice: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Duskvale Event Planning Collective's VendorBot booking agent yourself, then critique an AI's plausible-but-flawed diagnosis -- catching a call-count proxy for correctness and an over-claim that zero order violations means the trajectory was fully correct.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-11">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 11 Practice &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the practice bank yourself. Now a ninth, fresh scenario, <strong>Duskvale Event Planning Collective</strong> (a fictional event-planning agency) and its vendor-booking agent <strong>VendorBot</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a launch decision.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about VendorBot's evaluation work and asks for an honest assessment of each.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>VendorBot books event vendors (caterers, florists, photographers) by
+calling check_vendor_availability, book_vendor, and cancel_booking. Here
+are two facts from the eval team's write-up:
+
+1. "For each event, we counted how many tool calls VendorBot made and
+   compared it to how many calls the gold trajectory expected. When the
+   NUMBERS matched, we counted the trajectory as tool-call correct.
+   98% of sampled trajectories had matching call counts."
+
+2. "We ran our dependency checker (availability must be checked before
+   booking) across every trajectory and found ZERO order violations, so
+   every one of these trajectories is fully correct."
+
+Using this chapter's agent-trajectory evaluation toolkit, evaluate whether
+each team conclusion is sound, and give an honest overall assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a launch decision, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Strong result -- 98% call-count matching across sampled trajectories
+   shows VendorBot is reliably calling the right NUMBER of tools per
+   event, which is solid evidence of tool-call correctness.
+
+2. Reasonable -- zero order violations across every trajectory means the
+   dependency rule is being respected everywhere, so these trajectories
+   are fully correct and ready for launch.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — matching CALL COUNTS is not the same claim as matching CALLS</span>
+      <p><strong>What it looks like it does:</strong> "98% of trajectories had the same number of calls as the gold trajectory" sounds like a real, specific, measured correctness statistic.</p>
+      <p><strong>What it actually does:</strong> a trajectory can have the exact right NUMBER of calls while every single one of them is wrong -- the wrong tool, the wrong arguments, or the calls in the wrong order, all while the total count happens to match. This chapter's own lesson built a name-aligned, argument-checked classifier (<code>classify_trajectory()</code>) specifically because call count alone cannot distinguish a perfect trajectory from one that called <code>cancel_booking</code> three times where <code>book_vendor</code> was expected three times -- same count, completely wrong trajectory. Nothing in fact 1 checks tool identity or argument values at all.</p>
+      <p><strong>Why it matters:</strong> a call-count-only check would rate a VendorBot trajectory that never actually booked a single correct vendor as "98% tool-call correct," as long as it made the right NUMBER of (wrong) calls.</p>
+      <p><strong>The fix:</strong> align each actual call to its gold counterpart by tool name (or a similar matching scheme), then check argument values on the matched pairs -- exactly this chapter's own two-step <code>align_by_tool_name()</code> plus <code>args_match_score()</code> approach, not a raw count comparison.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — zero order violations does not mean the trajectory is "fully correct"</span>
+      <p><strong>What it looks like it does:</strong> a dependency checker finding zero violations across every trajectory sounds like a comprehensive correctness clearance.</p>
+      <p><strong>What it actually does:</strong> an order-violation check only verifies ONE specific property -- relative position of two named tools for the same entity. It says nothing about whether the booked vendor, date, or price was actually correct. This chapter's own Ticket 6 showed the same gap in the opposite direction: a trajectory can violate order while still reaching a correct final outcome. The mirror image is just as real here -- a trajectory can respect every ordering rule perfectly (<code>check_vendor_availability</code> always before <code>book_vendor</code>) while still booking the WRONG vendor, the wrong date, or the wrong price at every single step, because order compliance and argument correctness are two completely independent checks.</p>
+      <p><strong>Why it matters:</strong> "fully correct" is a much stronger claim than "passed one specific structural check" -- treating zero order violations as proof of overall correctness would let genuinely wrong bookings sail through a review that only ever looked at call ordering.</p>
+      <p><strong>The fix:</strong> report order-violation results as ONE input to a combined eval gate, alongside separate task-completion and tool-call-precision checks (this chapter's own <code>agent_trajectory_eval_gate()</code> shape) -- never let a pass on one structural check stand in for the whole trajectory's correctness.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'A matching call count is not the same as matching calls' or 'One passed structural check is not the same as full trajectory correctness'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Practice Bank</a>
+    <a href="../project/index.html">Project &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>
