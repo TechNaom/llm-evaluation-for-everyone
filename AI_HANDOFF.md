@@ -49,13 +49,14 @@ its subject sits close to one of these three neighbors — not just in
 `docs/discovery-notes.md`. This is the discipline that keeps the course
 from drifting into duplicating a sibling course over many sessions.
 
-## Current state (as of 2026-09-10)
+## Current state (as of 2026-09-17)
 
 **Read `PROJECT_STATE.md` for the authoritative, up-to-date status.**
-Short version: Chapters 1-9 are built and live (Modules 1-4 complete,
-Module 5 in progress) — see "Last completed: Chapter 9" above for its own
-summary, and `PROJECT_STATE.md`'s "Completed" and "Session Log"
-sections for full detail. The narrative below describes the course's
+Short version: Chapters 1-10 are built and live (Modules 1-4 complete,
+Module 5 in progress, 2 of 3 chapters) — see "Last completed: Chapter 10"
+below for its own summary, and `PROJECT_STATE.md`'s "Completed" and
+"Session Log" sections for full detail. The narrative below describes
+the course's
 **first session** (interrupted FOUR times — a connection error, a 403
 auth error, and two separate account session/usage-limit cutoffs — none
 a content problem), which built Discovery
@@ -440,33 +441,64 @@ the running fictional-org exclusion list to **96 orgs across Chapters
 `chapter-08/project/` is intentionally empty; it is now unblocked (see
 below).
 
+## Last completed: Chapter 10 (continues Module 5)
+
+**Chapter 10 — "Evaluating Generation, RAG, and Multi-Turn Systems" — is
+built, validated, registered, audited, and committed.** It continues
+Module 5 with faithfulness/groundedness, relevance, and multi-turn
+coherence/goal-completion evaluation. Hook: Mossvale Regional Library
+Network's StackFinder, whose team's only check was an LLM-judge relevance
+rating (4.75/5) while StackFinder fabricated a late-fee schedule the
+library doesn't charge and invented a passport-photo service from nothing.
+`lesson.html` contains 13 code-window blocks (26 total `<pre><code>`
+elements), exceeding Chapter 9's own 12/24. Two real live Ollama calls both
+succeeded within a single 280-second timeout each (103.0s, 141.0s) — the
+featured call's real, disclosed result was a genuinely mixed one (a
+substantively correct but heavily paraphrased answer scored 0.000 faithful
+by the lexical-overlap checker, the honest mirror-image of the chapter's
+own disclosed negation-blindness limitation). Grounded in 4 real,
+live-verified sources (RAGAS's faithfulness and answer-relevancy metric
+docs, MultiChallenge arXiv:2501.17399, SelfCheckGPT arXiv:2303.08896). 8
+exercises (Larkhaven Community College/CourseAdvisor, 32/32), 8 practice
+scenarios (8 fresh orgs, 8/8), two `ai-paired.html` pages, 8 interview
+questions, a real quiz, and this chapter's own Module 5 applied-lab
+project (Redmere Home Appliance Company/ManualAssist, 38/38) per the
+curriculum map's own "build a RAG-answer faithfulness/groundedness eval"
+lab description. See `quality-audits/chapter-10-audit.md` for full detail,
+including the 13 new fictional orgs and the running exclusion list now at
+121 orgs across Chapters 1-10.
+
 ## Current task: pick up the next unit
 
 See `PROJECT_STATE.md`'s "Next Recommended Task" section for full detail.
 
-**Build Chapter 10, "Evaluating Generation, RAG, and Multi-Turn Systems,"
-continuing Module 5.** Scope per the curriculum map: faithfulness/
-groundedness for generated and RAG output, relevance, and multi-turn
-coherence/goal completion. The module's own lab for this chapter: "build
-a RAG-answer faithfulness/groundedness eval." Same build conventions as
-Ch. 1-9, stdlib-only self-implemented code, real live-fetched sources
-(RAGAS's faithfulness/answer-relevance definitions and a groundedness/
-hallucination paper are strong candidates — verify live, do not cite from
-memory), and **match or exceed Chapter 9's own 12-block/24-element code
-density** (a deliberate increase this session made over Chapters 2-8's
-8-block/17-element convention — do not regress).
+**Build Chapter 11, "Evaluating Agents and Tool-Use," closing Module 5.**
+Scope per the curriculum map: task completion rate, trajectory/step-level
+evaluation, and tool-call correctness — output quality for agentic
+systems, not agent architecture. The module's own lab for this chapter:
+"build an agent-trajectory eval." This closes Module 5 (Chapters 9-11 all
+live) — update `docs/curriculum/index.html`'s Module 5 feature card to
+"Complete" after this chapter. Same build conventions as Ch. 1-10,
+stdlib-only self-implemented code, real live-fetched sources (a tool-use/
+function-calling benchmark paper and/or an agent-trajectory-evaluation
+paper are strong candidates — verify live, do not cite from memory), and
+**match or exceed Chapter 10's own 13-block/26-element code density** (a
+deliberate increase this session made over Chapter 9's own 12/24 — do not
+regress).
 
-Do NOT reuse any of the **108 excluded fictional orgs**
-(`quality-audits/chapter-09-audit.md`); grep every sibling
-`*-for-everyone` repo AND this repo's own Chapters 1-9 before finalizing
-any new org name — Chapter 9's own build caught two candidate collisions
-(Fennimore, Coldharbor) this way before use. Run `scripts/local_check.sh`
-clean before committing. Use a Sonnet background agent (not Opus) per the
-user's standing quota guidance. Check Ollama fresh
-(`curl .../api/tags` then a generously-timed smoke test, budgeting for
-this sandbox's documented intermittent-hang pattern) and make an
-independent judgment call for this chapter rather than assuming any prior
-chapter's live-Ollama decision generalizes.
+Do NOT reuse any of the **121 excluded fictional orgs**
+(`quality-audits/chapter-10-audit.md`); grep every sibling
+`*-for-everyone` repo AND this repo's own Chapters 1-10 before finalizing
+any new org name — Chapter 10's own build caught nine candidate collisions
+this way before use. Run `scripts/local_check.sh` clean before committing.
+Use a Sonnet background agent (not Opus) per the user's standing quota
+guidance. Check Ollama fresh (`curl .../api/tags` then a generously-timed
+smoke test, budgeting for this sandbox's documented intermittent-hang
+pattern) and make an independent judgment call for this chapter rather
+than assuming any prior chapter's live-Ollama decision generalizes — note
+that `llama3.2:latest`'s own tool-calling reliability at 3B scale is an
+open question worth checking directly, with a deterministic disclosed
+substitute as a fully legitimate fallback if it proves unreliable.
 ## Important architectural decisions (see PROJECT_STATE.md for full detail)
 
 1. Model/API policy: `openai` Python package pointed at Ollama's local

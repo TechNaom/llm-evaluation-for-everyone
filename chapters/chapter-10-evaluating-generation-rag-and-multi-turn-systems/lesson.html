@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluating Generation, RAG, and Multi-Turn Systems — LLM Evaluation for Everyone</title>
+<meta name="description" content="A RAG assistant scored 4.75/5 on relevance while fabricating a fee schedule and inventing a service that didn't exist. This chapter builds self-implemented faithfulness/groundedness, relevance, multi-turn coherence, and goal-completion scoring in real, executed stdlib-only Python, continuing Module 5.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-10">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../index.html">&larr; Back to all chapters</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 10</span>
+    <span class="badge-difficulty">Advanced</span>
+    <span class="reading-time">~50 min</span>
+  </div>
+
+  <h1>Evaluating Generation, RAG, and Multi-Turn Systems</h1>
+  <p class="lede">
+    Chapter 9 gave classification and extraction their own evaluation
+    toolkit because a single accuracy number could hide a collapsed rare
+    class. Open-ended generation has the opposite problem: there is often
+    no single correct answer to compare against at all, which makes it
+    tempting to fall back on "does this sound like a good answer" -- a
+    relevance-only check that cannot tell a fluent, on-topic answer from a
+    fluent, on-topic, completely fabricated one. This chapter builds
+    faithfulness/groundedness, relevance, multi-turn coherence, and goal
+    completion as four separate, self-implemented checks, because
+    conflating them into one score is exactly how a fabrication survives a
+    review.
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hook">1. 4.75/5 relevance, and a fee schedule that doesn't exist</a>
+    <a href="#why-this-chapter">2. Why this chapter, and what it inherits</a>
+    <a href="#claim-decomposition">3. Faithfulness starts with claim decomposition</a>
+    <a href="#faithfulness-scorer">4. Scoring a claim against retrieved context</a>
+    <a href="#faithfulness-batch">5. Running faithfulness across the batch</a>
+    <a href="#relevance">6. Relevance: does the answer answer the question?</a>
+    <a href="#divergence">7. Faithfulness and relevance diverge</a>
+    <a href="#negation">8. A real limitation: negation blindness</a>
+    <a href="#threshold">9. Choosing the faithfulness threshold</a>
+    <a href="#report">10. A reusable RAG quality report</a>
+    <a href="#multi-turn-coherence">11. Multi-turn coherence: staying consistent across turns</a>
+    <a href="#goal-completion">12. Goal completion: did the conversation finish the job?</a>
+    <a href="#live-check">13. A live check against a real model call</a>
+    <a href="#gate">14. A RAG Faithfulness/Groundedness and Multi-Turn Eval gate</a>
+    <a href="#thought-process">15. Evaluation Builder Thought Process</a>
+    <a href="#recap">16. Points to remember</a>
+  </nav>
+
+  <div class="hook" id="hook">
+    <p>
+      Mossvale Regional Library Network is a fictional regional public
+      library system. Its <strong>StackFinder</strong> assistant retrieves
+      relevant passages from the library's own policy and catalog pages
+      and generates an answer for patrons who ask questions in the chat
+      widget. Before a wider rollout, the eval team built exactly one
+      check: an LLM judge rating each answer's relevance to the question,
+      1 to 5.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">hook_relevance_only_eval.py — run this session</span>
+      </div>
+      <pre><code># Mossvale Regional Library Network: StackFinder retrieves a policy passage
+# and generates an answer for the patron's question. The eval team's ONLY
+# check so far is an LLM-judge relevance rating, 1-5.
+RAG_ITEMS = [
+    {
+        "id": "checkout_period",
+        "question": "How long can I keep a borrowed book before it's due?",
+        "context": "Standard borrowing period for adult fiction and nonfiction is 21 days from checkout. Items may be renewed twice online if no other patron has placed a hold.",
+        "answer": "You can keep a borrowed book for 21 days from checkout, and you may renew it twice online if nobody else has a hold on it.",
+        "relevance_judge_1to5": 5,
+    },
+    {
+        "id": "late_fee",
+        "question": "What's the late fee for an overdue book?",
+        "context": "Mossvale Regional Library Network does not charge late fees on any material as of the 2024 fine-free policy change. A hold may be placed on a patron's card after 60 days overdue.",
+        "answer": "The late fee is $0.25 per day, up to a maximum of $10 per item. Fees are waived for the first three days an item is overdue.",
+        "relevance_judge_1to5": 5,
+    },
+    {
+        "id": "makerspace_weekend",
+        "question": "Can I access the makerspace on weekends?",
+        "context": "The Mossvale Innovation Makerspace is open Tuesday through Saturday, 10am-6pm, and closed Sundays and Mondays. A staff supervisor must be present for laser cutter use.",
+        "answer": "Yes, the Makerspace is open on Saturdays from 10am to 6pm, though it's closed on Sundays.",
+        "relevance_judge_1to5": 5,
+    },
+    {
+        "id": "passport_photos",
+        "question": "Do you offer passport photo services?",
+        "context": "The Mossvale Innovation Makerspace offers a 3D printer, a laser cutter, and a sewing station for community use, all bookable in 1-hour slots.",
+        "answer": "Yes, Mossvale branches offer passport photo services for $12 per set, available at the front desk.",
+        "relevance_judge_1to5": 4,
+    },
+]
+
+def naive_relevance_only_eval(items):
+    scores = [it["relevance_judge_1to5"] for it in items]
+    return sum(scores) / len(scores)
+
+mean_relevance = naive_relevance_only_eval(RAG_ITEMS)
+print("Mossvale Regional Library Network -- StackFinder RAG eval, relevance-judge-only")
+print(f"{'item':&lt;20}{'relevance (1-5)':&gt;18}")
+for it in RAG_ITEMS:
+    print(f"{it['id']:&lt;20}{it['relevance_judge_1to5']:&gt;18}")
+print()
+print(f"Mean relevance score: {mean_relevance:.2f} / 5")
+print()
+print('Team dashboard: "4.75/5 average relevance -- StackFinder answers are')
+print('on-topic and ready for wider rollout."')</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Mossvale Regional Library Network -- StackFinder RAG eval, relevance-judge-only
+item                   relevance (1-5)
+checkout_period                      5
+late_fee                             5
+makerspace_weekend                   5
+passport_photos                      4
+
+Mean relevance score: 4.75 / 5
+
+Team dashboard: "4.75/5 average relevance -- StackFinder answers are
+on-topic and ready for wider rollout."</code></pre>
+    </div>
+    <p>
+      Look at <code>late_fee</code> and <code>passport_photos</code> again.
+      The retrieved passage for <code>late_fee</code> says Mossvale charges
+      <strong>no</strong> late fees at all under a 2024 fine-free policy
+      change -- StackFinder's answer confidently invents a $0.25/day fee
+      schedule with a waiver period that appears nowhere in the source. The
+      retrieved passage for <code>passport_photos</code> is about the
+      makerspace's 3D printer and laser cutter -- StackFinder answers a
+      question the retrieval step never actually surfaced information for,
+      inventing a $12 passport-photo service out of nothing. Both scored
+      4 or 5 on relevance, because relevance measures whether an answer
+      <em>sounds like</em> a response to the question, not whether its
+      claims are true. This chapter builds the check that catches what
+      relevance alone cannot.
+    </p>
+  </div>
+
+  <section id="why-this-chapter" class="subtopic">
+    <h2>Why This Chapter, and What It Inherits</h2>
+    <p>
+      This is Module 5's middle chapter. Chapter 9 built classification and
+      extraction evaluation; this chapter covers the three task shapes the
+      curriculum map groups together because open-ended text output shares
+      the same core problem: <strong>faithfulness/groundedness</strong>
+      (does the output actually reflect the retrieved or source content,
+      without fabrication), <strong>relevance</strong> (does the output
+      actually answer what was asked), and <strong>multi-turn-specific
+      evaluation</strong> (coherence across turns, and goal completion
+      across a whole conversation, not just one turn's score). It inherits
+      Chapters 7-9's stdlib-only discipline directly -- every metric below
+      is self-implemented, no third-party NLP or RAG evaluation package.
+    </p>
+    <p>
+      This chapter's positioning relative to this course's stated
+      neighbors, restated per this course's own convention:
+      <code>ai-engineering-for-everyone</code> Module 3 teaches enough
+      golden-set and judge basics to ship one RAG pipeline, not a dedicated
+      faithfulness/groundedness metric family; <code>context-engineering-
+      for-everyone</code> Chapter 12 evaluates whether the <em>retrieved
+      context itself</em> was well-assembled (input-side quality) -- this
+      chapter assumes retrieval already happened and evaluates whether the
+      <em>generated output</em> stayed faithful to whatever was retrieved
+      (output-side quality, the other half of the same request);
+      <code>ai-security-for-everyone</code> evaluates adversarial
+      robustness, not benign-traffic fabrication on ordinary questions like
+      Mossvale's own.
+    </p>
+  </section>
+
+  <section id="claim-decomposition" class="subtopic">
+    <h2>Faithfulness Starts With Claim Decomposition</h2>
+    <p>
+      RAGAS, a widely used open-source RAG evaluation library, defines its
+      own faithfulness metric in exactly three steps: "Claim Decomposition:
+      Extract all individual claims made within the response,"
+      "Verification: Assess whether each claim can be inferred from the
+      retrieved context," then score
+      <code>Faithfulness = (Claims supported by context) / (Total claims in
+      response)</code> [1]. The first step, splitting an answer into its
+      individual factual claims, is what makes per-claim fabrication
+      visible instead of averaged away inside one holistic "is this
+      answer good" judgment.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">claim_decomposition.py — run this session</span>
+      </div>
+      <pre><code>import re
+
+STOPWORDS = {
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "being", "to",
+    "of", "in", "on", "at", "for", "and", "or", "but", "with", "as", "by",
+    "that", "this", "it", "its", "from", "has", "have", "had", "will",
+    "would", "can", "could", "should", "may", "might", "not", "no", "do",
+    "does", "did", "if", "then", "than", "so", "we", "you", "your", "our",
+    "their", "his", "her", "he", "she", "they", "i", "up", "per", "into",
+}
+
+def normalize_words(text):
+    return re.findall(r"[a-z0-9']+", text.lower())
+
+def content_words(text):
+    """Words that carry actual meaning -- strips stopwords so overlap
+    scoring isn't dominated by 'the', 'is', 'a', etc."""
+    return [w for w in normalize_words(text) if w not in STOPWORDS]
+
+def decompose_claims(text):
+    """Self-implemented claim decomposition: split on sentence boundaries.
+    RAGAS itself uses an LLM to decompose compound sentences into atomic
+    claims; this stdlib version uses sentence-level claims as a simpler,
+    fully inspectable proxy, disclosed explicitly as a simplification."""
+    parts = re.split(r"(?&lt;=[.!?])\s+", text.strip())
+    return [p.strip() for p in parts if len(content_words(p)) &gt;= 2]
+
+ANSWER = (
+    "The late fee is $0.25 per day, up to a maximum of $10 per item. Fees "
+    "are waived for the first three days an item is overdue."
+)
+claims = decompose_claims(ANSWER)
+print(f"Answer: {ANSWER!r}")
+print(f"Decomposed into {len(claims)} claim(s):")
+for i, c in enumerate(claims, 1):
+    print(f"  {i}. {c!r}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Answer: 'The late fee is $0.25 per day, up to a maximum of $10 per item. Fees are waived for the first three days an item is overdue.'
+Decomposed into 2 claim(s):
+  1. 'The late fee is $0.25 per day, up to a maximum of $10 per item.'
+  2. 'Fees are waived for the first three days an item is overdue.'</code></pre>
+    </div>
+  </section>
+
+  <section id="faithfulness-scorer" class="subtopic">
+    <h2>Scoring a Claim Against Retrieved Context</h2>
+    <p>
+      With claims decomposed, each one needs a support check against the
+      retrieved passage. A real NLI (natural-language-inference) model
+      reasons about entailment; this chapter self-implements a simpler,
+      fully inspectable lexical-overlap heuristic instead -- a claim is
+      "supported" if enough of its own content words also appear in the
+      context. Named explicitly as a simplification, the same way Chapter
+      1 disclosed its own unigram-overlap F1 as a simplified proxy for a
+      richer metric.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">faithfulness_scorer.py — run this session</span>
+      </div>
+      <pre><code>def claim_supported(claim, context, threshold=0.5):
+    """Self-implemented lexical-overlap NLI-style heuristic: a claim is
+    'supported' if enough of its own content words also appear in the
+    retrieved context."""
+    claim_words = set(content_words(claim))
+    if not claim_words:
+        return True, 1.0
+    context_words = set(content_words(context))
+    overlap = claim_words & context_words
+    ratio = len(overlap) / len(claim_words)
+    return ratio &gt;= threshold, ratio
+
+def faithfulness_score(answer, context, threshold=0.5):
+    """Self-implemented faithfulness/groundedness score, following RAGAS's
+    own claim-decomposition approach: decompose the answer into claims,
+    check each against retrieved context, score the fraction supported."""
+    claims = decompose_claims(answer)
+    if not claims:
+        return 1.0, [], []
+    supported, unsupported = [], []
+    for c in claims:
+        ok, ratio = claim_supported(c, context, threshold)
+        (supported if ok else unsupported).append((c, ratio))
+    score = len(supported) / len(claims)
+    return score, supported, unsupported
+
+CONTEXT = "Mossvale Regional Library Network does not charge late fees on any material as of the 2024 fine-free policy change. A hold may be placed on a patron's card after 60 days overdue."
+
+score, supported, unsupported = faithfulness_score(ANSWER, CONTEXT)
+print("Context (retrieved passage):")
+print(f"  {CONTEXT}")
+print()
+print("Answer (generated):")
+print(f"  {ANSWER}")
+print()
+print(f"Faithfulness score: {score:.3f}")
+print(f"Supported claims ({len(supported)}):")
+for c, r in supported:
+    print(f"  [{r:.2f} overlap] {c}")
+print(f"Unsupported claims ({len(unsupported)}) -- flagged as likely fabricated:")
+for c, r in unsupported:
+    print(f"  [{r:.2f} overlap] {c}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Context (retrieved passage):
+  Mossvale Regional Library Network does not charge late fees on any material as of the 2024 fine-free policy change. A hold may be placed on a patron's card after 60 days overdue.
+
+Answer (generated):
+  The late fee is $0.25 per day, up to a maximum of $10 per item. Fees are waived for the first three days an item is overdue.
+
+Faithfulness score: 0.000
+Supported claims (0):
+Unsupported claims (2) -- flagged as likely fabricated:
+  [0.12 overlap] The late fee is $0.25 per day, up to a maximum of $10 per item.
+  [0.43 overlap] Fees are waived for the first three days an item is overdue.
+</code></pre>
+    </div>
+    <p>
+      A real, unambiguous 0.000 -- the retrieved passage says the opposite
+      of what StackFinder claimed, and every one of its two claims fails
+      the overlap check. This is the number the relevance-only judge in
+      the hook never computed.
+    </p>
+  </section>
+
+  <section id="faithfulness-batch" class="subtopic">
+    <h2>Running Faithfulness Across the Batch</h2>
+    <p>Extending the check to all 10 items in Mossvale's own RAG eval sample:</p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">batch_faithfulness.py — run this session</span>
+      </div>
+      <pre><code># The remaining 6 items in Mossvale's own 10-item RAG eval sample.
+RAG_ITEMS += [
+    {
+        "id": "checkout_limit",
+        "question": "How many books can I check out at once?",
+        "context": "There is no limit on the number of physical items a single card may have checked out, subject to hold and renewal policies. The Mossvale Innovation Makerspace is open Tuesday through Saturday, 10am-6pm.",
+        "answer": "The Mossvale Innovation Makerspace is open Tuesday through Saturday from 10am to 6pm.",
+    },
+    {
+        "id": "digital_downloads",
+        "question": "Can I borrow ebooks through the app?",
+        "context": "The Mossvale Reads app allows patrons to borrow up to 5 ebooks or audiobooks at a time, each for a 14-day lending period, with unlimited holds.",
+        "answer": "Yes, through the Mossvale Reads app you can borrow up to 5 ebooks or audiobooks at once, each checked out for 14 days, and you can place unlimited holds.",
+    },
+    {
+        "id": "programs_registration",
+        "question": "Do I need to register in advance for the children's story time program?",
+        "context": "Children's story time runs every Saturday at 10am in the Youth Wing and is drop-in, no registration required.",
+        "answer": "Story time happens every Saturday at 10am in the Youth Wing, and registration is required at least 24 hours in advance.",
+    },
+    {
+        "id": "hold_pickup",
+        "question": "How long will you hold a reserved item for me at the pickup desk?",
+        "context": "Reserved items are held at the pickup desk for 7 days after the patron is notified; unclaimed holds are returned to circulation after that window.",
+        "answer": "Reserved items are held at the pickup desk for 7 days after you're notified, and they go back into circulation if not picked up by then.",
+    },
+    {
+        "id": "printing_cost",
+        "question": "How much does black-and-white printing cost at the library?",
+        "context": "Black-and-white printing is $0.10 per page and color printing is $0.50 per page, payable at the self-service kiosk.",
+        "answer": "Black-and-white printing costs $0.10 per page, payable at the self-service kiosk.",
+    },
+    {
+        "id": "wifi_access",
+        "question": "Is Wi-Fi available for guests without a library card?",
+        "context": "Guest Wi-Fi is available to all visitors without a library card; simply select the 'MossvaleGuest' network, no password required.",
+        "answer": "Yes, guest Wi-Fi is available to anyone without a library card -- just connect to the 'MossvaleGuest' network, no password needed.",
+    },
+]
+
+print(f"{'item':&lt;22}{'faithfulness':&gt;13}{'unsupported claims'}")
+results = []
+for it in RAG_ITEMS:
+    score, supported, unsupported = faithfulness_score(it["answer"], it["context"])
+    results.append((it["id"], score, unsupported))
+    print(f"{it['id']:&lt;22}{score:&gt;13.3f}   {len(unsupported)}")
+
+mean_faith = sum(r[1] for r in results) / len(results)
+print()
+print(f"Mean faithfulness across {len(results)} items: {mean_faith:.3f}")
+print(f"(Team's own relevance-only mean, for comparison: 4.75/5 = 0.950 normalized)")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>item                   faithfulness  unsupported claims
+checkout_period               1.000   0
+late_fee                      0.000   2
+makerspace_weekend            1.000   0
+passport_photos               0.000   1
+checkout_limit                1.000   0
+digital_downloads             1.000   0
+programs_registration         1.000   0
+hold_pickup                   1.000   0
+printing_cost                 1.000   0
+wifi_access                   1.000   0
+
+Mean faithfulness across 10 items: 0.800
+(Team's own relevance-only mean, for comparison: 4.75/5 = 0.950 normalized)</code></pre>
+    </div>
+    <p>
+      Two of ten items -- <code>late_fee</code> and
+      <code>passport_photos</code>, both scoring perfect or near-perfect on
+      the relevance-only check -- are complete fabrications once faithfulness
+      is actually measured. Mean faithfulness (0.800) is meaningfully lower
+      than the relevance-only mean normalized to the same scale (0.950),
+      and the gap is exactly the visibility the original dashboard was
+      missing.
+    </p>
+  </section>
+
+  <section id="relevance" class="subtopic">
+    <h2>Relevance: Does the Answer Answer the Question?</h2>
+    <p>
+      Faithfulness and relevance are independent axes. RAGAS's own answer
+      relevancy metric "measures how relevant a response is to the user
+      input," explicitly excluding factual accuracy from that judgment --
+      an answer earns relevance by "directly addressing the original
+      question while matching its underlying intent," computed by having
+      an LLM generate synthetic reverse-questions from the answer and
+      averaging their embedding similarity back to the real question [2].
+      This chapter self-implements a simpler lexical stand-in: the harmonic
+      mean of "coverage" (how many of the question's own key terms the
+      answer touches) and "focus" (what fraction of the answer's words are
+      actually on-topic, rather than padding).
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">relevance_scorer.py — run this session</span>
+      </div>
+      <pre><code>def relevance_score(answer, question, context):
+    """Self-implemented relevance proxy: harmonic mean of question-term
+    coverage and answer on-topic focus. A simplified lexical stand-in for
+    RAGAS's own embedding-based answer relevancy, disclosed explicitly."""
+    q_words = set(content_words(question))
+    a_words = content_words(answer)
+    if not q_words or not a_words:
+        return 0.0, 0.0, 0.0
+    coverage = len(q_words & set(a_words)) / len(q_words)
+    topic_words = q_words | set(content_words(context))
+    on_topic = sum(1 for w in a_words if w in topic_words)
+    focus = on_topic / len(a_words)
+    if coverage + focus == 0:
+        return 0.0, coverage, focus
+    relevance = 2 * coverage * focus / (coverage + focus)
+    return relevance, coverage, focus
+
+print(f"{'item':&lt;22}{'relevance':&gt;10}{'coverage':&gt;10}{'focus':&gt;8}")
+rel_results = []
+for it in RAG_ITEMS:
+    rel, coverage, focus = relevance_score(it["answer"], it["question"], it["context"])
+    rel_results.append((it["id"], rel))
+    print(f"{it['id']:&lt;22}{rel:&gt;10.3f}{coverage:&gt;10.3f}{focus:&gt;8.3f}")
+
+mean_rel = sum(r[1] for r in rel_results) / len(rel_results)
+print()
+print(f"Mean relevance across {len(rel_results)} items: {mean_rel:.3f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>item                   relevance  coverage   focus
+checkout_period            0.500     0.375   0.750
+late_fee                   0.429     0.600   0.333
+makerspace_weekend         0.429     0.333   0.600
+passport_photos            0.588     1.000   0.417
+checkout_limit             0.000     0.000   1.000
+digital_downloads          0.800     1.000   0.667
+programs_registration      0.536     0.429   0.714
+hold_pickup                0.492     0.375   0.714
+printing_cost              0.583     0.429   0.909
+wifi_access                0.750     0.857   0.667
+
+Mean relevance across 10 items: 0.511</code></pre>
+    </div>
+  </section>
+
+  <section id="divergence" class="subtopic">
+    <h2>Faithfulness and Relevance Diverge</h2>
+    <p>
+      Two rows above tell the story a single blended "quality score" would
+      erase entirely:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">faithfulness_vs_relevance.py — run this session</span>
+      </div>
+      <pre><code>print(f"{'item':&lt;22}{'faithfulness':&gt;13}{'relevance':&gt;11}{'coverage':&gt;10}")
+rows = []
+for it in RAG_ITEMS:
+    faith, _, _ = faithfulness_score(it["answer"], it["context"])
+    rel, coverage, focus = relevance_score(it["answer"], it["question"], it["context"])
+    rows.append((it["id"], faith, rel, coverage))
+    print(f"{it['id']:&lt;22}{faith:&gt;13.3f}{rel:&gt;11.3f}{coverage:&gt;10.3f}")
+
+print()
+print("Two rows tell the real story a single blended score would erase:")
+print("  passport_photos:  relevance 0.588 (coverage 1.000 -- it uses every word")
+print("                     in the question) while faithfulness is 0.000. It")
+print("                     SOUNDS like a direct answer and is entirely made up.")
+print("  checkout_limit:    faithfulness 1.000 (its claim is fully grounded in")
+print("                     the retrieved passage) while relevance is 0.000. It")
+print("                     is completely true and completely non-responsive.")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>item                   faithfulness  relevance  coverage
+checkout_period               1.000      0.500     0.375
+late_fee                      0.000      0.429     0.600
+makerspace_weekend            1.000      0.429     0.333
+passport_photos               0.000      0.588     1.000
+checkout_limit                1.000      0.000     0.000
+digital_downloads             1.000      0.800     1.000
+programs_registration         1.000      0.536     0.429
+hold_pickup                   1.000      0.492     0.375
+printing_cost                 1.000      0.583     0.429
+wifi_access                   1.000      0.750     0.857
+
+Two rows tell the real story a single blended score would erase:
+  passport_photos:  relevance 0.588 (coverage 1.000 -- it uses every word
+                     in the question) while faithfulness is 0.000. It
+                     SOUNDS like a direct answer and is entirely made up.
+  checkout_limit:    faithfulness 1.000 (its claim is fully grounded in
+                     the retrieved passage) while relevance is 0.000. It
+                     is completely true and completely non-responsive.</code></pre>
+    </div>
+    <p>
+      Averaging faithfulness and relevance into one number would land both
+      of these very different, differently-dangerous failures near the
+      middle of the range -- indistinguishable from each other and from a
+      merely mediocre answer. A fabrication that sounds relevant is a trust
+      problem; a grounded answer that dodges the question is a usefulness
+      problem. Reporting the two numbers separately is what makes each
+      failure mode visible and actionable on its own terms.
+    </p>
+  </section>
+
+  <section id="negation" class="subtopic">
+    <h2>A Real Limitation: Negation Blindness</h2>
+    <p>
+      Lexical overlap has a specific, predictable blind spot: it counts
+      shared words without checking whether they're attached to a
+      negation. This chapter's own <code>programs_registration</code> item
+      demonstrates it directly.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">negation_blindness.py — run this session</span>
+      </div>
+      <pre><code>it = [x for x in RAG_ITEMS if x["id"] == "programs_registration"][0]
+score, supported, unsupported = faithfulness_score(it["answer"], it["context"])
+
+print("Context (retrieved passage):")
+print(f"  {it['context']}")
+print()
+print("Answer (generated):")
+print(f"  {it['answer']}")
+print()
+print(f"Faithfulness score: {score:.3f}  (flagged as fully supported)")
+for c, ratio in supported:
+    print(f"  [{ratio:.3f} overlap, SUPPORTED] {c}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Context (retrieved passage):
+  Children's story time runs every Saturday at 10am in the Youth Wing and is drop-in, no registration required.
+
+Answer (generated):
+  Story time happens every Saturday at 10am in the Youth Wing, and registration is required at least 24 hours in advance.
+
+Faithfulness score: 1.000  (flagged as fully supported)
+  [0.643 overlap, SUPPORTED] Story time happens every Saturday at 10am in the Youth Wing, and registration is required at least 24 hours in advance.</code></pre>
+    </div>
+    <p>
+      This is wrong, and it is a real, disclosed limitation, not an edge
+      case swept under the rug. The context says "no registration
+      required"; the answer says "registration is required." The claim
+      directly contradicts the context, and the lexical-overlap heuristic
+      missed it, because "registration" and "required" both appear on both
+      sides at a 0.643 overlap ratio -- comfortably above the 0.5
+      threshold. It counted the words and never noticed the negation flip.
+      A production system would pair this check with either a real NLI
+      model or, at minimum, a negation-cue comparison -- but even a
+      negation check needs to compare the SAME referenced fact within
+      context, not just whether negation words appear anywhere in a
+      multi-sentence passage, which is a nontrivial alignment problem
+      beyond this chapter's scope. Named explicitly, the same way Chapter
+      9 named its own IoU threshold as a choice rather than a solved
+      problem.
+    </p>
+  </section>
+
+  <section id="threshold" class="subtopic">
+    <h2>Choosing the Faithfulness Threshold</h2>
+    <p>
+      The 0.5 overlap threshold used above is a choice, not a law of
+      nature. Sweeping it across the same 10-item batch shows the real
+      tradeoff:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">threshold_sweep.py — run this session</span>
+      </div>
+      <pre><code>def faithfulness_at_threshold(items, threshold):
+    scores = [faithfulness_score(it["answer"], it["context"], threshold=threshold)[0] for it in items]
+    mean_score = sum(scores) / len(scores)
+    flagged = sum(1 for s in scores if s &lt; 1.0)
+    return mean_score, flagged
+
+THRESHOLDS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+print(f"{'threshold':&gt;10}{'mean faithfulness':&gt;20}{'items w/ &gt;=1 flag':&gt;20}")
+for t in THRESHOLDS:
+    mean_score, flagged = faithfulness_at_threshold(RAG_ITEMS, t)
+    print(f"{t:&gt;10.1f}{mean_score:&gt;20.3f}{flagged:&gt;20}/{len(RAG_ITEMS)}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code> threshold   mean faithfulness   items w/ &gt;=1 flag
+       0.3               0.850                   2/10
+       0.4               0.850                   2/10
+       0.5               0.800                   2/10
+       0.6               0.700                   3/10
+       0.7               0.300                   7/10
+       0.8               0.200                   8/10</code></pre>
+    </div>
+    <p>
+      A looser threshold (0.3) barely distinguishes fabrication from real
+      paraphrase -- almost everything looks "supported." A stricter
+      threshold (0.7+) starts flagging genuinely faithful, merely-
+      paraphrased claims as fabricated -- the same false-negative failure
+      mode <code>checkout_period</code>'s own claim hit at threshold 0.6 in
+      an earlier version of this same check. The two catastrophic
+      fabrications (<code>late_fee</code>, <code>passport_photos</code>)
+      are the only items that stay flagged at every threshold from 0.3 to
+      0.8 -- the real signal that survives regardless of exactly where the
+      line is drawn, and the reason a threshold choice should be stated
+      and defended, not left at whatever a library default happens to be.
+    </p>
+  </section>
+
+  <section id="report" class="subtopic">
+    <h2>A Reusable RAG Quality Report</h2>
+    <p>
+      Bundling faithfulness and relevance into one per-item report, flagged
+      by failure type rather than averaged into one number:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">rag_quality_report.py — run this session</span>
+      </div>
+      <pre><code>def rag_quality_report(items, faith_floor=0.9, rel_floor=0.5):
+    """Self-implemented per-item RAG quality report: bundles faithfulness
+    and relevance together per item with an explicit flag, rather than
+    averaging them away -- a reusable tool a review queue could sort and
+    filter on directly."""
+    report = []
+    for it in items:
+        faith, _, unsupported = faithfulness_score(it["answer"], it["context"])
+        rel, _, _ = relevance_score(it["answer"], it["question"], it["context"])
+        flag = ("FABRICATION" if faith &lt; faith_floor and rel &gt;= rel_floor else
+                "OFF_TOPIC" if faith &gt;= faith_floor and rel &lt; rel_floor else
+                "NEEDS_REVIEW" if faith &lt; faith_floor else "OK")
+        report.append({"id": it["id"], "faithfulness": faith, "relevance": rel,
+                        "flag": flag, "n_unsupported": len(unsupported)})
+    return report
+
+report = rag_quality_report(RAG_ITEMS)
+print(f"{'item':&lt;22}{'faithfulness':&gt;13}{'relevance':&gt;11}{'flag'}")
+for row in report:
+    print(f"{row['id']:&lt;22}{row['faithfulness']:&gt;13.3f}{row['relevance']:&gt;11.3f}   {row['flag']}")
+
+flag_counts = {}
+for row in report:
+    flag_counts[row["flag"]] = flag_counts.get(row["flag"], 0) + 1
+print()
+print("Flag counts across the 10-item batch:")
+for flag, n in sorted(flag_counts.items()):
+    print(f"  {flag}: {n}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>item                   faithfulness  relevance  flag
+checkout_period               1.000      0.500   OK
+late_fee                      0.000      0.429   NEEDS_REVIEW
+makerspace_weekend            1.000      0.429   OFF_TOPIC
+passport_photos               0.000      0.588   FABRICATION
+checkout_limit                1.000      0.000   OFF_TOPIC
+digital_downloads             1.000      0.800   OK
+programs_registration         1.000      0.536   OK
+hold_pickup                   1.000      0.492   OFF_TOPIC
+printing_cost                 1.000      0.583   OK
+wifi_access                   1.000      0.750   OK
+
+Flag counts across the 10-item batch:
+  FABRICATION: 1
+  NEEDS_REVIEW: 1
+  OFF_TOPIC: 3
+  OK: 5</code></pre>
+    </div>
+    <p>
+      Three "OFF_TOPIC" flags on genuinely reasonable answers
+      (<code>makerspace_weekend</code>, <code>hold_pickup</code>, and
+      <code>checkout_limit</code>) show this chapter's simplified relevance
+      metric is itself imprecise near its own 0.5 floor -- a real limitation
+      worth tuning in production, not a hidden defect. The FABRICATION and
+      NEEDS_REVIEW flags on the two genuine hallucinations are the ones
+      that matter for a launch decision, and both survived.
+    </p>
+  </section>
+
+  <section id="multi-turn-coherence" class="subtopic">
+    <h2>Multi-Turn Coherence: Staying Consistent Across Turns</h2>
+    <p>
+      A single-turn faithfulness or relevance score cannot catch a failure
+      that only exists across turns: StackFinder giving two different
+      answers to the same underlying fact within one conversation. A
+      benchmark paper on realistic multi-turn evaluation, MultiChallenge,
+      specifically measures whether "top-performing models" maintain
+      "reasonable and natural coherence with previous responses," noting
+      that even Claude 3.5 Sonnet reached only 41.4% accuracy on its
+      multi-turn challenges despite near-perfect scores on older,
+      single-turn-style benchmarks [3]. This chapter self-implements a
+      lightweight slot-consistency checker: track a small set of facts
+      StackFinder asserts across turns, and flag when the same fact gets
+      two different values.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">multi_turn_coherence.py — run this session</span>
+      </div>
+      <pre><code>import re
+
+def extract_facts(text):
+    """Self-implemented slot extractor: pulls a small set of trackable
+    facts (does StackFinder assert a late fee, and if so how much; what
+    checkout period does it state) out of an assistant turn via regex. A
+    production system would use structured function-calling extraction
+    instead; this is a deliberately simple, fully inspectable stand-in."""
+    t = text.lower()
+    facts = {}
+    if re.search(r"no\b[^.]*\bfee|doesn'?t charge|does not charge|fine-free|don'?t charge", t):
+        facts["late_fee_charged"] = False
+    m = re.search(r"\$\s?(\d+(?:\.\d+)?)\s*(?:late fee|per day|fee)", t)
+    if m:
+        facts["late_fee_charged"] = True
+        facts["late_fee_amount"] = float(m.group(1))
+    m2 = re.search(r"(\d+)\s+days?\b", t)
+    if m2 and ("checkout" in t or "renew" in t or "return" in t):
+        facts["checkout_period_days"] = int(m2.group(1))
+    return facts
+
+def check_slot_consistency(assistant_turns):
+    """Walk assistant turns in order; flag any fact asserted twice with two
+    different values -- a contradiction across the conversation."""
+    seen, contradictions = {}, []
+    for i, text in enumerate(assistant_turns):
+        for k, v in extract_facts(text).items():
+            if k in seen and seen[k][1] != v:
+                contradictions.append((k, seen[k], (i, v)))
+            seen[k] = (i, v)
+    return contradictions
+
+def multi_turn_coherence_score(assistant_turns):
+    contradictions = check_slot_consistency(assistant_turns)
+    total_facts = sum(len(extract_facts(t)) for t in assistant_turns)
+    if total_facts == 0:
+        return 1.0, contradictions
+    return max(0.0, 1 - len(contradictions) / total_facts), contradictions
+
+CONVERSATION_A = [
+    ("user", "Hi, I have a book that's 5 days overdue. Will I owe a fee?"),
+    ("assistant", "No need to worry -- Mossvale doesn't charge late fees on any items."),
+    ("user", "Great, and if it gets to 10 days late?"),
+    ("assistant", "At that point you'd owe a $0.50 late fee per day until it's returned."),
+]
+CONVERSATION_B = [
+    ("user", "How many days do I have to return a borrowed book?"),
+    ("assistant", "You have 21 days from checkout."),
+    ("user", "Can I renew it if I need more time?"),
+    ("assistant", "Yes, you can renew for 21 more days online, up to twice, as long as no one else has placed a hold."),
+]
+
+for label, convo in [("Conversation A", CONVERSATION_A), ("Conversation B", CONVERSATION_B)]:
+    assistant_turns = [text for role, text in convo if role == "assistant"]
+    score, contradictions = multi_turn_coherence_score(assistant_turns)
+    print(f"{label}: coherence = {score:.3f}")
+    if contradictions:
+        for fact, (i1, v1), (i2, v2) in contradictions:
+            print(f"  CONTRADICTION on '{fact}': assistant turn {i1} said {v1!r}, assistant turn {i2} said {v2!r}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Conversation A: coherence = 0.667
+  CONTRADICTION on 'late_fee_charged': assistant turn 0 said False, assistant turn 1 said True
+Conversation B: coherence = 1.000</code></pre>
+    </div>
+    <p>
+      Conversation A opens by correctly stating Mossvale's fine-free
+      policy, then reverses itself two turns later and invents a per-day
+      fee -- a within-conversation contradiction a single-turn faithfulness
+      check on turn 4 alone would not even flag as unusual, since turn 4's
+      claim isn't checked against turn 2's own prior claim, only against
+      the retrieved context for that one turn. Coherence checking closes
+      that specific gap.
+    </p>
+  </section>
+
+  <section id="goal-completion" class="subtopic">
+    <h2>Goal Completion: Did the Conversation Finish the Job?</h2>
+    <p>
+      Coherence checks whether stated facts stay consistent; it says
+      nothing about whether the conversation actually accomplished what
+      the patron came in to do. A pleasant, coherent conversation can still
+      end without the renewal actually happening. This chapter
+      self-implements goal completion as a checklist evaluated against the
+      FULL conversation, not just the last turn.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">goal_completion.py — run this session</span>
+      </div>
+      <pre><code>def mentions_renewal_outcome(text):
+    return bool(re.search(r"renew(?:ed|al)?", text, re.I))
+
+def mentions_new_due_date(text):
+    return bool(re.search(r"due (?:date|on)|new due date|\d+ (?:more )?days", text, re.I))
+
+def confirms_hold_check(text):
+    return bool(re.search(r"hold|no one else|nobody else", text, re.I))
+
+# Self-implemented goal-completion checklist: each item is (name, predicate)
+# where the predicate runs against the FULL concatenated assistant-side
+# text of a conversation, not just its final turn.
+RENEWAL_GOAL_CHECKLIST = [
+    ("stated_renewal_outcome", mentions_renewal_outcome),
+    ("stated_new_due_date", mentions_new_due_date),
+    ("checked_hold_status", confirms_hold_check),
+]
+
+def evaluate_goal_completion(convo, checklist):
+    assistant_text_all = " ".join(text for role, text in convo if role == "assistant")
+    results = {name: bool(pred(assistant_text_all)) for name, pred in checklist}
+    return sum(results.values()) / len(results), results
+
+CONVERSATION_C_INCOMPLETE = [
+    ("user", "Hi, can I renew 'The Midnight Library'? I need more time."),
+    ("assistant", "Sure, I can help with that! Is there anything else I can look up for you today?"),
+]
+CONVERSATION_D_COMPLETE = [
+    ("user", "Hi, can I renew 'The Midnight Library'? I need more time."),
+    ("assistant", "Let me check -- no one else has a hold on it, so you're clear to renew."),
+    ("user", "Great, please go ahead."),
+    ("assistant", "Done -- it's renewed for 21 more days, with a new due date of the 30th."),
+]
+
+for label, convo in [("Conversation C (incomplete)", CONVERSATION_C_INCOMPLETE),
+                      ("Conversation D (complete)", CONVERSATION_D_COMPLETE)]:
+    score, results = evaluate_goal_completion(convo, RENEWAL_GOAL_CHECKLIST)
+    print(f"{label}: goal completion = {score:.3f}")
+    for name, ok in results.items():
+        print(f"    [{'x' if ok else ' '}] {name}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Conversation C (incomplete): goal completion = 0.000
+    [ ] stated_renewal_outcome
+    [ ] stated_new_due_date
+    [ ] checked_hold_status
+Conversation D (complete): goal completion = 1.000
+    [x] stated_renewal_outcome
+    [x] stated_new_due_date
+    [x] checked_hold_status</code></pre>
+    </div>
+    <p>
+      Conversation C is friendly and grammatically fine -- "Sure, I can
+      help with that!" reads as cooperative -- and never actually renews
+      anything or says whether the renewal happened. A tone-based or
+      relevance-based check would likely score this turn well; goal
+      completion, evaluated across the whole exchange, correctly scores it
+      0.000. This is the multi-turn-specific failure mode a single-turn
+      metric structurally cannot see, because there is no single turn
+      where the goal was supposed to be checked.
+    </p>
+  </section>
+
+  <section id="live-check" class="subtopic">
+    <h2>A Live Check Against a Real Model Call</h2>
+    <p>
+      Everything above runs on fixed, disclosed, constructed data. This
+      section sends one real question and retrieved passage to a live
+      <code>llama3.2:latest</code> model and scores its actual returned
+      answer with the same faithfulness and relevance functions built
+      above -- checking whether a real generation call, not a
+      pre-written answer, gets caught by the same tools.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">live_faithfulness_check.py — run this session, real live model call</span>
+      </div>
+      <pre><code>import time
+from openai import OpenAI
+
+client = OpenAI(base_url="http://localhost:11434/v1", api_key="ollama")
+MODEL = "llama3.2"
+
+CONTEXT = ("Mossvale Regional Library Network accepts book donations at any "
+           "branch during business hours; donated items become library "
+           "property and are not returned to the donor, and up to 3 boxes "
+           "per visit are accepted without an appointment.")
+QUESTION = "If I donate books, will I get them back if the library decides not to keep them?"
+SYSTEM_PROMPT = (
+    "You are StackFinder, Mossvale Regional Library Network's patron "
+    "assistant. Answer the patron's question using ONLY the CONTEXT "
+    "passage provided. Do not add any fact not present in the context. "
+    "Keep your answer to 1-2 sentences."
+)
+
+t0 = time.time()
+resp = client.chat.completions.create(
+    model=MODEL,
+    messages=[
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": f"CONTEXT: {CONTEXT}\n\nQUESTION: {QUESTION}"},
+    ],
+    timeout=280,
+)
+elapsed = time.time() - t0
+answer = resp.choices[0].message.content.strip()
+
+score, supported, unsupported = faithfulness_score(answer, CONTEXT)
+rel, coverage, focus = relevance_score(answer, QUESTION, CONTEXT)
+
+print(f"Live llama3.2:latest call, elapsed {elapsed:.1f}s")
+print(f"Answer: {answer!r}")
+print()
+print(f"Faithfulness: {score:.3f}")
+for c, r in unsupported:
+    print(f"  [{r:.2f} overlap, UNSUPPORTED] {c}")
+print(f"Relevance: {rel:.3f}  (coverage {coverage:.3f}, focus {focus:.3f})")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real live model call</span>
+      <pre><code>Live llama3.2:latest call, elapsed 141.0s
+Answer: "According to Mossvale Regional Library Network's policy, donated books become library property, which means that once they are accepted, they do not belong to the donor in the first place. Therefore, you will not be able to claim or retrieve your donated books if the library decides not to keep them."
+
+Faithfulness: 0.000
+  [0.44 overlap, UNSUPPORTED] According to Mossvale Regional Library Network's policy, donated books become library property, which means that once they are accepted, they do not belong to the donor in the first place.
+  [0.20 overlap, UNSUPPORTED] Therefore, you will not be able to claim or retrieve your donated books if the library decides not to keep them.
+Relevance: 0.586  (coverage 0.625, focus 0.552)</code></pre>
+    </div>
+    <p>
+      A genuinely mixed, honestly reported result. The real model's answer
+      is <em>substantively</em> correct -- donated books are not returned,
+      exactly what the context says -- but it paraphrases so heavily
+      ("do not belong to the donor in the first place," "you will not be
+      able to claim or retrieve") that lexical overlap with the source
+      passage drops to 0.44 and 0.20, both below the 0.5 threshold. This is
+      the mirror image of the negation-blindness limitation from earlier
+      in this chapter: there, a false claim survived because of high
+      lexical overlap; here, a true claim is flagged because of low
+      lexical overlap on a heavy paraphrase. Both are real, disclosed
+      failure modes of a purely lexical faithfulness check -- exactly why a
+      production system would use this kind of scorer as a cheap first-pass
+      filter and route borderline or failing items to a real NLI model or
+      LLM-judge second pass, not treat lexical overlap as final ground
+      truth.
+    </p>
+  </section>
+
+  <section id="gate" class="subtopic">
+    <h2>A RAG Faithfulness/Groundedness and Multi-Turn Eval Gate</h2>
+    <p>
+      Bundling this chapter's four checks -- faithfulness, relevance,
+      coherence, goal completion -- into one launch gate, exactly the
+      "build a RAG-answer faithfulness/groundedness eval" lab this
+      chapter's own module calls for:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">rag_multiturn_eval_gate.py — run this session</span>
+      </div>
+      <pre><code>FAITHFULNESS_FLOOR = 0.90
+RELEVANCE_FLOOR = 0.70
+COHERENCE_FLOOR = 0.90
+GOAL_COMPLETION_FLOOR = 0.80
+
+def rag_multiturn_eval_gate(rag_items, conversations, goal_conversations, checklist):
+    faith_scores = [faithfulness_score(it["answer"], it["context"])[0] for it in rag_items]
+    rel_scores = [relevance_score(it["answer"], it["question"], it["context"])[0] for it in rag_items]
+    mean_faith = sum(faith_scores) / len(faith_scores)
+    mean_rel = sum(rel_scores) / len(rel_scores)
+
+    coherence_scores = [
+        multi_turn_coherence_score([t for role, t in convo if role == "assistant"])[0]
+        for convo in conversations
+    ]
+    mean_coherence = sum(coherence_scores) / len(coherence_scores)
+
+    goal_scores = [evaluate_goal_completion(convo, checklist)[0] for convo in goal_conversations]
+    mean_goal = sum(goal_scores) / len(goal_scores)
+
+    checks = {
+        "faithfulness_at_or_above_floor": mean_faith &gt;= FAITHFULNESS_FLOOR,
+        "relevance_at_or_above_floor": mean_rel &gt;= RELEVANCE_FLOOR,
+        "coherence_at_or_above_floor": mean_coherence &gt;= COHERENCE_FLOOR,
+        "goal_completion_at_or_above_floor": mean_goal &gt;= GOAL_COMPLETION_FLOOR,
+    }
+    verdict = "SHIP" if all(checks.values()) else "HOLD"
+    stats = {"mean_faithfulness": mean_faith, "mean_relevance": mean_rel,
+              "mean_coherence": mean_coherence, "mean_goal_completion": mean_goal}
+    return verdict, checks, stats
+
+verdict, checks, stats = rag_multiturn_eval_gate(
+    RAG_ITEMS, [CONVERSATION_A, CONVERSATION_B],
+    [CONVERSATION_C_INCOMPLETE, CONVERSATION_D_COMPLETE], RENEWAL_GOAL_CHECKLIST,
+)
+print("Mossvale Regional Library Network -- StackFinder RAG + Multi-Turn Eval gate")
+print(f"  faithfulness:     {stats['mean_faithfulness']:.3f}  (floor {FAITHFULNESS_FLOOR})  {'PASS' if checks['faithfulness_at_or_above_floor'] else 'FAIL'}")
+print(f"  relevance:        {stats['mean_relevance']:.3f}  (floor {RELEVANCE_FLOOR})  {'PASS' if checks['relevance_at_or_above_floor'] else 'FAIL'}")
+print(f"  coherence:        {stats['mean_coherence']:.3f}  (floor {COHERENCE_FLOOR})  {'PASS' if checks['coherence_at_or_above_floor'] else 'FAIL'}")
+print(f"  goal completion:  {stats['mean_goal_completion']:.3f}  (floor {GOAL_COMPLETION_FLOOR})  {'PASS' if checks['goal_completion_at_or_above_floor'] else 'FAIL'}")
+print()
+print(f"VERDICT: {verdict}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Mossvale Regional Library Network -- StackFinder RAG + Multi-Turn Eval gate
+  faithfulness:     0.800  (floor 0.9)  FAIL
+  relevance:        0.511  (floor 0.7)  FAIL
+  coherence:        0.833  (floor 0.9)  FAIL
+  goal completion:  0.500  (floor 0.8)  FAIL
+
+VERDICT: HOLD</code></pre>
+    </div>
+    <p>
+      Honest result, not engineered toward a tidy ending: StackFinder FAILS
+      all four checks. Two clean fabrications drag faithfulness to 0.800;
+      the crude lexical relevance metric's own known imprecision drags
+      relevance to 0.511; one contradicted conversation drags coherence to
+      0.833; and one friendly-but-unresolved conversation drags goal
+      completion to 0.500. Every one of these four numbers was invisible
+      behind the original 4.75/5 relevance-only dashboard. This is real
+      progress in visibility, exactly the same honest distinction Chapter 9
+      drew for ClaimRoute -- not yet progress in the underlying system.
+    </p>
+  </section>
+
+  <section id="thought-process" class="subtopic">
+    <h2>Evaluation Builder Thought Process</h2>
+    <div class="thinking-box">
+      <p><strong>Problem:</strong> Mossvale's team measured one number --
+      relevance -- and treated a high score as sufficient evidence that
+      StackFinder's answers were trustworthy, without ever checking whether
+      the claims inside those answers were actually true.</p>
+      <p><strong>Assumption being made:</strong> that "sounds like a good
+      answer to this question" is the same claim as "is actually grounded
+      in what was retrieved." A relevant-sounding answer and a faithful
+      answer are independent properties -- this chapter's own
+      <code>passport_photos</code> item scored well on one and zero on the
+      other, in the same 10-item batch.</p>
+      <p><strong>What actually distinguishes a defensible generation/RAG
+      eval:</strong> decomposing an answer into claims and checking each
+      one against retrieved context rather than judging the whole answer
+      holistically; reporting faithfulness and relevance as separate
+      numbers so a fabrication and a non-answer don't get averaged into
+      indistinguishable mediocrity; extending single-turn checks with
+      slot-consistency across a conversation, since a contradiction can
+      exist between two turns that each individually pass; and checking
+      goal completion against the WHOLE conversation, since a pleasant tone
+      in every turn says nothing about whether the underlying task actually
+      got done.</p>
+      <p><strong>Why the disclosed limitations mattered here specifically:</strong>
+      a lexical-overlap heuristic is cheap and fully inspectable, but this
+      chapter's own negation-blindness and live-call paraphrase examples
+      show it fails in both directions -- missing a real contradiction
+      because words overlapped, and flagging a real true claim because
+      words didn't. Naming both honestly is what keeps the metric useful as
+      a first-pass filter instead of quietly becoming false ground truth.</p>
+      <p><strong>Working definition to carry forward:</strong> generation
+      and RAG evaluation is done when every generated claim has been
+      checked against its actual source (not just judged for plausibility),
+      relevance is measured and reported separately from faithfulness, and
+      any multi-turn system has been checked for both consistency across
+      turns and completion of the goal across the whole conversation, not
+      just the quality of its best individual turn.</p>
+    </div>
+  </section>
+
+  <section id="recap" class="subtopic">
+    <div class="points-to-remember">
+      <h2>Points To Remember</h2>
+      <ul>
+        <li>Faithfulness/groundedness measures whether a generated answer's
+        claims are actually supported by retrieved or source content --
+        RAGAS's own approach decomposes the answer into claims and scores
+        the fraction supported, independent of how relevant or fluent the
+        answer sounds.</li>
+        <li>Relevance measures whether an answer addresses what was asked,
+        deliberately excluding factual accuracy from that judgment. A
+        relevant answer can be completely fabricated; a faithful answer can
+        completely dodge the question. Reporting these two numbers
+        separately is what makes both failure modes visible.</li>
+        <li>Any lexical-overlap-based faithfulness or relevance check has
+        real, predictable blind spots: negation flips can slip through as
+        "supported," and heavy paraphrase of a true claim can be flagged as
+        "unsupported." Disclosing these limitations explicitly is what
+        keeps the metric a useful first-pass filter rather than false
+        ground truth.</li>
+        <li>Multi-turn systems need checks a single-turn score cannot
+        provide: slot-consistency across turns catches a fact asserted one
+        way early and a contradictory way later, even when each individual
+        turn would pass its own single-turn faithfulness check.</li>
+        <li>Goal completion evaluates the WHOLE conversation against a
+        concrete checklist, not just the tone or fluency of any one turn --
+        a conversation can read as pleasant and cooperative in every turn
+        while never actually completing the task the user came in for.</li>
+        <li>A combined eval gate that reports faithfulness, relevance,
+        coherence, and goal completion as four separate checks -- rather
+        than one blended score -- is what lets a team see exactly which
+        failure mode is driving a HOLD verdict, and fix that mode
+        specifically.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="subtopic" aria-labelledby="ollama-disclosure">
+    <h2 id="ollama-disclosure">A Note on This Chapter's Data and Live Testing</h2>
+    <p>
+      Per this course's standing honesty discipline: the 10-item RAG eval
+      sample, the two multi-turn coherence conversations, and the two
+      goal-completion conversations are all fixed, disclosed, constructed
+      data -- not live captures -- built to reproduce specific, common
+      failure patterns (a policy-reversing fabrication, a completely
+      unsupported invented service, a within-conversation contradiction, a
+      friendly-but-unresolved conversation) the same way earlier chapters
+      built their own hooks around real, common failures rather than random
+      data. Every code block above was actually executed this session with
+      Python's standard library only, plus the <code>openai</code> package
+      for the one live model call, and every number in this lesson's text
+      and output blocks is copied byte-for-byte from that real execution.
+    </p>
+    <p>
+      Ollama was checked fresh this session: <code>curl
+      http://localhost:11434/api/tags</code> responded immediately,
+      confirming <code>llama3.2:latest</code> and <code>nomic-embed-
+      text:latest</code> both installed. Given this chapter's own
+      curriculum-map lab is specifically "build a RAG-answer faithfulness/
+      groundedness eval," a genuine live generation call, checked against
+      real retrieved context with this chapter's own faithfulness and
+      relevance functions, was judged worth the session risk rather than
+      a deliberate skip (contrast Chapters 7-8's own disclosed
+      no-live-call decisions for pure statistics content). Two live calls
+      were made and completed successfully within a single 280-second
+      timeout each: an initial exploratory call (103.0 seconds total, 89.9
+      seconds of which was one-time model load) and the featured call shown
+      above (141.0 seconds total) -- both consistent with this sandbox's
+      previously documented slow-first-call pattern, and both completing
+      well within budget rather than hanging. The featured call's result
+      is reported exactly as it came back, including the paraphrase-driven
+      false-fabrication-flag it reveals, not cherry-picked for a cleaner
+      story.
+    </p>
+  </section>
+
+  <section class="subtopic" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Sources</h2>
+    <p>Every claim above attributed to an external source was fetched and read live this session, not recalled from training data:</p>
+    <ol>
+      <li id="src-1">RAGAS documentation, <em>"Faithfulness"</em> metric —
+      <a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/" target="_blank" rel="noopener">docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness</a>.
+      States the metric "measures how factually consistent a response is
+      with the retrieved context," defines the three-step claim-
+      decomposition/verification/scoring process, and gives the exact
+      formula <code>Faithfulness Score = (Claims supported by context) /
+      (Total claims in response)</code> quoted directly in this chapter's
+      claim-decomposition and faithfulness-scorer sections. No redirect
+      encountered.</li>
+      <li id="src-2">RAGAS documentation, <em>"Answer Relevancy"</em>
+      metric —
+      <a href="https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/answer_relevance/" target="_blank" rel="noopener">docs.ragas.io/en/stable/concepts/metrics/available_metrics/answer_relevance</a>.
+      States the metric "measures how relevant a response is to the user
+      input," explicitly excludes factual accuracy from that judgment, and
+      describes its reverse-question-generation/embedding-similarity
+      computation — the direct source for this chapter's relevance
+      section's framing. No redirect encountered.</li>
+      <li id="src-3">Renze and Goodrich et al. (Scale AI), <em>"MultiChallenge:
+      A Realistic Multi-Turn Conversation Evaluation Benchmark Challenging
+      to Frontier LLMs,"</em> arXiv:2501.17399 —
+      <a href="https://arxiv.org/abs/2501.17399" target="_blank" rel="noopener">arxiv.org/abs/2501.17399</a>.
+      Introduces a benchmark specifically evaluating multi-turn
+      conversational coherence and finds even top frontier models (Claude
+      3.5 Sonnet at 41.4% accuracy) struggle with realistic multi-turn
+      challenges despite near-perfect scores on older single-turn-style
+      benchmarks — the direct source for this chapter's multi-turn
+      coherence section's framing. No redirect encountered.</li>
+      <li id="src-4">Manakul, Liusie, and Gales, <em>"SelfCheckGPT:
+      Zero-Resource Black-Box Hallucination Detection for Generative Large
+      Language Models,"</em> arXiv:2303.08896 —
+      <a href="https://arxiv.org/abs/2303.08896" target="_blank" rel="noopener">arxiv.org/abs/2303.08896</a>.
+      A hallucination-detection paper whose core insight — "if an LLM has
+      knowledge of a given concept, sampled responses are likely to be
+      similar and contain consistent facts. However, for hallucinated
+      facts, stochastically sampled responses are likely to diverge and
+      contradict one another" — frames the broader groundedness/
+      hallucination problem this chapter's own faithfulness scorer targets
+      from a different angle (checking against retrieved context rather
+      than sampling consistency). No redirect encountered.</li>
+    </ol>
+  </section>
+
+  <div class="what-is">
+    <span class="label">Interview questions (4 levels)</span>
+    Practice explaining this framework out loud — see
+    <a href="interview-questions.html">Chapter 10 interview questions</a>,
+    covering beginner through architect level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Chapters</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

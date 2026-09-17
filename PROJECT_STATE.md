@@ -1,5 +1,13 @@
 # PROJECT_STATE.md — LLM Evaluation for Everyone
 
+Last updated: 2026-09-17 (Chapter 10, "Evaluating Generation, RAG, and
+Multi-Turn Systems," continuing Module 5 — Evaluation by Task Type. 10 of
+13 chapters now live; Modules 1-4 complete, Module 5 in progress (2 of 3
+chapters). See "Chapter 10 — COMPLETE" below for full detail, and "Next
+Recommended Task" for Chapter 11.)
+
+Earlier history below, preserved as originally written:
+
 Last updated: 2026-09-10 (Chapter 9, "Evaluating Classification and
 Extraction," opening Module 5 — Evaluation by Task Type. 9 of 13 chapters
 now live; Modules 1-4 complete, Module 5 in progress. See "Chapter 9 —
@@ -1079,65 +1087,160 @@ starters fail cleanly (low score, no crash) with every TODO unfilled. See
 
 **Local-only**: still no remote/push until a human explicitly authorizes it.
 
+## Chapter 10 — COMPLETE (Module 5, middle chapter)
+
+Chapter 10 ("Evaluating Generation, RAG, and Multi-Turn Systems") is built,
+validated, registered, audited, and committed. It continues Module 5
+(Evaluation by Task Type) with faithfulness/groundedness for generated and
+RAG output (does the output actually reflect the retrieved/source content,
+without fabrication), relevance (does the output answer what was asked),
+and multi-turn-specific evaluation (coherence across turns, goal completion
+across a whole conversation). Hook: **Mossvale Regional Library Network's
+StackFinder**, a RAG patron-support assistant whose team's ONLY check was
+an LLM-judge relevance rating (4.75/5 mean) — while StackFinder confidently
+fabricated a $0.25/day late-fee schedule the library doesn't charge (the
+real policy is fine-free) and invented a $12 passport-photo service the
+retrieved passage never mentioned. Builds: claim decomposition (following
+RAGAS's own three-step faithfulness definition); a self-implemented
+lexical-overlap faithfulness scorer (0.000 on the fabricated `late_fee`
+item, mean 0.800 across a 10-item batch); a self-implemented relevance
+scorer (harmonic mean of question-term coverage and answer focus, mean
+0.511); a faithfulness/relevance divergence demonstration
+(`passport_photos`: relevance 0.588/faithfulness 0.000 vs.
+`checkout_limit`: faithfulness 1.000/relevance 0.000 — two opposite,
+differently-dangerous failure modes a blended score would erase); an
+honestly-disclosed negation-blindness limitation (`programs_registration`
+scored 1.000 "faithful" despite directly contradicting its context, because
+"registration" and "required" overlap on both sides of a negation flip); a
+faithfulness-threshold sensitivity sweep; a reusable per-item RAG quality
+report (FABRICATION/OFF_TOPIC/NEEDS_REVIEW/OK flags); multi-turn
+slot-consistency coherence scoring (a real cross-turn contradiction caught
+at coherence 0.667); full-transcript goal-completion checklist scoring (a
+friendly-but-unresolved conversation correctly scored 0.000 despite a
+warm final turn); a real live model call scored against the same
+faithfulness/relevance functions; and a combined RAG-faithfulness-and-
+multi-turn eval gate, honestly reported as **HOLD** (all four checks
+failed: faithfulness 0.800 vs. 0.90 floor, relevance 0.511 vs. 0.70 floor,
+coherence 0.833 vs. 0.90 floor, goal completion 0.500 vs. 0.80 floor).
+
+`lesson.html` contains **13 code-window blocks (26 total `<pre><code>`
+elements) — denser than Chapter 9's own 12-block/24-element convention**,
+per this chapter's own brief to match or exceed that bar; every block was
+actually executed in the scratchpad this session, with pasted output
+matching real execution byte-for-byte. All metric code is self-implemented
+in Python's standard library only (no `scikit-learn`, `numpy`, `ragas`, or
+other third-party package). **Ollama was checked fresh and genuinely used,
+twice**: an exploratory smoke-test call (103.0s total, 89.9s model load)
+and the featured live call in-lesson (141.0s total), both completing
+successfully within a single 280-second timeout each — no retry needed,
+unlike Chapter 9's own first-attempt failure. The featured call's real,
+disclosed result is a genuinely mixed one: the model's actual answer was
+substantively correct but paraphrased heavily enough that lexical overlap
+with its source context dropped below the 0.5 threshold on both of its
+claims, producing a faithfulness score of 0.000 on a claim that was not
+actually a fabrication — the honest mirror-image of the negation-blindness
+limitation, disclosed directly rather than cherry-picked into a cleaner
+story. Grounded in 4 real, live-verified sources (RAGAS's own faithfulness
+metric docs, quoting the exact three-step process and formula; RAGAS's own
+answer-relevancy metric docs; Renze and Goodrich et al.'s "MultiChallenge,"
+arXiv:2501.17399, on multi-turn conversational coherence; Manakul, Liusie,
+and Gales's "SelfCheckGPT," arXiv:2303.08896, on hallucination detection).
+
+8 exercises (Larkhaven Community College/CourseAdvisor, 32/32 on
+`solution.py`), 8 practice scenarios (8 fresh orgs, 8/8 on `solution.py`),
+two `ai-paired.html` pages (Duskharbor Maritime Authority/PortBrief for
+exercises, Elderglen Senior Care Network/CareChat for practice), 8
+interview questions across all 4 levels, a real quiz, and **this chapter's
+own Module 5 applied-lab project** (Redmere Home Appliance Company's
+ManualAssist — per the curriculum map's own Module 5 lab description,
+"build a RAG-answer faithfulness/groundedness eval," a single-chapter
+deliverable distinct from the course's numbered L1-L4 ladder projects;
+`solution.py` scores a perfect 38/38, combining 4 deterministic checks with
+a structurally-graded open-ended launch decision memo). Fictional-org check
+found zero collisions across all sibling repos and this course's own
+Chapters 1-9 for 13 new orgs (Mossvale, Larkhaven, Duskharbor, Elderglen,
+Foxhollow, Cragmere, Wintermere, Stonebridge, Hollybrook, Thornwick,
+Wrenmoor, Ashenfield, Redmere) — nine candidate names (Fernbridge,
+Briarhollow, Marrowgate, Cobblestone, Nightshade, Ferngate, Oakmere,
+Bramblewick, Hazelcombe) were caught colliding with sibling/own-course
+content and struck before use. Registration updated: `assets/chapters-data.js`
+(Ch. 10 now has a `path`), `index.html` hero ("10 of 13 chapters live"),
+`docs/curriculum/index.html` (Ch. 10 card "Live"; Module 5 feature card
+left "In Progress" since Chapter 11 still closes the module).
+`scripts/local_check.sh` passes clean; all three `solution.py` files
+(exercises 32/32, practice 8/8, project 38/38) run clean, all three
+starters fail cleanly (low score, no crash) with every TODO unfilled. See
+`quality-audits/chapter-10-audit.md` for full detail.
+
+**Local-only**: still no remote/push until a human explicitly authorizes it.
+
 ## Next Recommended Task
 
-**Build Chapter 10 ("Evaluating Generation, RAG, and Multi-Turn
-Systems"), continuing Module 5 (Evaluation by Task Type).** Chapter 9
-("Evaluating Classification and Extraction") is complete and live,
-opening Module 5 with classification/extraction-specific metrics
-(confusion matrices, per-class/macro/micro/weighted P/R/F1, multi-label
-eval, extraction exact-vs-partial and token/span-level matching,
-threshold selection, calibration/ECE). Chapter 10 is the module's middle
-chapter, per `docs/curriculum/CURRICULUM_MAP.md`'s own scope: faithfulness
-and groundedness for generated/RAG output (does the output actually
-reflect the retrieved/source content, without fabrication), relevance
-(does the output actually answer what was asked), and multi-turn-specific
-evaluation (coherence across turns, goal completion across a whole
-conversation, not just a single-turn score). The curriculum map's own
-Module 5 lab for this chapter: "build a RAG-answer faithfulness/
-groundedness eval."
+**Build Chapter 11 ("Evaluating Agents and Tool-Use"), closing Module 5
+(Evaluation by Task Type).** Chapter 10 ("Evaluating Generation, RAG, and
+Multi-Turn Systems") is complete and live, covering faithfulness/
+groundedness, relevance, and multi-turn coherence/goal-completion. Chapter
+11 is Module 5's closing chapter, per `docs/curriculum/CURRICULUM_MAP.md`'s
+own scope: evaluating agent/tool-use tasks — task completion rate,
+trajectory/step-level evaluation (not just the final answer, but whether
+each intermediate tool call and reasoning step was correct), and tool-call
+correctness (right tool, right arguments, right order) — output quality
+for an agentic system, explicitly NOT agent architecture or orchestration
+design. The curriculum map's own Module 5 lab for this chapter: "build an
+agent-trajectory eval." This closes Module 5 — after Chapter 11, update
+`docs/curriculum/index.html`'s Module 5 feature card from "In Progress" to
+"Complete" (Chapters 9-11 all live), matching how Chapter 8 closed Module 4
+and Chapter 6 closed Module 3.
 
-Same build conventions as Ch. 1-9: `python-for-everyone` file pattern per
+Same build conventions as Ch. 1-10: `python-for-everyone` file pattern per
 chapter (`lesson.html`, `quiz.html`, `interview-questions.md`+`.html`,
-`exercises/`, `practice/`, and a `project/` if the curriculum map's own
-Module 5 lab structure calls for one at this chapter, each with
+`exercises/`, `practice/`, and this chapter's own applied-lab `project/`
+per the curriculum map's own Module 5 lab structure, each with
 `README.md`+`starter.py`+`solution.py`+`index.html`, `ai-paired.html` in
 exercises/practice), stdlib-only self-implemented code (no `scikit-learn`,
-`numpy`, or other third-party metrics package — self-implement any
-n-gram/overlap/faithfulness-checking logic the same way Chapter 9
-self-implemented every classification/extraction metric), real
-live-fetched sources cited in-lesson (strong candidates: RAGAS's own
-faithfulness/answer-relevance metric definitions, a groundedness/
-hallucination-detection paper, and any multi-turn dialogue evaluation
-paper — verify all live via `WebFetch`/`WebSearch`, do not cite from
-training-data memory), a fresh fictional hook org, and **push the
-code-window density bar at least as high as Chapter 9's own 12-block/
-24-`<pre><code>`-element count — Chapter 9 was a deliberate, disclosed
-increase over Chapters 2-8's 8-block/17-element convention, and this
-should not regress back down.**
+`numpy`, or other third-party metrics/agent-framework package —
+self-implement any trajectory-scoring/tool-call-matching logic the same
+way Chapters 9-10 self-implemented every classification/extraction and
+generation/RAG metric), real live-fetched sources cited in-lesson (strong
+candidates: a tool-use/function-calling benchmark paper such as
+ToolBench/API-Bank/Berkeley Function-Calling Leaderboard, an agent-
+trajectory-evaluation paper, and/or a task-completion-rate benchmark for
+agentic systems — verify all live via `WebFetch`/`WebSearch`, do not cite
+from training-data memory), a fresh fictional hook org, and **push the
+code-window density bar at least as high as Chapter 10's own 13-block/
+26-`<pre><code>`-element count — Chapter 9 raised the bar to 12/24 and
+Chapter 10 raised it again to 13/26; this should not regress back down.**
 
-**Fictional-org exclusion list is now 108 orgs across Chapters 1-9** (the
-96 from Chapter 8's audit plus Chapter 9's 13 new names: Vosswick,
-Nettlebridge, Quarrymont, Alderpass, Copperlane, Brackendale, Harrowmere,
-Silverquill, Marlowick, Cindergate, Thistlebrook, Oakenfield, Ravensmoor —
-see `quality-audits/chapter-09-audit.md`). Reuse none of these 108; grep
-every sibling `*-for-everyone` repo AND this repo's own Chapters 1-9
-before finalizing any new org name — that check has caught a real
-collision in every chapter so far (Chapter 9's own build caught two,
-Fennimore and Coldharbor, before use).
+**Fictional-org exclusion list is now 121 orgs across Chapters 1-10** (the
+108 from Chapter 9's audit plus Chapter 10's 13 new names: Mossvale,
+Larkhaven, Duskharbor, Elderglen, Foxhollow, Cragmere, Wintermere,
+Stonebridge, Hollybrook, Thornwick, Wrenmoor, Ashenfield, Redmere — see
+`quality-audits/chapter-10-audit.md`). Reuse none of these 121; grep every
+sibling `*-for-everyone` repo AND this repo's own Chapters 1-10 before
+finalizing any new org name — that check has caught real collisions in
+every chapter so far (Chapter 10's own build caught nine candidate names
+colliding before use: Fernbridge, Briarhollow, Marrowgate, Cobblestone,
+Nightshade, Ferngate, Oakmere, Bramblewick, Hazelcombe).
 
-Live Ollama is a genuine, fresh judgment call for Chapter 10 specifically:
-a RAG-faithfulness/groundedness eval plausibly benefits from at least one
-real generation call to check against retrieved context, but budget for
-this sandbox's documented intermittent-hang pattern (Chapter 9's own
-build needed a 280-second timeout after a 170-second one failed) — check
+Live Ollama is a genuine, fresh judgment call for Chapter 11 specifically:
+an agent-trajectory eval plausibly benefits from at least one real agentic
+call (a tool-call/function-calling request) to check step-level
+correctness against, but budget for this sandbox's documented
+intermittent-hang pattern (Chapter 10's own two live calls both succeeded
+within a single 280-second timeout each, 103.0s and 141.0s respectively —
+no retry needed this time, but do not assume that generalizes) — check
 `curl .../api/tags` first, then a generously-timed smoke test, and decide
-based on that fresh result rather than assuming either a prior chapter's
-live-call success or Ch. 7-8's not-needed decision generalizes here.
+based on that fresh result rather than assuming any prior chapter's
+live-call outcome generalizes here. Note that `llama3.2:latest`'s own
+tool-calling reliability at 3B scale is itself an open question worth
+checking directly rather than assuming — if tool-call generation itself
+proves unreliable, a deterministic, disclosed substitute (hand-constructed
+trajectories, as Chapter 3 used for its own hook) remains a fully
+legitimate fallback, per this course's standing honesty discipline.
 
 Follow this course's established handoff pattern: one self-contained
 background agent (Sonnet, not Opus, per the user's standing quota
 guidance), given full context pulled from this section; main session
 verifies the commit landed on disk before chaining onward; that finishing
-unit writes the next "Next Recommended Task" here (Chapter 11, "Evaluating
-Agents and Tool-Use," closing Module 5).
+unit writes the next "Next Recommended Task" here (Chapter 12, "Building
+an Evaluation Platform," opening Module 6).

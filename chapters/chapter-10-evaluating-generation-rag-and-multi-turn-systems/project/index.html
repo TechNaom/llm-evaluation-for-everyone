@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluating Generation, RAG, and Multi-Turn Systems Project — LLM Evaluation for Everyone</title>
+<meta name="description" content="Module 5 applied lab: build a RAG-answer faithfulness/groundedness eval for a fictional home-appliance manufacturer's manual-answering assistant -- claim decomposition, faithfulness scoring, relevance scoring, a combined quality report and gate, and a launch decision memo.">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-10">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../interview-questions.html">&larr; Back to interview questions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 10 Project &middot; Module 5 Applied Lab</span>
+    <span class="reading-time">~60 min</span>
+  </div>
+  <h1>Project: Redmere Home Appliance Company's ManualAssist</h1>
+  <p>
+    Redmere Home Appliance Company, a fictional home-appliance manufacturer,
+    uses <strong>ManualAssist</strong> to retrieve passages from product
+    manuals and generate answers to customer questions about warranty
+    terms, maintenance schedules, error codes, and return policy. Your job:
+    implement this chapter's own faithfulness/groundedness and relevance
+    toolkit yourself against real, fixed pilot data, and write a launch
+    decision memo.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this is Module 5's applied lab, not a numbered L-project</span>
+    Per <code>docs/curriculum/CURRICULUM_MAP.md</code>, Module 5's own lab
+    for this chapter is "build a RAG-answer faithfulness/groundedness
+    eval" -- a single-chapter applied deliverable, distinct from the
+    course's L1-L4 ladder projects (which compose skills across multiple
+    chapters/modules and land at their own designated points).
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run it</span>
+    Download <code>starter.py</code>, fill in every <code>&#35; TODO</code>
+    (TODOs 1-4 are deterministic; TODO 5 is an open-ended launch memo),
+    then run <code>python3 starter.py</code> to see your score. Compare
+    against <code>solution.py</code>, which scores a perfect 38/38, and
+    self-grade against <code>RUBRIC.md</code>.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+    <a href="RUBRIC.md">RUBRIC.md</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Claim decomposition + faithfulness scoring</h3>
+    <p>Implement claim decomposition, claim-support checking, and faithfulness scoring for ManualAssist's 10-item pilot batch.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Relevance scoring</h3>
+    <p>Implement relevance scoring (question-term coverage and answer focus) for the same 10-item batch.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> RAG quality report</h3>
+    <p>Bundle faithfulness and relevance per item into a flagged report (FABRICATION / OFF_TOPIC / NEEDS_REVIEW / OK).</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Combined RAG faithfulness/groundedness gate</h3>
+    <p>Bundle mean faithfulness and mean relevance into one SHIP/HOLD verdict against stated floors.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> <span class="badge-coming-soon">Open-ended</span> Launch decision memo</h3>
+    <p>Write the memo Redmere's team actually needs -- both numbers cited, the specific fabricated items named, and an explicit SHIP or HOLD call.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../interview-questions.html">&larr; Back to Interview Questions</a>
+    <a href="../quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

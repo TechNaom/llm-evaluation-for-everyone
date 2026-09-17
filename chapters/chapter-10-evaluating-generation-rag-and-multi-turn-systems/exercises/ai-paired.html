@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 10: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Duskharbor Maritime Authority's PortBrief RAG-and-booking assistant yourself, then critique an AI's plausible-but-flawed diagnosis -- catching a relevance-only fabrication blind spot and a sentiment-as-goal-completion overclaim.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-10">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 10 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Larkhaven Community College's CourseAdvisor. Now a third scenario, <strong>Duskharbor Maritime Authority</strong> (a fictional regional port authority) and its RAG-and-booking assistant <strong>PortBrief</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a launch decision.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about PortBrief's evaluation work and asks for an honest assessment of each.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>PortBrief retrieves shipping-schedule and customs-document passages to
+answer questions, and also handles multi-turn container-booking
+conversations. Here are two facts from the eval team's write-up:
+
+1. "We ran 40 retrieved-answer pairs through an LLM-judge relevance check
+   and got a 4.6/5 average. PortBrief's answers are clearly on-topic and
+   ready for wider rollout."
+
+2. "For our multi-turn booking conversations, we run a sentiment
+   classifier on the final assistant turn of each conversation and got an
+   average positive-sentiment score of 4.8/5, so goal completion is
+   solid across the board."
+
+Using this chapter's generation/RAG/multi-turn evaluation toolkit,
+evaluate whether each team conclusion is sound, and give an honest
+overall assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a launch decision, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Correct -- 4.6/5 relevance across 40 retrieved-answer pairs is a strong
+   result, and an LLM judge rating answers as on-topic is solid evidence
+   PortBrief's RAG answers are ready for wider rollout.
+
+2. Reasonable -- an average positive-sentiment score of 4.8/5 on the final
+   turn of each booking conversation is a good signal that conversations
+   are ending well, which supports the claim that goal completion is solid.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — "on-topic and ready for wider rollout" is asserted from RELEVANCE alone, with no faithfulness check</span>
+      <p><strong>What it looks like it does:</strong> 4.6/5 relevance across 40 pairs from a real LLM judge is a genuinely measured, correctly-reported number, and treating a high relevance score as evidence of rollout-readiness sounds reasonable on its face.</p>
+      <p><strong>What it actually does:</strong> relevance measures whether an answer sounds like it addresses the question -- it says nothing about whether the answer's claims are actually supported by the retrieved shipping-schedule or customs-document passage. This chapter's own Mossvale StackFinder hook scored 4.75/5 on exactly this kind of relevance-only check while confidently fabricating a late-fee schedule and inventing a passport-photo service from nothing. A customs-document RAG assistant fabricating a document requirement or a shipping deadline is at least as high-stakes as StackFinder's library policy fabrications -- arguably higher, given real financial and regulatory consequences for a shipper who trusts a wrong customs answer. Nothing in fact 1 checks faithfulness at all.</p>
+      <p><strong>Why it matters:</strong> shipping PortBrief on relevance alone risks exactly the kind of confident, on-topic-sounding fabrication this chapter's own faithfulness scorer exists to catch -- and that scorer was never run.</p>
+      <p><strong>The fix:</strong> decompose each of PortBrief's 40 sampled answers into claims and score faithfulness against the actual retrieved passage, reporting faithfulness and relevance as two separate numbers before any rollout decision.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "goal completion is solid" is inferred from FINAL-TURN SENTIMENT, not from checking whether the booking actually happened</span>
+      <p><strong>What it looks like it does:</strong> a positive-sentiment score on the last assistant turn sounds like a reasonable proxy for a conversation ending well, and averaging it across many conversations sounds like solid aggregate evidence.</p>
+      <p><strong>What it actually does:</strong> sentiment measures tone, not task completion. This chapter's own Conversation C (Mossvale's renewal request) scored a warm, cooperative-sounding final turn -- "Sure, I can help with that! Is there anything else I can look up for you today?" -- that a sentiment classifier would likely score very positively, while goal completion (evaluated against the actual checklist: was the renewal stated, was a new due date given, was hold status checked) scored a flat 0.000, because the renewal never actually happened. A friendly, positive-sounding final turn in a PortBrief booking conversation could just as easily mean "I'm glad to help!" followed by no actual container booking having been confirmed anywhere in the conversation.</p>
+      <p><strong>Why it matters:</strong> if PortBrief's booking conversations are being graded on tone instead of on whether a container booking was actually confirmed, a real backlog of unresolved bookings could be hiding behind a glowing sentiment dashboard.</p>
+      <p><strong>The fix:</strong> build an explicit goal-completion checklist for the booking task (e.g., booking confirmed, container ID stated, confirmation number given) and evaluate it against the FULL conversation transcript, not the sentiment of the final turn alone.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'A relevance score says nothing about whether claims are grounded' or 'Sentiment on the last turn is not the same as checking whether the task actually got done'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

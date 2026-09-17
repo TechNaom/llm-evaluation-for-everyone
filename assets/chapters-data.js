@@ -114,7 +114,8 @@ window.LEFE_MODULES = [
         id: "chapter-10",
         num: 10,
         title: "Evaluating Generation, RAG, and Multi-Turn Systems",
-        description: "Faithfulness, groundedness, and relevance for generated and RAG output, plus coherence and goal completion across turns."
+        description: "Faithfulness, groundedness, and relevance for generated and RAG output, plus coherence and goal completion across turns.",
+        path: "chapters/chapter-10-evaluating-generation-rag-and-multi-turn-systems/lesson.html"
       },
       {
         id: "chapter-11",

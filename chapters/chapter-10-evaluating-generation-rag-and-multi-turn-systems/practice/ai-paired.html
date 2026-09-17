@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 10 Practice: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Elderglen Senior Care Network's CareChat medication-schedule assistant yourself, then critique an AI's plausible-but-flawed diagnosis -- catching a keyword-match-as-faithfulness blind spot and a first/last-turn-only coherence gap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-10">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 10 Practice &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked eight practice scenarios yourself. Now a ninth, fresh scenario, <strong>Elderglen Senior Care Network</strong> (a fictional senior-care service provider) and its family-caregiver assistant <strong>CareChat</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's write-up before it goes into a launch decision.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>CareChat answers family caregivers' questions about a senior relative's care plan (retrieving from care-plan documents) and handles multi-turn conversations about medication-schedule changes. Here's a reasonable prompt.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>Here are two facts from CareChat's eval team write-up:
+
+1. "We check answer accuracy by confirming the medication NAME mentioned
+   in the caregiver's question also appears somewhere in CareChat's
+   answer. We're getting a 96% match rate, so we're confident CareChat's
+   medication answers are accurate."
+
+2. "For multi-turn medication-schedule conversations, we re-validate
+   consistency by comparing only the FIRST and LAST assistant turns in
+   each conversation against each other. Anything said in the middle
+   turns doesn't get separately checked."
+
+Using this chapter's generation/RAG/multi-turn evaluation toolkit,
+evaluate whether each team practice is sound, and give an honest overall
+assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a launch decision, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Reasonable -- a 96% keyword match rate on medication names is a strong
+   accuracy signal. If the medication name appears in both the question
+   and the answer, CareChat is clearly discussing the right medication.
+
+2. Reasonable -- checking the first and last turns catches the most
+   important case (did the conversation end up somewhere different from
+   where it started), which is the main thing a consistency check needs
+   to verify.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — a medication-NAME keyword match is not a faithfulness check on the actual claims made</span>
+      <p><strong>What it looks like it does:</strong> a 96% match rate sounds like a strong, measured accuracy number, and confirming the right medication is being discussed at all sounds like a reasonable baseline check.</p>
+      <p><strong>What it actually does:</strong> this check only confirms the medication NAME overlaps between question and answer -- it says nothing about whether the DOSAGE, TIMING, or interaction claims CareChat generates about that medication are actually grounded in the care-plan document. An answer could correctly mention "Lisinopril" (matching the keyword check) while inventing an incorrect dosage or a made-up interaction warning, exactly the shape of this chapter's own <code>late_fee</code> item: the answer stayed on-topic (mentioning fees, matching the general subject) while fabricating the actual numbers. A single keyword-presence check is not claim-decomposition faithfulness scoring -- it never decomposes the answer into its actual factual claims and checks EACH one against the retrieved care-plan passage.</p>
+      <p><strong>Why it matters:</strong> for a medication-schedule assistant specifically, a dosage or timing fabrication is a safety-relevant failure, not a cosmetic one -- and the 96% number gives false confidence that this exact risk has been checked, when it hasn't.</p>
+      <p><strong>The fix:</strong> decompose each answer into its claims (dosage amount, timing, any interaction warning) and score faithfulness against the retrieved care-plan passage for each claim separately, not just whether the medication's name was mentioned.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — checking only the FIRST and LAST turns misses contradictions in the middle of the conversation</span>
+      <p><strong>What it looks like it does:</strong> comparing the first and last turns sounds like it captures "did the conversation end up somewhere different from where it started," which sounds like the main thing worth checking.</p>
+      <p><strong>What it actually does:</strong> this chapter's own Conversation A (Mossvale's late-fee contradiction) shows the failure can occur entirely inside a conversation's middle, with the first and last turns never directly compared to each other at all in that specific example -- the contradiction was between turn 2 and turn 4 of a 4-turn conversation. A first/last-only check would only catch a contradiction if it happens to fall exactly on the two endpoints; a contradiction introduced and then never revisited before the conversation ends would pass a first/last check cleanly while still containing a real, uncaught inconsistency partway through. Slot-consistency checking needs to track EVERY turn where a fact is asserted, not just the first and last.</p>
+      <p><strong>Why it matters:</strong> for a medication-schedule conversation specifically, a mid-conversation contradiction about dosage timing that never gets revisited by the end is exactly the kind of error a caregiver could act on without ever seeing it flagged.</p>
+      <p><strong>The fix:</strong> run slot-consistency checking across every assistant turn in sequence, not just the first and last, flagging a contradiction the moment any previously-asserted fact is restated with a different value.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'A keyword match is not a claim-level faithfulness check' or 'A first/last-turn check can miss a contradiction buried in the middle turns'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Practice Bank</a>
+    <a href="../lesson.html">Back to Lesson &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>
