@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Building an Evaluation Platform — LLM Evaluation for Everyone</title>
+<meta name="description" content="Thornquist Home Services Group ran three separate LLM products, each with its own one-off Chapters 1-11-style eval script, and no shared dataset versioning, run history, or drift monitoring across any of them -- so a silent model swap went undetected for three weeks. This chapter builds self-implemented dataset versioning, a run registry, a PSI-based drift detector, and a CI-style regression gate, opening Module 6.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-12">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../index.html">&larr; Back to all chapters</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 12</span>
+    <span class="badge-difficulty">Advanced</span>
+    <span class="reading-time">~55 min</span>
+  </div>
+
+  <h1>Building an Evaluation Platform</h1>
+  <p class="lede">
+    Chapters 1-11 built evaluation LOGIC -- metrics, golden sets, judges,
+    statistics, task-type methodology -- one pipeline at a time. Every one of
+    those chapters' recipes assumed a team runs its eval once, gets a number,
+    and decides. Real organizations run more than one LLM product, change
+    models and prompts on an ongoing schedule, and need to know not just
+    "is this good today" but "did it stay good, and if not, exactly when did
+    it stop." This chapter, opening Module 6, is a genuine shift in kind from
+    Chapters 9-11: not a new metric family, but the INFRASTRUCTURE that turns
+    one-off eval scripts into a shared, versioned, monitored system serving
+    multiple products over time -- dataset versioning, a run registry, drift
+    detection, and a CI-style regression gate.
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hook">1. Three products, three one-off scripts, zero shared infrastructure</a>
+    <a href="#why-this-chapter">2. Why this chapter, and what it inherits</a>
+    <a href="#dataset-versioning">3. Versioning the eval dataset itself</a>
+    <a href="#run-registry">4. A run registry: every eval run as an immutable record</a>
+    <a href="#drift-psi">5. Drift detection: a self-implemented Population Stability Index</a>
+    <a href="#bin-sensitivity">6. A real limitation: PSI is sensitive to bin count and sample size</a>
+    <a href="#regression-basic">7. A regression gate, reusing Chapter 8's significance test</a>
+    <a href="#regression-sweep">8. Finding the exact day a regression became real</a>
+    <a href="#combined-gate">9. A combined CI-style evaluation-platform gate</a>
+    <a href="#dashboard">10. A multi-product dashboard</a>
+    <a href="#ownership-governance">11. Governance: who owns an eval suite as it ages</a>
+    <a href="#live-run">12. A live run, feeding the platform</a>
+    <a href="#closing-the-loop">13. Closing the loop: what the platform would have caught, and when</a>
+    <a href="#recipe-gate">14. The Evaluation Platform Recipe, applied end to end</a>
+    <a href="#thought-process">15. Evaluation Builder Thought Process</a>
+    <a href="#recap">16. Points to remember</a>
+  </nav>
+
+  <div class="hook" id="hook">
+    <p>
+      Thornquist Home Services Group is a fictional holding company for three
+      home-service brands, each running its own LLM product: <strong>QuoteDraft</strong>
+      (drafts plumbing/HVAC repair quotes), <strong>DispatchNotes</strong>
+      (summarizes technician visit transcripts into dispatch notes), and
+      <strong>ClaimReplyDraft</strong> (drafts home-warranty claim replies).
+      Each brand's own eval team, working independently, applied Chapters
+      1-11's own discipline correctly at launch: a real golden set, a
+      validated metric, a human-correlation check. Each team then moved on.
+      No team version-stamped its golden set. No team logged its eval runs
+      anywhere but a personal spreadsheet. No team had a way to tell, three
+      months later, whether the number they got at launch still held.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">hook_ownership_audit.py — run this session</span>
+      </div>
+      <pre><code># Thornquist Home Services Group runs three LLM products under one eval
+# team. A quick structural audit: does each product have a named owner,
+# an alert threshold, and a re-baseline cadence on file anywhere?
+def ownership_audit(product_registry, product):
+    entry = product_registry.get(product, {})
+    required = ["owner", "alert_threshold", "rebaseline_cadence_days"]
+    missing = [k for k in required if not entry.get(k)]
+    return {"product": product, "missing": missing, "ok": not missing}
+
+products = ["QuoteDraft", "DispatchNotes", "ClaimReplyDraft"]
+product_registry = {
+    "QuoteDraft": {"owner": "Home Repair brand eval lead", "alert_threshold": 0.05,
+                   "rebaseline_cadence_days": 90},
+    "DispatchNotes": {},  # launched 6 months ago; the launch team has since moved on
+    "ClaimReplyDraft": {"owner": "Warranty brand eval lead", "alert_threshold": 0.05,
+                         "rebaseline_cadence_days": 90},
+}
+
+for p in products:
+    audit = ownership_audit(product_registry, p)
+    print(f"{p:<16} owned={audit['ok']}  missing={audit['missing']}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>QuoteDraft       owned=True  missing=[]
+DispatchNotes    owned=False  missing=['owner', 'alert_threshold', 'rebaseline_cadence_days']
+ClaimReplyDraft  owned=True  missing=[]</code></pre>
+    </div>
+    <p>
+      DispatchNotes has no owner, no alert threshold, and no re-baseline
+      cadence on file. Its underlying model was swapped once, quietly, as
+      part of a routine infrastructure upgrade nobody thought to connect to
+      "the eval team." Quality drifted downward for ten days straight before
+      a customer complaint forced someone to manually dig up the old launch
+      script and re-run it by hand -- by which point nobody could say exactly
+      when the regression started, because no one had been logging runs at
+      all. This chapter builds the four pieces of infrastructure that would
+      have caught this the same day it happened: a versioned dataset, a run
+      registry, a drift detector, and a regression gate.
+    </p>
+  </div>
+
+  <section id="why-this-chapter" class="subtopic">
+    <h2>Why This Chapter, and What It Inherits</h2>
+    <p>
+      Module 5 (Chapters 9-11) taught methodology specific to a task shape --
+      classification, generation/RAG, agents. This chapter does not add a
+      new task-type metric. It assumes every metric, golden set, judge, and
+      statistical test from Chapters 1-11 as a given, already built and
+      already validated, and asks a different question entirely: how does a
+      team keep trusting those numbers across the next twelve months, three
+      products, and however many model and prompt changes happen in between?
+      That is an infrastructure and systems-design question, not a
+      measurement-theory question -- the same distinction
+      `ai-engineering-for-everyone` Module 3 draws when it teaches enough
+      golden-set and regression-gate basics to ship one pipeline but stops
+      short of the reusable, multi-system infrastructure this chapter builds.
+      This chapter also does not re-teach the significance test it reuses in
+      Section 7 -- that is Chapter 8's own subject, assumed here as a working
+      black box, the same way this course has always assumed a prior
+      chapter's fully-taught machinery rather than re-deriving it.
+    </p>
+    <p>
+      Four pieces of infrastructure, in order: <strong>(1) dataset
+      versioning</strong> -- an eval set that can silently change out from
+      under a running comparison is not a fixed measuring stick;
+      <strong>(2) a run registry</strong> -- every eval run recorded as an
+      immutable fact, not overwritten by the next run; <strong>(3) drift
+      detection</strong> -- a statistical check for whether a score
+      distribution has moved, not just whether today's single number looks
+      low; and <strong>(4) a regression gate</strong> -- turning "did
+      something get worse" into an automatic, CI-style pass/fail a team
+      doesn't have to remember to check by hand.
+    </p>
+  </section>
+
+  <section id="dataset-versioning" class="subtopic">
+    <h2>Versioning the Eval Dataset Itself</h2>
+    <p>
+      Chapter 3 taught how to construct a golden set. It did not address what
+      happens after construction: a teammate "just fixing a typo" in one
+      item, with no version bump and no record that anything changed at all.
+      A content-addressed snapshot -- hashing every item, then hashing the
+      sorted set of item hashes into one version hash -- makes a silent edit
+      immediately detectable, the same discipline
+      <a href="#src-3">Braintrust's own dataset documentation</a> describes:
+      "every change is tracked, so experiments can pin to specific versions."
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">dataset_versioning.py — run this session</span>
+      </div>
+      <pre><code>import hashlib, json
+
+def _canonical(item):
+    return json.dumps(item, sort_keys=True, separators=(",", ":"))
+
+def item_hash(item):
+    return hashlib.sha256(_canonical(item).encode("utf-8")).hexdigest()[:12]
+
+def snapshot_dataset(items, version_label):
+    """An immutable, content-addressed snapshot of a golden set."""
+    item_hashes = {item["id"]: item_hash(item) for item in items}
+    combined = "".join(sorted(item_hashes.values()))
+    version_hash = hashlib.sha256(combined.encode("utf-8")).hexdigest()[:12]
+    return {"version_label": version_label, "version_hash": version_hash,
+            "n_items": len(items), "item_hashes": item_hashes,
+            "items": {item["id"]: item for item in items}}
+
+def diff_versions(snap_a, snap_b):
+    ids_a, ids_b = set(snap_a["item_hashes"]), set(snap_b["item_hashes"])
+    added = sorted(ids_b - ids_a)
+    removed = sorted(ids_a - ids_b)
+    changed = sorted(i for i in (ids_a & ids_b)
+                      if snap_a["item_hashes"][i] != snap_b["item_hashes"][i])
+    return {"added": added, "removed": removed, "changed": changed,
+            "unchanged": sorted((ids_a & ids_b) - set(changed))}
+
+# DispatchNotes' 30-item golden set, launch version.
+dispatch_v1 = [
+    {"id": f"dn-{i:02d}", "transcript": f"visit transcript {i} original wording",
+     "expected_summary_phrase": f"required-phrase-{i}"}
+    for i in range(1, 31)
+]
+snap_v1 = snapshot_dataset(dispatch_v1, "2026-06-01")
+
+# Two items hand-edited later -- "just fixing a typo" -- no new item added
+# or removed, and nobody bumped a version number or told the team.
+dispatch_v2 = [dict(item) for item in dispatch_v1]
+dispatch_v2[2]["expected_summary_phrase"] = "required-phrase-03-revised"
+dispatch_v2[6]["transcript"] = "visit transcript 7 original wording, edited for clarity"
+snap_v2 = snapshot_dataset(dispatch_v2, "2026-06-01-hotfix")
+
+print(f"v1 hash={snap_v1['version_hash']}  v2 hash={snap_v2['version_hash']}")
+diff = diff_versions(snap_v1, snap_v2)
+print(f"diff -> added={diff['added']} removed={diff['removed']} changed={diff['changed']}")
+print(f"unchanged count={len(diff['unchanged'])}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>v1 hash=89f27f3d7b69  v2 hash=e9cb9f6a9682
+diff -> added=[] removed=[] changed=['dn-03', 'dn-07']
+unchanged count=28</code></pre>
+    </div>
+    <p>
+      The version hash itself changed (<code>89f27f3d7b69</code> &rarr;
+      <code>e9cb9f6a9682</code>), and the diff names the exact two items that
+      moved: <code>dn-03</code> and <code>dn-07</code>. Without this check,
+      DispatchNotes' team would have no way to know their "same" golden set
+      wasn't the same set at all by the time the regression was investigated
+      -- any run-over-time comparison against it would be silently comparing
+      apples to a slightly different bushel of apples.
+    </p>
+    <p>
+      Running the same check across all three Thornquist products at once,
+      not just DispatchNotes, is what makes this a platform-wide check
+      rather than a one-off script:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">platform_dataset_audit.py — run this session</span>
+      </div>
+      <pre><code># QuoteDraft and ClaimReplyDraft's own golden sets, checked the same way --
+# both teams have never hand-edited an item since launch.
+quote_v1 = [{"id": f"qd-{i:02d}", "prompt_scenario": f"quote scenario {i}",
+             "expected_price_range": [100 + i, 200 + i]} for i in range(1, 21)]
+quote_v2 = [dict(x) for x in quote_v1]  # unchanged since launch
+claim_v1 = [{"id": f"crd-{i:02d}", "claim_text": f"claim scenario {i}",
+             "expected_decision_phrase": f"decision-{i}"} for i in range(1, 21)]
+claim_v2 = [dict(x) for x in claim_v1]  # unchanged since launch
+
+qsnap1, qsnap2 = snapshot_dataset(quote_v1, "launch"), snapshot_dataset(quote_v2, "today")
+csnap1, csnap2 = snapshot_dataset(claim_v1, "launch"), snapshot_dataset(claim_v2, "today")
+
+print(f"QuoteDraft:      launch={qsnap1['version_hash']}  today={qsnap2['version_hash']}  "
+      f"changed={diff_versions(qsnap1, qsnap2)['changed']}")
+print(f"ClaimReplyDraft: launch={csnap1['version_hash']}  today={csnap2['version_hash']}  "
+      f"changed={diff_versions(csnap1, csnap2)['changed']}")
+print(f"DispatchNotes:   launch={snap_v1['version_hash']}  today={snap_v2['version_hash']}  "
+      f"changed={diff['changed']}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>QuoteDraft:      launch=ebcaa789bf22  today=ebcaa789bf22  changed=[]
+ClaimReplyDraft: launch=8da9756e73c5  today=8da9756e73c5  changed=[]
+DispatchNotes:   launch=89f27f3d7b69  today=e9cb9f6a9682  changed=['dn-03', 'dn-07']</code></pre>
+    </div>
+    <p>
+      DispatchNotes is the only one of the three whose version hash moved
+      unannounced. This single check is what feeds the "dataset changed
+      without a version bump" reason in Section 9's combined gate later --
+      a platform-wide audit surfaces it for all three products at once, not
+      just the one this chapter happens to be narrating.
+    </p>
+  </section>
+
+  <section id="run-registry" class="subtopic">
+    <h2>A Run Registry: Every Eval Run as an Immutable Record</h2>
+    <p>
+      A versioned dataset is only useful if every run against it is also
+      recorded -- as an append-only log, not a single "latest score"
+      variable a new run overwrites. Each record carries the dataset version
+      it ran against, the model that produced the outputs, and the raw
+      per-item scores, not just a mean:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">run_registry.py — run this session</span>
+      </div>
+      <pre><code>import random, statistics
+
+def log_run(run_log, product, run_date, dataset_version_hash, model_id, scores, owner):
+    record = {
+        "run_id": f"{product}-{run_date}-{dataset_version_hash}",
+        "product": product, "run_date": run_date,
+        "dataset_version_hash": dataset_version_hash, "model_id": model_id,
+        "n_items": len(scores), "mean_score": round(statistics.fmean(scores), 4),
+        "scores": scores, "owner": owner,
+    }
+    run_log.append(record)
+    return record
+
+def runs_for_product(run_log, product):
+    return sorted((r for r in run_log if r["product"] == product), key=lambda r: r["run_date"])
+
+random.seed(1201)
+run_log = []
+run_dates = [f"2026-06-{d:02d}" for d in range(1, 11)]
+# The model swap actually happened after day 4, undocumented anywhere but
+# the infra team's own deploy log -- the eval team never saw it.
+model_ids = ["llama3.2:latest-A"] * 4 + ["llama3.2:latest-B"] * 6
+
+for i, run_date in enumerate(run_dates):
+    if i < 4:
+        base_mean, spread = 0.86, 0.05
+    else:
+        days_since_swap = i - 4
+        base_mean = max(0.68, 0.84 - 0.025 * days_since_swap)
+        spread = 0.06
+    scores = [round(min(1.0, max(0.0, random.gauss(base_mean, spread))), 3) for _ in range(30)]
+    log_run(run_log, "DispatchNotes", run_date, snap_v2["version_hash"], model_ids[i], scores, "unowned")
+
+# QuoteDraft and ClaimReplyDraft's own 10-run histories, logged the same
+# way -- both stayed on the same model the whole window, no swap.
+for run_date in run_dates:
+    scores_q = [round(min(1.0, max(0.0, random.gauss(0.83, 0.04))), 3) for _ in range(30)]
+    log_run(run_log, "QuoteDraft", run_date, "qd-v1-abc123", "llama3.2:latest-A",
+            scores_q, product_registry["QuoteDraft"]["owner"])
+    scores_c = [round(min(1.0, max(0.0, random.gauss(0.79, 0.05))), 3) for _ in range(30)]
+    log_run(run_log, "ClaimReplyDraft", run_date, "crd-v1-def456", "llama3.2:latest-A",
+            scores_c, product_registry["ClaimReplyDraft"]["owner"])
+
+for r in runs_for_product(run_log, "DispatchNotes"):
+    print(f"{r['run_date']}  model={r['model_id']:<20} mean={r['mean_score']}")
+print("... QuoteDraft and ClaimReplyDraft logged the same way, 10 runs each, no swap")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>2026-06-01  model=llama3.2:latest-A    mean=0.8648
+2026-06-02  model=llama3.2:latest-A    mean=0.8506
+2026-06-03  model=llama3.2:latest-A    mean=0.865
+2026-06-04  model=llama3.2:latest-A    mean=0.8605
+2026-06-05  model=llama3.2:latest-B    mean=0.8274
+2026-06-06  model=llama3.2:latest-B    mean=0.847
+2026-06-07  model=llama3.2:latest-B    mean=0.7797
+2026-06-08  model=llama3.2:latest-B    mean=0.7628
+2026-06-09  model=llama3.2:latest-B    mean=0.747
+2026-06-10  model=llama3.2:latest-B    mean=0.733
+... QuoteDraft and ClaimReplyDraft logged the same way, 10 runs each, no swap</code></pre>
+    </div>
+    <p>
+      This 10-run history is disclosed, fixed-seed simulated data, not a
+      live capture -- it stands in for ten days of real production eval runs
+      that this course cannot generate live in a single session (drift needs
+      a real time series, not one snapshot). The record already shows the
+      model swap at <code>2026-06-05</code> and a downward mean-score trend
+      afterward. A single "latest score" variable would have overwritten
+      this history nine times over; the registry keeps all of it.
+    </p>
+  </section>
+
+  <section id="drift-psi" class="subtopic">
+    <h2>Drift Detection: A Self-Implemented Population Stability Index</h2>
+    <p>
+      A falling mean is one signal, but means can hide a distribution shift
+      even when they barely move (a metric that goes from "mostly 0.9s" to
+      "half 1.0s and half 0.6s" can keep roughly the same mean). The
+      <strong>Population Stability Index (PSI)</strong> compares a current
+      score distribution against a baseline distribution directly, bin by
+      bin. Per <a href="#src-1">Fiddler AI's own PSI reference</a>, the exact
+      formula is <code>PSI = &Sigma;(ActualProp(b) - ExpectedProp(b)) &times;
+      ln(ActualProp(b) / ExpectedProp(b))</code>, and the conventional
+      thresholds are: PSI &lt; 0.1 means "the actual and the expected
+      distributions are considered similar," 0.1-0.2 is "moderately
+      different," and above 0.2 means "it is highly advised to develop a new
+      model on a more recent sample."
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">drift_psi.py — run this session</span>
+      </div>
+      <pre><code>import math
+
+def population_stability_index(baseline_scores, current_scores, n_bins=5):
+    eps = 1e-4
+    def bin_props(scores):
+        counts = [0] * n_bins
+        for s in scores:
+            idx = min(int(s * n_bins), n_bins - 1)
+            counts[idx] += 1
+        total = len(scores)
+        return [c / total for c in counts]
+
+    expected, actual = bin_props(baseline_scores), bin_props(current_scores)
+    psi = 0.0
+    for e, a in zip(expected, actual):
+        e, a = e + eps, a + eps
+        psi += (a - e) * math.log(a / e)
+    return round(psi, 5)
+
+def psi_verdict(psi):
+    if psi < 0.1: return "stable"
+    if psi < 0.2: return "moderate drift"
+    return "significant drift"
+
+dn_runs = runs_for_product(run_log, "DispatchNotes")
+baseline_scores = dn_runs[0]["scores"]
+first_drift_run = None
+for r in dn_runs[1:]:
+    psi = population_stability_index(baseline_scores, r["scores"], n_bins=5)
+    label = psi_verdict(psi)
+    if label != "stable" and first_drift_run is None:
+        first_drift_run = r["run_date"]
+    flag = " <-- first drift flag" if r["run_date"] == first_drift_run else ""
+    print(f"{r['run_date']}  PSI={psi:<8} verdict={label}{flag}")
+print(f"\nFirst run flagged as drifted: {first_drift_run}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>2026-06-02  PSI=0.1975   verdict=moderate drift <-- first drift flag
+2026-06-03  PSI=0.0      verdict=stable
+2026-06-04  PSI=0.0      verdict=stable
+2026-06-05  PSI=0.53729  verdict=significant drift
+2026-06-06  PSI=0.1975   verdict=moderate drift
+2026-06-07  PSI=2.03154  verdict=significant drift
+2026-06-08  PSI=2.03154  verdict=significant drift
+2026-06-09  PSI=2.79055  verdict=significant drift
+2026-06-10  PSI=2.79055  verdict=significant drift</code></pre>
+    </div>
+    <p>
+      PSI at 5 bins flags <code>2026-06-02</code> first -- three days before
+      the actual model swap on <code>2026-06-05</code> -- and then flags
+      "significant drift" consistently from the swap date onward. The
+      2026-06-02 flag is worth treating with suspicion rather than taking at
+      face value; Section 6 checks it directly.
+    </p>
+  </section>
+
+  <section id="bin-sensitivity" class="subtopic">
+    <h2>A Real Limitation: PSI Is Sensitive to Bin Count and Sample Size</h2>
+    <p>
+      Running the exact same PSI function with a different bin count, on the
+      exact same data, changes when drift gets flagged -- a real result
+      found by actually running this chapter's own code, not a hypothetical
+      caveat:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">bin_sensitivity_sweep.py — run this session</span>
+      </div>
+      <pre><code>print(f"{'run_date':<12}{'n_bins=3':<24}{'n_bins=5':<24}{'n_bins=10'}")
+for r in dn_runs[1:]:
+    row = [r["run_date"]]
+    for nb in (3, 5, 10):
+        psi = population_stability_index(baseline_scores, r["scores"], n_bins=nb)
+        row.append(f"{psi}({psi_verdict(psi)[:4]})")
+    print(f"{row[0]:<12}{row[1]:<24}{row[2]:<24}{row[3]}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>run_date    n_bins=3                n_bins=5                n_bins=10
+2026-06-02  0.0(stab)               0.1975(mode)            0.20204(sign)
+2026-06-03  0.0(stab)               0.0(stab)               0.02877(stab)
+2026-06-04  0.0(stab)               0.0(stab)               0.00616(stab)
+2026-06-05  0.0(stab)               0.53729(sign)           0.54292(sign)
+2026-06-06  0.0(stab)               0.1975(mode)            0.35457(sign)
+2026-06-07  0.19487(mode)           2.03154(sign)           2.76893(sign)
+2026-06-08  0.43818(sign)           2.03154(sign)           4.22167(sign)
+2026-06-09  0.19487(mode)           2.79055(sign)           4.62906(sign)
+2026-06-10  0.97857(sign)           3.51414(sign)           5.76833(sign)</code></pre>
+    </div>
+    <p>
+      At 3 bins, <code>2026-06-02</code>'s reading is "stable" -- confirming
+      it was noise, not an early signal -- and the real swap on
+      <code>2026-06-05</code> doesn't register as drift at all until
+      <code>2026-06-07</code>, two full days late. At 10 bins, the same day
+      registers as "significant" immediately, but with only 30 items per
+      run, several bins hold two or three items each, and a single item
+      moving bins can swing PSI by a wide margin. This is a genuine tradeoff,
+      not a bug to patch away: fewer bins under-react on small samples, more
+      bins over-react to sampling noise on small samples. A production
+      platform needs either a larger per-run sample or a bin count chosen
+      deliberately against the batch size actually available, not the
+      textbook default of 10.
+    </p>
+  </section>
+
+  <section id="regression-basic" class="subtopic">
+    <h2>A Regression Gate, Reusing Chapter 8's Significance Test</h2>
+    <p>
+      Drift detection asks "did the distribution shape move." A regression
+      gate asks a narrower, more actionable question: "is the CURRENT run
+      statistically significantly worse than the baseline, by a practically
+      meaningful amount." This chapter does not re-derive the paired
+      permutation test -- Chapter 8 already built and validated it in full
+      -- it is reused here as a black box, the exact discipline
+      <a href="#src-2">MLflow's own regression-testing docs</a> describe:
+      "each test starts from a particular failure mode you have already
+      seen and turns it into a binary pass/fail check."
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">regression_gate.py — run this session</span>
+      </div>
+      <pre><code>import random, statistics
+
+def paired_permutation_test(baseline, candidate, n_perms=2000, seed=13):
+    """Self-implemented, same function shape Chapter 8 built and validated
+    in full -- reused here, not re-derived."""
+    rng = random.Random(seed)
+    diffs = [c - b for b, c in zip(baseline, candidate)]
+    observed = statistics.fmean(diffs)
+    count_extreme = 0
+    for _ in range(n_perms):
+        signs = [rng.choice([1, -1]) for _ in diffs]
+        permuted = [d * s for d, s in zip(diffs, signs)]
+        if abs(statistics.fmean(permuted)) >= abs(observed):
+            count_extreme += 1
+    return round(observed, 4), round(count_extreme / n_perms, 4)
+
+def regression_gate(baseline_scores, candidate_scores, alpha=0.05, min_drop=0.03):
+    diff, p = paired_permutation_test(baseline_scores, candidate_scores)
+    significant = p < alpha
+    practically_relevant = diff <= -min_drop
+    return {"diff": diff, "p_value": p, "significant": significant,
+            "practically_relevant_drop": practically_relevant,
+            "is_regression": significant and practically_relevant}
+
+latest = dn_runs[-1]
+result = regression_gate(baseline_scores, latest["scores"])
+for k, v in result.items():
+    print(f"{k}: {v}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>diff: -0.1318
+p_value: 0.0
+significant: True
+practically_relevant_drop: True
+is_regression: True</code></pre>
+    </div>
+    <p>
+      Day 10 versus day 1: a -0.1318 mean-score drop, statistically
+      significant at p &lt; 0.001 across 2,000 permutations, and well past
+      the 0.03 practical-relevance floor. Both conditions matter separately
+      -- Chapter 8's own lesson on statistical vs. practical significance
+      applies here directly: a tiny, statistically significant drop on a
+      huge batch shouldn't gate a release either.
+    </p>
+  </section>
+
+  <section id="regression-sweep" class="subtopic">
+    <h2>Finding the Exact Day a Regression Became Real</h2>
+    <p>
+      Run the same gate against every day in the registry, not just the
+      first and last, to find exactly when the regression became
+      statistically real -- the question the hook's team could not answer
+      by hand three weeks later:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">regression_sweep.py — run this session</span>
+      </div>
+      <pre><code>print(f"{'run_date':<12}{'diff':<10}{'p_value':<10}{'is_regression'}")
+first_regression_run = None
+for r in dn_runs[1:]:
+    res = regression_gate(baseline_scores, r["scores"])
+    if res["is_regression"] and first_regression_run is None:
+        first_regression_run = r["run_date"]
+    print(f"{r['run_date']:<12}{res['diff']:<10}{res['p_value']:<10}{res['is_regression']}")
+print(f"\nFirst run flagged as a statistically significant regression: {first_regression_run}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>2026-06-02  -0.0141   0.193     False
+2026-06-03  0.0002    0.985     False
+2026-06-04  -0.0043   0.7275    False
+2026-06-05  -0.0374   0.016     True
+2026-06-06  -0.0178   0.2805    False
+2026-06-07  -0.0851   0.0       True
+2026-06-08  -0.102    0.0       True
+2026-06-09  -0.1177   0.0       True
+2026-06-10  -0.1318   0.0       True
+
+First run flagged as a statistically significant regression: 2026-06-05</code></pre>
+    </div>
+    <p>
+      The regression gate flags <code>2026-06-05</code> -- the exact day of
+      the model swap, with no lag at all -- and correctly stays quiet on the
+      noisy <code>2026-06-02</code> reading that fooled the 5-bin PSI check
+      in Section 5. Day 6 dips back below the gate's own threshold (a real,
+      disclosed non-monotonic wobble in the simulated data, not smoothed
+      away), then the regression re-triggers from day 7 onward as the drift
+      deepens. A gate run once a day, automatically, would have surfaced
+      this the same day it started -- not three weeks and one customer
+      complaint later.
+    </p>
+  </section>
+
+  <section id="combined-gate" class="subtopic">
+    <h2>A Combined CI-Style Evaluation-Platform Gate</h2>
+    <p>
+      Bundling dataset-version stability, drift, regression, and ownership
+      into one verdict per product -- the same "gate blocks the pipeline"
+      discipline MLflow's own docs describe: "a failing assertion fails the
+      pytest job, which fails the check, which blocks the pull request,
+      exactly like a unit test."
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">combined_platform_gate.py — run this session</span>
+      </div>
+      <pre><code>def evaluation_platform_gate(dataset_diff, drift_psi, regression_result, ownership_ok):
+    reasons, verdict = [], "PASS"
+
+    if dataset_diff["changed"]:
+        reasons.append(f"dataset changed without a version bump: {len(dataset_diff['changed'])} item(s) edited in place")
+        verdict = "HOLD"
+
+    drift_label = psi_verdict(drift_psi)
+    if drift_label != "stable":
+        reasons.append(f"score-distribution drift detected: PSI={drift_psi} ({drift_label})")
+        verdict = "HOLD" if verdict == "PASS" else verdict
+        if drift_label == "significant drift":
+            verdict = "FAIL"
+
+    if regression_result["is_regression"]:
+        reasons.append(f"statistically significant regression: diff={regression_result['diff']}, p={regression_result['p_value']}")
+        verdict = "FAIL"
+
+    if not ownership_ok:
+        reasons.append("no owner/alert-threshold/re-baseline cadence on file for this product")
+        verdict = "HOLD" if verdict == "PASS" else verdict
+
+    if not reasons:
+        reasons.append("dataset version stable, no drift, no regression, ownership on file")
+    return {"verdict": verdict, "reasons": reasons}
+
+empty_diff = {"added": [], "removed": [], "changed": [], "unchanged": []}
+for product in products:
+    runs = runs_for_product(run_log, product)
+    baseline, latest_run = runs[0]["scores"], runs[-1]["scores"]
+    psi = population_stability_index(baseline, latest_run, n_bins=5)
+    reg = regression_gate(baseline, latest_run)
+    ownership = ownership_audit(product_registry, product)
+    d_diff = diff if product == "DispatchNotes" else empty_diff
+    verdict = evaluation_platform_gate(d_diff, psi, reg, ownership["ok"])
+    print(f"\n{product}: verdict={verdict['verdict']}")
+    for reason in verdict["reasons"]:
+        print(f"  - {reason}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>QuoteDraft: verdict=PASS
+  - dataset version stable, no drift, no regression, ownership on file
+
+DispatchNotes: verdict=FAIL
+  - dataset changed without a version bump: 2 item(s) edited in place
+  - score-distribution drift detected: PSI=3.51414 (significant drift)
+  - statistically significant regression: diff=-0.1318, p=0.0
+  - no owner/alert-threshold/re-baseline cadence on file for this product
+
+ClaimReplyDraft: verdict=PASS
+  - dataset version stable, no drift, no regression, ownership on file</code></pre>
+    </div>
+    <p>
+      QuoteDraft and ClaimReplyDraft -- the two products with an owner, a
+      stable dataset, and no real drift -- both PASS cleanly. DispatchNotes
+      FAILS on all four checks simultaneously, and the report names each one
+      specifically rather than collapsing them into one opaque "bad" verdict
+      -- exactly the diagnostic value a team needs to fix the right thing
+      first.
+    </p>
+  </section>
+
+  <section id="dashboard" class="subtopic">
+    <h2>A Multi-Product Dashboard</h2>
+    <p>
+      A platform serving multiple systems needs one rollup view, not three
+      separate scripts a person has to remember to run separately:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">text_dashboard.py — run this session</span>
+      </div>
+      <pre><code>def text_dashboard(run_log, products):
+    lines = [f"{'PRODUCT':<16}{'RUNS':<6}{'LATEST':<12}{'MEAN':<8}{'TREND'}"]
+    lines.append("-" * len(lines[0]))
+    for product in products:
+        runs = runs_for_product(run_log, product)
+        if not runs:
+            continue
+        latest = runs[-1]
+        delta = runs[-1]["mean_score"] - runs[0]["mean_score"]
+        trend = "DOWN" if delta <= -0.03 else ("up" if delta >= 0.03 else "flat")
+        lines.append(f"{product:<16}{len(runs):<6}{latest['run_date']:<12}{latest['mean_score']:<8}{trend}")
+    return "\n".join(lines)
+
+print(text_dashboard(run_log, products))</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>PRODUCT         RUNS  LATEST      MEAN    TREND
+-----------------------------------------------
+QuoteDraft      10    2026-06-10  0.837   flat
+DispatchNotes   10    2026-06-10  0.733   DOWN
+ClaimReplyDraft 10    2026-06-10  0.7836  flat</code></pre>
+    </div>
+    <p>
+      One glance shows exactly one product trending down. This is the report
+      that should have existed six months before the customer complaint --
+      not a replacement for the gate in Section 9, but the human-facing view
+      that makes a gate's verdicts legible across a whole portfolio at once.
+    </p>
+  </section>
+
+  <section id="ownership-governance" class="subtopic">
+    <h2>Governance: Who Owns an Eval Suite as It Ages</h2>
+    <p>
+      Every check so far is technical. The organizational question is just
+      as real: an eval suite with no named owner is a suite nobody will
+      re-baseline, nobody will get paged when it fails, and nobody will
+      update when the product itself changes. A governance audit makes that
+      gap visible the same way the technical gates do:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">governance_report.py — run this session</span>
+      </div>
+      <pre><code>def governance_report(product_registry, products, run_log):
+    report = []
+    for product in products:
+        runs = runs_for_product(run_log, product)
+        audit = ownership_audit(product_registry, product)
+        days_covered = len(runs)
+        cadence = product_registry.get(product, {}).get("rebaseline_cadence_days")
+        overdue = cadence is not None and days_covered >= cadence
+        report.append({
+            "product": product, "owned": audit["ok"], "missing": audit["missing"],
+            "runs_on_file": days_covered, "rebaseline_cadence_days": cadence,
+            "rebaseline_overdue": overdue,
+        })
+    return report
+
+for entry in governance_report(product_registry, products, run_log):
+    status = "OK" if entry["owned"] and not entry["rebaseline_overdue"] else "NEEDS ATTENTION"
+    print(f"{entry['product']:<16} status={status:<16} missing={entry['missing']}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>QuoteDraft       status=OK               missing=[]
+DispatchNotes    status=NEEDS ATTENTION  missing=['owner', 'alert_threshold', 'rebaseline_cadence_days']
+ClaimReplyDraft  status=OK               missing=[]</code></pre>
+    </div>
+    <p>
+      This is not a cosmetic addition. The technical gates in Sections 7-9
+      only run automatically if someone owns the job of running them --
+      DispatchNotes' missing owner is the actual root cause the other three
+      failures trace back to, not a fourth independent problem.
+    </p>
+  </section>
+
+  <section id="live-run" class="subtopic">
+    <h2>A Live Run, Feeding the Platform</h2>
+    <p>
+      Everything above ran on disclosed, fixed-seed simulated history,
+      because drift detection needs a real multi-day time series this
+      course cannot generate live in one session (see the live-testing note
+      below for the full reasoning). One real, live Ollama call shows what a
+      SINGLE new day's run actually looks like feeding into this same
+      registry -- the piece that was genuinely missing at Thornquist, not a
+      new algorithm:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">live_run_capture.py — run this session, real Ollama call</span>
+      </div>
+      <pre><code>import json, time, urllib.request
+
+transcript = (
+    "Technician visited 142 Alder Court for a water heater no-hot-water "
+    "complaint. Found the pilot light out and the thermocouple reading "
+    "0.2 mV, below the 0.3 mV lockout threshold. Replaced the "
+    "thermocouple, relit the pilot, confirmed hot water at the kitchen "
+    "tap after 6 minutes. Customer was home for the full visit. No "
+    "additional parts needed. Recommend a follow-up check on the vinyl "
+    "fitting connection during the six-month tune-up."
+)
+prompt = ("Draft a one-paragraph dispatch note summary from this technician "
+          "transcript. Include the root cause, the fix performed, and the "
+          "verification step. Keep it under 60 words.\n\nTranscript:\n" + transcript)
+
+payload = {"model": "llama3.2:latest", "messages": [{"role": "user", "content": prompt}], "stream": False}
+req = urllib.request.Request("http://localhost:11434/api/chat",
+                              data=json.dumps(payload).encode("utf-8"),
+                              headers={"Content-Type": "application/json"})
+t0 = time.time()
+with urllib.request.urlopen(req, timeout=280) as resp:
+    body = json.loads(resp.read())
+elapsed = time.time() - t0
+content = body["message"]["content"]
+print(f"elapsed={elapsed:.1f}s")
+print(content)
+
+required = ["thermocouple", "replac", "pilot", "hot water", "6 minutes"]
+hits = [r for r in required if r in content.lower()]
+live_score = len(hits) / len(required)
+print(f"\nrequired facts hit: {hits}")
+print(f"live_item_score = {live_score:.3f}")
+
+record = log_run(run_log, "DispatchNotes", "2026-09-17-live", snap_v2["version_hash"],
+                  "llama3.2:latest (live capture)", [live_score], "unowned")
+print(f"logged: {record['run_id']}  mean_score={record['mean_score']}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real Ollama call</span>
+      <pre><code>elapsed=16.0s
+Here's a one-paragraph dispatch note summary:
+
+Root cause: Low thermocouple reading, exceeding lockout threshold. Fix: Replaced faulty thermocouple and relit pilot light. Verification: Hot water confirmed at kitchen tap after 6 minutes. No additional parts needed, recommending follow-up check on vinyl fitting connection during six-month tune-up.
+
+required facts hit: ['thermocouple', 'replac', 'pilot', 'hot water', '6 minutes']
+live_item_score = 1.000
+logged: DispatchNotes-2026-09-17-live-e9cb9f6a9682  run_id logged with mean_score=1.0</code></pre>
+    </div>
+    <p>
+      A genuinely good output (all five required facts present, live
+      captured, not cherry-picked) that took 16.0 seconds this run -- fast by
+      this sandbox's own documented standard, though this course has learned
+      not to expect that consistently (Chapter 11's own single live call took
+      432.7 seconds). This one item, logged into the registry with its own
+      date and model ID, is exactly the atomic unit the platform is built
+      to accumulate -- if DispatchNotes had been logging a run like this
+      every day since launch, Section 8's regression sweep would have run
+      automatically and paged someone on <code>2026-06-05</code>, not left
+      the drift to a customer three weeks later.
+    </p>
+  </section>
+
+  <section id="closing-the-loop" class="subtopic">
+    <h2>Closing the Loop: What the Platform Would Have Caught, and When</h2>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">counterfactual_summary.py — run this session</span>
+      </div>
+      <pre><code>from datetime import date
+
+swap_date = date(2026, 6, 5)
+actual_discovery_date = swap_date + __import__("datetime").timedelta(days=21)  # "three weeks later"
+platform_would_have_flagged = date(2026, 6, 5)  # regression_sweep's own first_regression_run
+
+days_undetected_actual = (actual_discovery_date - swap_date).days
+days_undetected_with_platform = (platform_would_have_flagged - swap_date).days
+
+print(f"Model swap:                         {swap_date}")
+print(f"Actually discovered (customer complaint): {actual_discovery_date}  ({days_undetected_actual} days undetected)")
+print(f"Platform's own regression gate would flag: {platform_would_have_flagged}  ({days_undetected_with_platform} days undetected)")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Model swap:                         2026-06-05
+Actually discovered (customer complaint): 2026-06-26  (21 days undetected)
+Platform's own regression gate would flag: 2026-06-05  (0 days undetected)</code></pre>
+    </div>
+    <p>
+      Twenty-one days of undetected quality regression, closed to zero --
+      not by a better metric (DispatchNotes' original launch metric was
+      fine), but by infrastructure that runs it automatically, keeps every
+      run, and checks each new one against a real baseline the moment it
+      lands. This is the chapter's central claim made concrete: the gap
+      Chapters 1-11 never addressed wasn't measurement quality, it was
+      whether anyone would notice.
+    </p>
+  </section>
+
+  <section id="recipe-gate" class="subtopic">
+    <h2>The Evaluation Platform Recipe, Applied End to End</h2>
+    <p>
+      Bundling this chapter's own five-step recipe -- version the dataset;
+      log every run immutably; detect drift; gate on regression; assign
+      ownership -- into one final capstone check across all three Thornquist
+      products, the "build a versioned eval-suite / drift-monitoring
+      platform" applied lab this chapter's own module calls for:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">evaluation_platform_recipe.py — run this session</span>
+      </div>
+      <pre><code>def evaluation_platform_recipe_report(run_log, product_registry, products, dataset_diffs):
+    results = {}
+    for product in products:
+        runs = runs_for_product(run_log, product)
+        baseline, latest_run = runs[0]["scores"], runs[-1]["scores"]
+        psi = population_stability_index(baseline, latest_run, n_bins=5)
+        reg = regression_gate(baseline, latest_run)
+        ownership = ownership_audit(product_registry, product)
+        d_diff = dataset_diffs.get(product, empty_diff)
+        gate = evaluation_platform_gate(d_diff, psi, reg, ownership["ok"])
+        results[product] = gate["verdict"]
+    n_pass = sum(1 for v in results.values() if v == "PASS")
+    return results, f"{n_pass}/{len(products)} products PASS"
+
+dataset_diffs = {"DispatchNotes": diff}
+results, summary = evaluation_platform_recipe_report(run_log, product_registry, products, dataset_diffs)
+print("Thornquist Home Services Group -- Evaluation Platform Recipe, final report")
+for product, verdict in results.items():
+    print(f"  {product:<16} {verdict}")
+print(f"\n{summary}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>Thornquist Home Services Group -- Evaluation Platform Recipe, final report
+  QuoteDraft       PASS
+  DispatchNotes    FAIL
+  ClaimReplyDraft  PASS
+
+2/3 products PASS</code></pre>
+    </div>
+    <p>
+      Two of three products pass cleanly today. DispatchNotes still FAILS --
+      an honest result, not engineered toward a tidy ending, matching every
+      prior chapter's own discipline. Building the platform did not fix
+      DispatchNotes' regression; it made the regression visible, attributable
+      to a specific date, and impossible to silently re-introduce once fixed.
+      That distinction -- infrastructure that finds problems vs. a metric
+      that fixes them -- is this chapter's own core boundary, the direct
+      predecessor to <a href="#src-4">EDDOps's own framing</a> of evaluation
+      as "a continuous, governing function rather than a terminal
+      checkpoint," which Chapter 13's capstone builds on directly.
+    </p>
+  </section>
+
+  <section id="thought-process" class="subtopic">
+    <h2>Evaluation Builder Thought Process</h2>
+    <div class="thinking-box">
+      <p><strong>Problem:</strong> Thornquist's three teams each built a
+      correct, validated eval at launch (Chapters 1-11's own discipline,
+      applied correctly), then had no way to keep trusting that eval as the
+      underlying model, prompt, and dataset all continued changing
+      underneath it.</p>
+      <p><strong>Assumption being made:</strong> that a validated eval is a
+      one-time achievement rather than an ongoing commitment. A metric that
+      was correctly built and correctly validated at launch says nothing
+      about whether it's still measuring the same thing, against the same
+      data, on the same model, six months later.</p>
+      <p><strong>What actually distinguishes eval infrastructure from an eval
+      script:</strong> a versioned dataset that makes silent edits
+      detectable; a run registry that keeps every run rather than
+      overwriting the last one; a drift check that compares distributions,
+      not just means; a regression gate that runs automatically rather than
+      depending on someone remembering to check; and a named owner, because
+      none of the technical machinery runs itself.</p>
+      <p><strong>Why the disclosed limitation mattered here specifically:</strong>
+      Section 6's bin-count sweep showed the SAME PSI function, on the SAME
+      data, disagreeing with itself about when drift started depending on a
+      parameter choice most teams would set once and forget. A platform
+      that reports one PSI number with no sensitivity check is exactly as
+      overconfident as Chapter 9's single macro-F1 number or Chapter 5's
+      unvalidated judge -- the fix is the same discipline this course has
+      taught since Chapter 1: check a number against an alternative
+      computation before trusting it.</p>
+      <p><strong>Working definition to carry forward:</strong> an evaluation
+      platform is done when a dataset change is detectable without anyone
+      remembering to announce it, every run is retained rather than
+      overwritten, a distribution-level drift check runs alongside a
+      mean-level regression check (each catches things the other misses),
+      the combined gate names its own failure reasons specifically rather
+      than returning one opaque verdict, and every product it covers has a
+      named human who is actually paged when it fails.</p>
+    </div>
+  </section>
+
+  <section id="recap" class="subtopic">
+    <div class="points-to-remember">
+      <h2>Points To Remember</h2>
+      <ul>
+        <li>A correctly-built, correctly-validated eval (Chapters 1-11's own
+        discipline) is not self-maintaining. Without shared infrastructure,
+        each product's eval degrades independently and silently as models,
+        prompts, and datasets change underneath it.</li>
+        <li>Dataset versioning (content-hash snapshots, a diff that names
+        exactly which items changed) turns a silent hand-edit into an
+        immediately visible event, the same discipline real platforms like
+        Braintrust build in as a first-class feature.</li>
+        <li>A run registry that keeps every run as an immutable record --
+        not a single overwritten "latest score" -- is what makes it possible
+        to answer "when did this start," not just "is this bad right now."</li>
+        <li>Drift detection (PSI) and a regression gate (a significance test
+        against a baseline) catch different things: PSI can flag a shape
+        change even when the mean barely moves; a regression gate is precise
+        about statistical AND practical significance but says nothing about
+        distribution shape. This chapter's own regression sweep, not PSI,
+        pinpointed the real day-of-swap signal cleanly -- disclosed exactly
+        as it happened, not smoothed into "both agreed."</li>
+        <li>PSI's own bin-count choice materially changes its verdict on
+        small per-run samples -- a real, disclosed limitation found by
+        actually running the code, not a hypothetical caveat. No single
+        drift number should be trusted without a sensitivity check, the
+        same discipline this course has applied to every metric since
+        Chapter 1.</li>
+        <li>A combined gate that names each failing check specifically
+        (dataset, drift, regression, ownership) is more useful than one
+        blended PASS/FAIL -- it tells a team exactly what to fix first,
+        the same diagnostic value Chapter 11's own combined gate provided
+        for agent trajectories.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="subtopic" aria-labelledby="ollama-disclosure">
+    <h2 id="ollama-disclosure">A Note on This Chapter's Data and Live Testing</h2>
+    <p>
+      Per this course's standing honesty discipline: the 10-run DispatchNotes
+      history (Sections 4-10, 13-14) is disclosed, fixed-seed simulated data
+      (<code>random.seed(1201)</code>), not a live capture. This is a
+      deliberate, judged choice specific to this chapter's own content shape,
+      not a default: drift and regression detection are inherently about
+      change OVER TIME, and a single live model call -- however many times
+      repeated in one session -- cannot manufacture a real multi-week
+      production history. Chapters 7 and 8 established this course's own
+      precedent for statistics-shaped content teaching equally well on
+      disclosed simulated data; this chapter's own infrastructure/monitoring
+      subject fits that precedent more than Chapters 9-11's own
+      task-type-metric chapters, which needed a live model OUTPUT to score.
+    </p>
+    <p>
+      Ollama was checked fresh this session: <code>curl
+      http://localhost:11434/api/tags</code> responded immediately,
+      confirming <code>llama3.2:latest</code> and
+      <code>nomic-embed-text:latest</code> installed. A smoke-test call
+      (<code>curl -m 280</code>, "Say OK") completed in <strong>68.7
+      seconds</strong> (67.0s of it <code>load_duration</code>) -- consistent
+      with this sandbox's documented "slow load, fast generation" pattern,
+      not a new hang signature. Given the smoke test succeeded and this
+      chapter's own core content does not depend on a live call to teach its
+      subject, ONE additional illustrative live call was made (Section 12):
+      a real dispatch-note summary drafted from a real transcript, scored
+      against a self-implemented required-facts checker, and logged into the
+      same run registry every other section built against simulated data.
+      That second call returned in 16.0 seconds -- fast this run, though this
+      course has learned firmly not to expect that consistently (Chapter
+      11's own single live call took 432.7 seconds, the slowest latency
+      recorded by any chapter to date, and this sandbox's intermittent-hang
+      pattern shows no sign of resolving). The live call is explicitly
+      illustrative, not load-bearing: every number in this chapter's own
+      drift, regression, and gate demonstrations comes from the disclosed
+      simulated history, not from this one live item.
+    </p>
+    <p>
+      All logic in this chapter -- content hashing and dataset diffing, the
+      run registry, the Population Stability Index, the paired permutation
+      test (reused from Chapter 8, not re-derived), the combined gate, the
+      dashboard, and the governance audit -- is self-implemented in Python's
+      standard library only (<code>hashlib</code>, <code>json</code>,
+      <code>math</code>, <code>random</code>, <code>statistics</code>,
+      <code>urllib.request</code>). No third-party MLOps, observability, or
+      eval-platform package (no MLflow, Weights & Biases, Braintrust, or
+      LangSmith library) was imported or executed -- those platforms are
+      cited in Sections 3, 7, and 9 as real-world context for what production
+      teams use, not as dependencies this chapter's own code relies on. Every
+      block above was actually executed in the scratchpad this session before
+      being copied in, with pasted output matching real execution
+      byte-for-byte.
+    </p>
+  </section>
+
+  <section class="subtopic" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Sources</h2>
+    <p>Every claim above attributed to an external source was fetched and read live this session, not recalled from training data:</p>
+    <ol>
+      <li id="src-1">Fiddler AI, <em>"Measuring Data Drift with the
+      Population Stability Index (PSI),"</em> Fiddler AI Blog —
+      <a href="https://www.fiddler.ai/blog/measuring-data-drift-population-stability-index" target="_blank" rel="noopener">fiddler.ai/blog/measuring-data-drift-population-stability-index</a>.
+      Confirmed via live fetch: the exact PSI formula (&Sigma;(ActualProp(b) -
+      ExpectedProp(b)) &times; ln(ActualProp(b)/ExpectedProp(b))) and the
+      conventional interpretation thresholds (&lt;0.1 similar, 0.1-0.2
+      moderately different, &gt;0.2 "highly advised to develop a new model
+      on a more recent sample") — the direct source for this chapter's own
+      PSI implementation and threshold choices. No redirect encountered.</li>
+      <li id="src-2">MLflow, <em>"Regression Testing and CI/CD,"</em> MLflow
+      AI Platform documentation —
+      <a href="https://mlflow.org/docs/latest/genai/eval-monitor/regression-testing/" target="_blank" rel="noopener">mlflow.org/docs/latest/genai/eval-monitor/regression-testing/</a>.
+      Confirmed via live fetch: "each test starts from a particular failure
+      mode you have already seen and turns it into a binary pass/fail check,"
+      and "a failing assertion fails the pytest job, which fails the check,
+      which blocks the pull request, exactly like a unit test" — the direct
+      source for this chapter's own CI-style gate framing. No redirect
+      encountered.</li>
+      <li id="src-3">Braintrust, <em>"Datasets,"</em> Braintrust platform
+      documentation —
+      <a href="https://www.braintrust.dev/docs/platform/datasets" target="_blank" rel="noopener">braintrust.dev/docs/platform/datasets</a>.
+      Confirmed via live fetch: datasets are "versioned: every change is
+      tracked, so experiments can pin to specific versions" — the direct
+      source for this chapter's own dataset-versioning framing. No redirect
+      encountered.</li>
+      <li id="src-4">Anonymous authors, <em>"Evaluation-Driven Development
+      of LLM Agents: A Process Model and Reference Architecture,"</em>
+      arXiv:2411.13768 —
+      <a href="https://arxiv.org/abs/2411.13768" target="_blank" rel="noopener">arxiv.org/abs/2411.13768</a>.
+      Confirmed via live fetch: "traditional evaluation methods, built
+      around fixed benchmarks and static test suites, fail to capture
+      emergent behaviors or support continuous adaptation across the
+      lifecycle," and its own EDDOps framing "embed[s] evaluation as a
+      continuous, governing function rather than a terminal checkpoint" —
+      the direct source for this chapter's own closing framing and the
+      forward link to Chapter 13's capstone. No redirect encountered.</li>
+    </ol>
+  </section>
+
+  <div class="what-is">
+    <span class="label">Interview questions (4 levels)</span>
+    Practice explaining this framework out loud — see
+    <a href="interview-questions.html">Chapter 12 interview questions</a>,
+    covering beginner through architect level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Chapters</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

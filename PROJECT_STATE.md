@@ -1,10 +1,10 @@
 # PROJECT_STATE.md — LLM Evaluation for Everyone
 
-Last updated: 2026-09-17 (Chapter 11, "Evaluating Agents and Tool-Use,"
-closing Module 5 — Evaluation by Task Type. 11 of 13 chapters now live;
-Modules 1-5 complete (5 of 6 modules), Module 6 not started. See
-"Chapter 11 — COMPLETE" below for full detail, and "Next Recommended Task"
-for Chapter 12.)
+Last updated: 2026-09-17 (Chapter 12, "Building an Evaluation Platform,"
+opening Module 6 — Evaluation Infrastructure and Capstone. 12 of 13
+chapters now live; Modules 1-5 complete, Module 6 in progress (1 of 2
+chapters). See "Chapter 12 — COMPLETE" below for full detail, and "Next
+Recommended Task" for Chapter 13 — the course's FINAL chapter.)
 
 Earlier history below, preserved as originally written:
 
@@ -1290,7 +1290,257 @@ full detail, including the running fictional-org exclusion list now at
 
 **Local-only**: still no remote/push until a human explicitly authorizes it.
 
+## Chapter 12 — COMPLETE (opens Module 6, Evaluation Infrastructure and Capstone)
+
+Chapter 12 ("Building an Evaluation Platform") is built, validated,
+registered, audited, and committed. It opens Module 6, a genuine shift in
+kind from Chapters 9-11: not a new metric family, but the infrastructure
+that turns one-off, correctly-built eval scripts (Chapters 1-11's own
+discipline) into a shared, versioned, monitored system serving multiple
+products over time. Hook: **Thornquist Home Services Group**, a fictional
+holding company running three LLM products (QuoteDraft, DispatchNotes,
+ClaimReplyDraft) each with its own correctly-built launch-time eval and
+zero shared infrastructure across them — an undocumented model swap on
+DispatchNotes went undetected for 21 days until a customer complaint
+forced a manual re-run, by which point nobody could say exactly when the
+regression started. Builds four pieces of infrastructure: **dataset
+versioning** (content-hash snapshots, a diff naming exactly which items
+silently changed); **a run registry** (every eval run as an immutable,
+timestamped record, not a single overwritten "latest score"); **drift
+detection** (a self-implemented Population Stability Index, with a real,
+disclosed limitation found by actually running the code — PSI's own
+verdict changed depending on bin count on a 30-item-per-run sample,
+confirming a noisy early "moderate drift" reading at 5 bins was pure
+noise once checked at 3 bins); and **a regression gate** (reusing Chapter
+8's own paired permutation test as a black box, not re-derived, correctly
+pinpointing the exact day of the real model swap with zero lag, unlike
+PSI's noisier early signal). A combined CI-style gate, a multi-product
+dashboard, and a governance/ownership audit tie the four pieces together;
+a counterfactual closing calculation shows the platform's own regression
+gate would have caught DispatchNotes' regression the same day it
+happened (0 days undetected) versus the actual 21-day gap. Final combined
+Evaluation Platform Recipe report: 2 of 3 products PASS, DispatchNotes
+still FAILS — an honest result, not engineered toward a tidy ending
+(building the platform made the regression visible and attributable, not
+fixed).
+
+`lesson.html` contains **14 code-window blocks (28 total `<pre><code>`
+elements)**, matching Chapter 11's own 14/28 exactly rather than
+regressing below it. All logic is self-implemented in Python's standard
+library only (`hashlib`, `json`, `math`, `random`, `statistics`,
+`urllib.request`) — no `scikit-learn`, `numpy`, or third-party MLOps/
+eval-platform package (MLflow, Braintrust, and LangSmith are cited as
+real-world context, not dependencies). **No load-bearing live-Ollama call
+this chapter — a deliberate, disclosed judgment call**: drift and
+regression detection are inherently about change OVER TIME, which a
+single-session live call cannot manufacture, so the core 10-run
+DispatchNotes history is disclosed, fixed-seed simulated data
+(`random.seed(1201)`), the same precedent Chapters 7-8 established. Ollama
+was checked fresh (`/api/tags` responded immediately; a smoke-test call
+completed in 68.7 seconds) and, since it was healthy, ONE additional
+illustrative (not load-bearing) live call was made — a real dispatch-note
+summary scored against a self-implemented required-facts checker (5/5
+facts present) and logged into the same run registry, returning in 16.0
+seconds. Grounded in 4 real, live-verified sources (Fiddler AI's PSI
+formula/threshold reference; MLflow's own "Regression Testing and CI/CD"
+docs; Braintrust's own "Datasets" docs; and an anonymous "Evaluation-
+Driven Development of LLM Agents," arXiv:2411.13768, whose own framing of
+evaluation as "a continuous, governing function rather than a terminal
+checkpoint" closes the chapter and previews Chapter 13). A genuine
+structural bug was found and fixed by this session's own cumulative
+re-execution pass: the run-registry code block as first drafted only
+logged DispatchNotes' own history, while later sections iterate over all
+three products, raising an `IndexError` — fixed by extending that block
+to log all three products' histories, disclosed directly in the audit
+rather than silently patched.
+
+8 exercises (Maplecrest Municipal Transit Authority/RiderReplyBot, 38/38
+on `solution.py`), 8 practice scenarios (8 fresh orgs, 8/8 on
+`solution.py`), two `ai-paired.html` pages (Larchfield Community Bank/
+LoanNoteDraft for exercises, Wexbourne Regional Airport Authority/
+GateAssist for practice), 8 interview questions across all 4 levels, a
+real quiz, and **this chapter's own Module 6 applied-lab project**
+(Ashenmoor Telehealth Network's VisitNoteDraft — per the curriculum map's
+own Module 6 assessment, "infrastructure-design exercise," a
+single-chapter deliverable distinct from the course's numbered L1-L4
+ladder projects, none of which land in Module 6; `solution.py` scores a
+perfect 46/46, combining dataset-version diffing, a self-implemented PSI,
+a regression gate built on a given significance test, a combined gate,
+and a structurally-graded platform-hardening memo — FAIL verdict, PSI
+1.91689 significant drift, regression diff -0.1191 at p=0.0, 2 silently
+changed dataset items, no ownership on file). Fictional-org check found
+zero collisions across all sibling repos and this course's own Chapters
+1-11 for 13 new orgs (Thornquist, Maplecrest, Larchfield, Wexbourne,
+Hollowfen, Marrowick, Cairnhollow, Cloverfen, Ravenglass, Wickmere,
+Faldstone, Grimsdale, Ashenmoor) — 17 candidate root words (Hartwell,
+Emberlynn, Vantage, Fennwick, Ironvale, Sable, Corrigan, Pemberton,
+Brindlewood, Solmere, Ashford, Rookwood, Quillmark, Grantham, Windmere,
+Emberglass, Sootmarsh) were caught colliding with sibling/own-course
+content and struck before use. Registration updated:
+`assets/chapters-data.js` (Ch. 12 now has a `path`), `index.html` hero
+("12 of 13 chapters live"), `docs/curriculum/index.html` (Ch. 12 card
+"Live"; Module 6 feature card updated to "In Progress," since Chapter 13's
+capstone still closes the module). `scripts/local_check.sh` passes clean
+(verified via `bash -x` trace to confirm it picks up and executes all
+three of Chapter 12's own `solution.py` files); exercises 38/38, practice
+8/8, project 46/46; all three starters fail cleanly (low/no score, no
+crash) with every TODO unfilled. See `quality-audits/chapter-12-audit.md`
+for full detail, including the running fictional-org exclusion list now at
+**147 orgs across Chapters 1-12**.
+
+**Local-only**: still no remote/push until a human explicitly authorizes it.
+
 ## Next Recommended Task
+
+**Build Chapter 13, "Capstone: Designing a Complete LLM Evaluation
+System"** — **this is the course's FINAL chapter.** Chapter 12 ("Building
+an Evaluation Platform") is complete and live, opening Module 6 — all of
+Modules 1-5 are complete and Module 6 is "in progress" with only Chapter
+13 left. Once Chapter 13 ships, all 13 of 13 chapters and all 6 of 6
+modules are complete and this course is FULLY BUILT — whoever builds this
+chapter must also handle course-completion wrap-up (see the dedicated
+section below), not just Chapter 13's own files.
+
+**Scope per `docs/curriculum/CURRICULUM_MAP.md`**: Module 6's assessment
+for Chapter 13 is "capstone rubric (Ch. 13, architecture challenge, Level
+4)" — this IS the course's **L4 Architecture Challenge** project tier
+("design and defend a complete evaluation system for a realistic
+multi-task LLM product; business/system problem only, no scaffold" — a
+genuine escalation from L1 (mini golden set, guided), L2 (partial
+scaffold), and L3 (no scaffold but single comparison, applied across task
+types) that came before it). Chapter 13 should compose EVERY discipline
+this course has built, explicitly and by name: metric validity (Ch. 1-2),
+golden-set construction (Ch. 3), human evaluation and agreement (Ch. 4),
+LLM-judge design and bias mitigation (Ch. 5-6), statistical rigor (Ch.
+7-8), task-type-specific methodology (Ch. 9-11), and evaluation
+infrastructure (Ch. 12) — into one coherent, defensible evaluation-system
+design for a realistic multi-task LLM product (a product that itself
+spans more than one task type, e.g. a system with both a RAG/generation
+surface and an agentic/tool-use surface, so the design genuinely has to
+reach across Chapters 9-11's separate methodologies, not just pick one).
+Per `ai-engineering-for-everyone`'s own capstone precedent (its Chapter 13
+closed that course's Module 6 the same way), a capstone chapter is
+legitimately allowed to be primarily a design-and-defend exercise with no
+new runnable mechanism of its own if that's genuinely the right shape —
+don't force an artificial new metric or algorithm in just to hit a
+code-density bar that may not apply the same way here. That said, if the
+capstone scenario supports real, executable self-check code (e.g., a
+structural completeness gate over the student's own design document, or a
+worked example applying several chapters' own already-built functions
+together against one small fixed dataset to demonstrate composition), lean
+into it — this course's own standing "run real code, don't just describe
+it" discipline should bend as little as the capstone's actual shape
+allows, not be abandoned by default.
+
+**Same file-pattern conventions as Ch. 1-12** apply where they make sense
+for a capstone shape: `lesson.html`, `quiz.html`,
+`interview-questions.md`+`.html`, `exercises/`, `practice/` (fresh
+scenarios applying the composed toolkit), and a `project/` that IS the L4
+Architecture Challenge itself (this is the one case where the "applied
+lab" and the "numbered ladder project" are the same deliverable, since
+Module 6's own project tier lands here) — `README.md`+`RUBRIC.md` at
+minimum, `starter.py`/`solution.py`/`index.html` if the design format
+supports a checkable structural artifact, prose-based (e.g. a markdown
+design-document template plus a detailed grading rubric) if it doesn't.
+Judge the right shape from the scenario itself rather than forcing every
+file type in regardless of fit.
+
+**A fresh fictional hook org is still required, checked against the
+running exclusion list below.** A realistic multi-task LLM product
+(spanning at least two of Chapters 9-11's task types) whose evaluation
+strategy has NOT yet been built with this course's own full toolkit is the
+right shape for the hook — this is the course's chance to show the whole
+recipe applied end to end, the same way Chapter 1 opened with a single
+metric-validity failure and this course has been building toward a
+complete system ever since.
+
+**Fictional-org exclusion list is now 147 orgs across Chapters 1-12** (the
+134 from Chapter 11's audit plus Chapter 12's 13 new names: Thornquist,
+Maplecrest, Larchfield, Wexbourne, Hollowfen, Marrowick, Cairnhollow,
+Cloverfen, Ravenglass, Wickmere, Faldstone, Grimsdale, Ashenmoor — see
+`quality-audits/chapter-12-audit.md`). Reuse none of these 147; grep every
+sibling `*-for-everyone` repo AND this repo's own Chapters 1-12 before
+finalizing any new org name — that check has caught real collisions in
+every chapter so far (Chapter 12's own build caught 17 candidate root
+words colliding before use: Hartwell, Emberlynn, Vantage, Fennwick,
+Ironvale, Sable, Corrigan, Pemberton, Brindlewood, Solmere, Ashford,
+Rookwood, Quillmark, Grantham, Windmere, Emberglass, Sootmarsh).
+
+**Live Ollama is a genuine, fresh judgment call for Chapter 13
+specifically, and may well be "no live call needed" for a legitimate
+reason different from Chapters 7-8's and Chapter 12's own reasoning**: if
+the capstone is purely a design-and-defend exercise with no new runnable
+mechanism of its own, say so honestly rather than forcing an artificial
+live test in, the same honesty this course's own standing discipline
+requires. If the capstone's own project deliverable includes a worked
+composition example (chapters' own already-built functions applied
+together against one small dataset), a live call MAY fit naturally there,
+the same "illustrative, not load-bearing" pattern Chapter 12 used. Check
+`curl .../api/tags` first regardless, then make an independent call based
+on the actual content shape decided — don't assume any prior chapter's
+decision generalizes. Budget generously if a live call is used (Chapter
+11's own single call took 432.7 seconds, the worst latency recorded by any
+chapter to date; this sandbox's intermittent-hang pattern shows no sign of
+resolving).
+
+**Before registering Chapter 13, independently check all registration
+surfaces named in this course's own standing discipline**:
+`assets/chapters-data.js`'s own `path` entry, `index.html`'s hero-stats
+block (should become "13 of 13 chapters live" / "6 of 6 modules
+complete"), `docs/curriculum/index.html`'s own chapter card (Chapter 13
+"Live") AND its Module 6 feature card (should move from "In Progress" to
+"Complete," matching how Chapter 6 closed Module 3, Chapter 8 closed
+Module 4, and Chapter 11 closed Module 5) — do not assume any of these are
+already correct without checking each one directly.
+
+## What "course complete" should mean once Chapter 13 ships
+
+**This is the last chapter of the entire 13-chapter course, not just the
+end of another module.** Per `ai-engineering-for-everyone`'s own capstone
+precedent (see that sibling course's `PROJECT_STATE.md` for the exact
+pattern to mirror) and `context-engineering-for-everyone`'s own completed
+state, Chapter 13's own session (or a dedicated follow-up session, if
+Chapter 13's own build already fills a full session, consistent with this
+course's "one chapter at a time" discipline) should run a genuine
+whole-repo "course complete" validation pass, not just validate Chapter
+13's own files in isolation:
+
+- Every one of the registration-staleness locations above, checked for
+  EVERY chapter 1-13 together, not just Chapter 13.
+- `scripts/local_check.sh` passing clean across the entire repo.
+- `index.html`'s hero stats reading "13 of 13 chapters live" / "6 of 6
+  modules complete."
+- `docs/curriculum/index.html`'s Module 6 feature card reading "Complete,"
+  and every one of the other 5 module feature cards independently
+  re-confirmed still reading "Complete" too (not just assumed from prior
+  sessions).
+- A final, honest pass confirming all 6 modules and all 4 project tiers
+  (L1-L4, with L4 being Chapter 13's own capstone project) are genuinely
+  complete and consistent with what `docs/curriculum/CURRICULUM_MAP.md`
+  promises.
+- `AI_HANDOFF.md`'s own completion record updated to state the course is
+  fully built, mirroring whatever concise "course complete" framing
+  `ai-engineering-for-everyone`'s and `context-engineering-for-everyone`'s
+  own `AI_HANDOFF.md`/`README.md` files used for the same milestone.
+- This `PROJECT_STATE.md` file's own "Next Recommended Task" section
+  should be replaced with a "Course Status: Complete" section (matching
+  `ai-engineering-for-everyone`'s own PROJECT_STATE.md pattern), not left
+  pointing at a "Chapter 14" that doesn't exist.
+
+**Do not build anything beyond Chapter 13 in the same pass**, and do not
+skip the whole-repo validation pass above once Chapter 13 exists — one
+chapter at a time, validated before scaling, is this course's own standing
+discipline, and the capstone is exactly the point where skipping that
+discipline (declaring victory the moment Chapter 13's own files exist,
+without validating the whole course together) would be most tempting and
+most wrong.
+
+Follow this course's established handoff pattern: one self-contained
+background agent (Sonnet, not Opus, per the user's standing quota
+guidance), given full context pulled from this section; main session
+verifies the commit landed on disk before chaining onward.
+
+## Superseded: prior "Next Recommended Task" for Chapter 12 (preserved for history)
 
 **Build Chapter 12 ("Building an Evaluation Platform"), opening Module 6
 (Evaluation Infrastructure and Capstone).** Chapter 11 ("Evaluating Agents

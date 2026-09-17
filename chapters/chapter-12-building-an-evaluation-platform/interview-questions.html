@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Building an Evaluation Platform Interview Questions — LLM Evaluation for Everyone</title>
+<meta name="description" content="Interview questions for Building an Evaluation Platform.">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-12">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="practice/index.html">&larr; Back to practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 12 Interview Questions</span>
+    <span class="reading-time">~20 min</span>
+  </div>
+  <h1>Interview Questions: Building an Evaluation Platform</h1>
+  <p>Grouped by level — beginner, intermediate, senior, architect. Each includes a strong answer, a red flag, a follow-up, and what the question actually proves.</p>
+
+  <div class="lesson-card">
+    <h2>1. (Beginner) A team built a correct, validated eval at launch. Six months later, is that eval still trustworthy? What would you check first?</h2>
+    <p><strong>Strong answer:</strong> Not automatically -- a validated eval is a one-time</p>
+    <p>achievement, not an ongoing guarantee. Thornquist Home Services Group's</p>
+    <p>DispatchNotes team built a correct eval at launch (Chapters 1-11's own</p>
+    <p>discipline, applied correctly) and then had no way to tell, six months</p>
+    <p>later, whether the underlying model, prompt, or dataset had changed</p>
+    <p>underneath it. Check, in order: has the golden set itself changed without</p>
+    <p>a version bump (a silent hand-edit); is there a run history at all, or just</p>
+    <p>a single "latest score" that's been overwritten repeatedly; and has anyone</p>
+    <p>actually looked at whether the score distribution has moved recently, not</p>
+    <p>just whether today's number happens to look fine.</p>
+    <p><strong>Red flag:</strong> Assumes a metric that was correctly built and validated once</p>
+    <p>stays trustworthy indefinitely, with no mechanism to detect if the thing</p>
+    <p>being measured (the dataset) or the thing producing the outputs (the</p>
+    <p>model) changed underneath it.</p>
+    <p><strong>Follow-up:</strong> "DispatchNotes' regression went undetected for 21 days. What</p>
+    <p>specifically was missing that let that happen?" (Answer: no named owner,</p>
+    <p>no run registry, no drift check, and no regression gate -- the eval logic</p>
+    <p>itself was fine; the infrastructure around it didn't exist.)</p>
+    <p><strong>What this proves:</strong> Understands the chapter's own core distinction:</p>
+    <p>evaluation LOGIC (Chapters 1-11) vs. evaluation INFRASTRUCTURE (this</p>
+    <p>chapter) are separate problems, and a team can have excellent logic and</p>
+    <p>zero infrastructure at the same time.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>2. (Beginner) Why version an eval dataset at all -- isn't a golden set supposed to be fixed?</h2>
+    <p><strong>Strong answer:</strong> It's supposed to be fixed, which is exactly why an</p>
+    <p>unannounced edit is dangerous: if nobody can tell an item changed, a</p>
+    <p>run-over-time comparison silently stops being a fair comparison. This</p>
+    <p>chapter's own content-hash snapshot caught exactly two items</p>
+    <p>(<code>dn-03</code>, <code>dn-07</code>) hand-edited in DispatchNotes' golden set with no version</p>
+    <p>bump and no announcement -- "just fixing a typo." Without the hash check,</p>
+    <p>that edit would be invisible, and any later score change could be</p>
+    <p>wrongly blamed on the model when it was really the measuring stick that</p>
+    <p>moved.</p>
+    <p><strong>Red flag:</strong> Treats "the golden set is fixed" as a property that holds by</p>
+    <p>policy alone, with no verification mechanism to confirm it actually stayed</p>
+    <p>fixed.</p>
+    <p><strong>Follow-up:</strong> "Would adding a new item to the golden set trigger the same</p>
+    <p>version-hash change as editing an existing one?" (Answer: yes -- the</p>
+    <p>version hash is built from the full sorted set of item hashes, so any</p>
+    <p>addition, removal, or edit changes it; the diff function then names</p>
+    <p>specifically which of the three happened.)</p>
+    <p><strong>What this proves:</strong> Understands that "fixed" is a claim that needs a</p>
+    <p>verification mechanism, not just a stated intention.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>3. (Intermediate) Walk through how the Population Stability Index (PSI) catches a distribution shift that a simple mean-score comparison would miss.</h2>
+    <p><strong>Strong answer:</strong> PSI compares the SHAPE of a score distribution --</p>
+    <p>proportion of scores in each bin -- between a baseline and a current run,</p>
+    <p>not just the average. A distribution that moves from "mostly high scores"</p>
+    <p>to "a bimodal mix of very high and much lower scores" can keep a similar</p>
+    <p>mean while genuinely changing shape underneath it. This chapter's own PSI</p>
+    <p>formula, `&Sigma;(ActualProp(b) - ExpectedProp(b)) &times;</p>
+    <p>ln(ActualProp(b)/ExpectedProp(b))`, flagged DispatchNotes' 2026-06-05 run at</p>
+    <p>PSI=0.537 ("significant drift" per the &gt;0.2 threshold) the same day the</p>
+    <p>underlying model was swapped -- a genuinely distribution-level signal,</p>
+    <p>separate from (and complementary to) the regression gate's mean-based</p>
+    <p>significance test run in parallel.</p>
+    <p><strong>Red flag:</strong> Describes PSI only as "a fancier average" without</p>
+    <p>articulating that it specifically detects shape/distribution changes a</p>
+    <p>single summary statistic like a mean can miss.</p>
+    <p><strong>Follow-up:</strong> "This chapter also found PSI flagged 2026-06-02 as 'moderate</p>
+    <p>drift' at 5 bins. Was that a real signal?" (Answer: no -- the bin-sensitivity</p>
+    <p>sweep showed the same day reading 'stable' at 3 bins, revealing it was</p>
+    <p>small-sample noise, not an early real signal; the real drift start,</p>
+    <p>confirmed by both PSI and the independent regression gate, was</p>
+    <p>2026-06-05.)</p>
+    <p><strong>What this proves:</strong> Can explain the mechanism (bin-by-bin distribution</p>
+    <p>comparison) rather than reciting the formula as a black box, and knows</p>
+    <p>this chapter's own disclosed limitation about PSI's noise sensitivity.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>4. (Intermediate) Your drift detector and your regression gate disagree on when a problem started. Which do you trust, and why keep both?</h2>
+    <p><strong>Strong answer:</strong> Keep both because they answer genuinely different</p>
+    <p>questions: drift detection (PSI) asks "has the distribution SHAPE moved,"</p>
+    <p>regression detection (the reused paired permutation test) asks "is the</p>
+    <p>CURRENT run statistically AND practically significantly worse than</p>
+    <p>baseline." This chapter's own data shows them agreeing on the real signal</p>
+    <p>date (2026-06-05, the model swap) but disagreeing on a noisy early reading</p>
+    <p>-- PSI flagged 2026-06-02 as "moderate drift" at 5 bins while the</p>
+    <p>regression gate correctly stayed quiet that day (p=0.193, not significant).</p>
+    <p>Neither is strictly more trustworthy in general; treating a same-day</p>
+    <p>agreement between two independently-computed signals as stronger evidence</p>
+    <p>than either alone is the actual discipline, the same "independent</p>
+    <p>verification" principle this course has applied since Chapter 1's own</p>
+    <p>kappa-vs-raw-agreement comparison.</p>
+    <p><strong>Red flag:</strong> Picks one signal as universally authoritative without</p>
+    <p>explaining what the other one uniquely catches, or assumes any single</p>
+    <p>disagreement between two different statistical checks means one of them is</p>
+    <p>simply broken.</p>
+    <p><strong>Follow-up:</strong> "If your regression gate flagged a problem but PSI stayed</p>
+    <p>'stable,' what would that combination suggest?" (Answer: a genuine mean</p>
+    <p>shift without a shape change -- e.g., every score dropped by roughly the</p>
+    <p>same amount rather than the distribution splitting or skewing -- still a</p>
+    <p>real regression worth gating on, just a different underlying pattern than</p>
+    <p>a shape-level drift.)</p>
+    <p><strong>What this proves:</strong> Understands drift and regression detection as</p>
+    <p>complementary, not redundant or competing, checks.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>5. (Senior) Design a combined evaluation-platform gate for an organization running multiple LLM products. What should it check, and why report each check separately rather than one blended verdict?</h2>
+    <p><strong>Strong answer:</strong> At minimum: (1) dataset-version stability (no</p>
+    <p>unannounced edits since the last comparison point); (2) distribution-level</p>
+    <p>drift (PSI or an equivalent); (3) a regression check against a real</p>
+    <p>baseline, both statistically and practically significant; and (4)</p>
+    <p>ownership/governance (a named owner, an alert threshold, a re-baseline</p>
+    <p>cadence). Report each separately because a blended verdict destroys</p>
+    <p>exactly the diagnostic value a team needs to fix the right thing first --</p>
+    <p>this chapter's own combined gate showed DispatchNotes failing all four</p>
+    <p>simultaneously, and named each one specifically (2 items edited in place;</p>
+    <p>PSI=3.514, significant drift; a -0.132 regression at p&lt;0.001; no</p>
+    <p>owner on file) rather than returning one opaque FAIL. QuoteDraft and</p>
+    <p>ClaimReplyDraft, by contrast, passed cleanly on the same four checks,</p>
+    <p>confirming the gate doesn't just fail everything indiscriminately.</p>
+    <p><strong>Red flag:</strong> Proposes a single weighted "platform health score" blending</p>
+    <p>all four signals into one number, losing the ability to tell a team</p>
+    <p>whether their problem is a dataset hygiene issue, a genuine model</p>
+    <p>regression, or simply an unowned product nobody is watching.</p>
+    <p><strong>Follow-up:</strong> "A product passes the technical checks (dataset, drift,</p>
+    <p>regression) but has no owner on file. Should the gate still hold it?"</p>
+    <p>(Answer: yes -- this chapter's own gate treats missing ownership as an</p>
+    <p>independent HOLD condition, because the technical checks only run</p>
+    <p>automatically if someone owns the job of running and responding to them;</p>
+    <p>a technically-clean but unowned product is one silent infrastructure</p>
+    <p>change away from becoming DispatchNotes.)</p>
+    <p><strong>What this proves:</strong> Can design a composable, per-failure-mode gate for</p>
+    <p>infrastructure specifically (not just a single model's output quality),</p>
+    <p>and treats ownership as a first-class technical check, not a soft</p>
+    <p>afterthought.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>6. (Senior) The same PSI function, on the same data, gave a different drift verdict depending on the bin count. How do you decide how many bins to use in production?</h2>
+    <p><strong>Strong answer:</strong> There's no universal default -- the right choice depends</p>
+    <p>on the actual per-run sample size available, not the textbook default of</p>
+    <p>10 bins. This chapter's own bin-sensitivity sweep showed 3 bins under-react</p>
+    <p>(missing the real 2026-06-05 signal until 2026-06-07, two days late) while</p>
+    <p>10 bins over-react to sampling noise on a 30-item-per-run sample (several</p>
+    <p>bins holding only 2-3 items, so one item moving bins swings PSI sharply).</p>
+    <p>The practical answer: choose a bin count deliberately against the batch</p>
+    <p>size actually available each run, and treat any single PSI reading with</p>
+    <p>suspicion until it's been checked at more than one bin count or confirmed</p>
+    <p>by an independent signal (this chapter used the regression gate for</p>
+    <p>exactly that cross-check).</p>
+    <p><strong>Red flag:</strong> Treats PSI's textbook 10-bin default, or any single fixed bin</p>
+    <p>count, as safe to apply universally regardless of the actual per-run</p>
+    <p>sample size, with no acknowledgment that small samples make bin choice</p>
+    <p>materially consequential.</p>
+    <p><strong>Follow-up:</strong> "Would this same sensitivity issue affect a product running</p>
+    <p>1,000 items per eval batch instead of 30?" (Answer: less severely -- larger</p>
+    <p>per-bin counts reduce the relative impact of any single item moving bins,</p>
+    <p>which is exactly why the sensitivity is disclosed as a real, sample-size-</p>
+    <p>dependent limitation rather than a fundamental flaw in PSI itself.)</p>
+    <p><strong>What this proves:</strong> Can reason about a statistical method's own</p>
+    <p>parameter sensitivity as a function of sample size, not just apply a</p>
+    <p>formula with a default setting and trust the output.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>7. (Architect) Design the full evaluation-infrastructure stack for an organization running many LLM products, informed by DispatchNotes' actual failure. What are the non-negotiable pieces, and what's the failure mode of skipping each one?</h2>
+    <p><strong>Strong answer:</strong> Four pieces, each with a distinct failure mode if</p>
+    <p>skipped: (1) dataset versioning -- skip it, and a silent hand-edit</p>
+    <p>invalidates every run-over-time comparison without anyone knowing; (2) an</p>
+    <p>immutable run registry -- skip it, and a single "latest score" gets</p>
+    <p>overwritten, making it impossible to answer "when did this start" after</p>
+    <p>the fact (exactly DispatchNotes' own situation: a 21-day-old regression</p>
+    <p>nobody could date); (3) a distribution-level drift check alongside a</p>
+    <p>mean-based regression gate -- skip either one, and you lose either</p>
+    <p>shape-change sensitivity or precise significance testing, which this</p>
+    <p>chapter showed catch genuinely different things; and (4) named ownership</p>
+    <p>with an alert threshold and re-baseline cadence -- skip it, and the other</p>
+    <p>three pieces exist as code that nobody's job includes actually running.</p>
+    <p>Applied end to end against Thornquist's own three products, this stack</p>
+    <p>correctly passed the two healthy products and failed DispatchNotes on all</p>
+    <p>four checks simultaneously -- an honest 2-of-3 result, not engineered</p>
+    <p>toward a tidy "everything passes now" ending.</p>
+    <p><strong>Red flag:</strong> Proposes only the technical/statistical pieces (versioning,</p>
+    <p>registry, drift, regression) with no governance/ownership layer, or</p>
+    <p>proposes governance alone with no technical detection mechanism -- both</p>
+    <p>halves are necessary; neither is sufficient alone.</p>
+    <p><strong>Follow-up:</strong> "If you could only build ONE of these four pieces first for</p>
+    <p>a resource-constrained team, which would you pick, and why?" (Answer:</p>
+    <p>defensible answers vary, but the run registry is a strong first pick --</p>
+    <p>without it, none of the other three checks have historical data to compare</p>
+    <p>against, since drift, regression, and even a version-change symptom all</p>
+    <p>require comparing a CURRENT run to a RECORDED PAST one.)</p>
+    <p><strong>What this proves:</strong> Can design the complete infrastructure stack from</p>
+    <p>first principles, tie each piece to a specific real failure mode it</p>
+    <p>prevents, and make a defensible prioritization call under resource</p>
+    <p>constraints -- the systems-design synthesis this chapter's own module</p>
+    <p>exists to build toward Chapter 13's capstone.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>8. (Architect) This chapter argues evaluation infrastructure "finds problems" but doesn't "fix them." Is that distinction meaningful, or just a hedge?</h2>
+    <p><strong>Strong answer:</strong> It's meaningful and load-bearing, not a hedge. Building</p>
+    <p>the full evaluation platform against Thornquist's three products did not</p>
+    <p>raise DispatchNotes' actual score -- the underlying model swap that caused</p>
+    <p>the regression is still in production at the end of the chapter, and the</p>
+    <p>final Evaluation Platform Recipe report honestly shows DispatchNotes still</p>
+    <p>FAILING (2 of 3 products PASS). What the platform changed is that the</p>
+    <p>regression is now attributable to a specific date (2026-06-05, found by</p>
+    <p>both the drift check and the regression sweep independently), visible on</p>
+    <p>a dashboard without anyone remembering to look, and impossible to</p>
+    <p>silently re-introduce once actually fixed, because the regression gate</p>
+    <p>runs against every future run automatically. That's the same distinction</p>
+    <p>the EDDOps paper (arXiv:2411.13768) draws when it frames evaluation as "a</p>
+    <p>continuous, governing function rather than a terminal checkpoint" -- a</p>
+    <p>governing function constrains and surfaces problems continuously; it</p>
+    <p>doesn't retroactively repair what already happened.</p>
+    <p><strong>Red flag:</strong> Claims building the infrastructure "solves" the regression,</p>
+    <p>conflating visibility and attribution (what infrastructure actually</p>
+    <p>provides) with remediation (a separate engineering action the</p>
+    <p>infrastructure makes possible but does not perform itself).</p>
+    <p><strong>Follow-up:</strong> "How does this distinction connect to Chapter 13's own</p>
+    <p>capstone?" (Answer: Chapter 13 asks for a complete evaluation SYSTEM</p>
+    <p>design for a realistic multi-task product -- this chapter's own honest</p>
+    <p>"infrastructure finds, doesn't fix" boundary is exactly the scope a</p>
+    <p>capstone architecture needs to state explicitly, the same way every</p>
+    <p>chapter in this course has named its own boundary rather than</p>
+    <p>overclaiming what one piece of the discipline covers.)</p>
+    <p><strong>What this proves:</strong> Can articulate evaluation infrastructure's actual</p>
+    <p>scope precisely -- visibility, attribution, and gating, not remediation --</p>
+    <p>and connects that boundary explicitly to the course's own closing</p>
+    <p>capstone rather than treating it as a throwaway caveat.</p>
+  </div>
+
+  <div class="lesson-card">
+    <h2>Strategy Tips</h2>
+    <ul>
+      <li>Ground every answer in this chapter's own real numbers: the 21-day gap</li>
+      <li>Always separate evaluation LOGIC (Chapters 1-11 -- is a single number</li>
+      <li>For senior/architect questions, be ready to name the concrete mechanism</li>
+    </ul>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="practice/index.html">&larr; Back to Practice</a>
+    <a href="lesson.html">Back to Lesson &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

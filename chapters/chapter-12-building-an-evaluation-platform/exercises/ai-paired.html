@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 12: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Diagnose Larchfield Community Bank's LoanNoteDraft evaluation infrastructure yourself, then critique an AI's plausible-but-flawed diagnosis -- catching a quarterly-only version check and a flat-mean-means-no-drift assumption.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-12">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 12 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Maplecrest Municipal Transit Authority's RiderReplyBot. Now a third scenario, <strong>Larchfield Community Bank</strong> (a fictional community bank) and its loan-decision-explanation drafter <strong>LoanNoteDraft</strong>, gets diagnosed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a coworker's infrastructure write-up before it goes into a compliance review.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about LoanNoteDraft's evaluation infrastructure and asks for an honest assessment of each.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>LoanNoteDraft drafts plain-language explanations of loan decisions for
+Larchfield Community Bank. Here are two facts from the eval team's
+infrastructure write-up:
+
+1. "Every quarter, we re-hash the golden set and compare it to the hash
+   from the start of the quarter. The hashes have matched for the last
+   three quarters, so our dataset versioning is solid."
+
+2. "We track a rolling weekly mean eval score. It has stayed within
+   0.02 of 0.86 for six straight weeks, so we're confident there's no
+   drift in LoanNoteDraft's output quality."
+
+Using this chapter's evaluation-platform toolkit, evaluate whether each
+team conclusion is sound, and give an honest overall assessment.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of diagnosis an AI assistant might hand back on the first try. Read it the way you'd read a colleague's draft before it goes into a compliance review, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_diagnosis.md (as handed back)</span>
+    </div>
+    <pre><code>1. Solid -- hashing the golden set and comparing it to a known-good
+   reference is exactly the right technique, and three quarters of
+   matching hashes is strong evidence the dataset hasn't silently
+   changed.
+
+2. Reasonable -- a rolling mean that stays flat within a tight 0.02 band
+   for six weeks is a clear, stable signal. If the model's output
+   quality were degrading, you'd expect the mean to trend downward, and
+   it hasn't, so there's no drift to worry about here.</code></pre>
+  </div>
+
+  <p>It looks like a real diagnosis — each fact addressed, a clear assessment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's diagnosis lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — a QUARTERLY hash check can miss months of undetected drift between checkpoints</span>
+      <p><strong>What it looks like it does:</strong> comparing today's golden-set hash against the hash from the start of the quarter, and finding they match, sounds like solid confirmation the dataset hasn't changed.</p>
+      <p><strong>What it actually does:</strong> it only proves the dataset is unchanged AT THE TWO SPECIFIC MOMENTS it was checked — the start and end of each quarter. This chapter's own dataset-versioning section showed the value of catching a silent edit the SAME day it happens, via the run registry attaching a version hash to every single run, not a periodic quarterly spot check. A team edit made in week 2 of a quarter and reverted in week 10 would produce matching quarter-boundary hashes while genuinely corrupting up to two months of run-over-time comparisons in between — invisible to a check that only looks at the two endpoints.</p>
+      <p><strong>Why it matters:</strong> "the dataset matched at the two points we happened to check" is a much weaker claim than "the dataset has been the same at every single point we ran an eval" — exactly the difference between a periodic audit and this chapter's own append-only run registry, which stamps a dataset version hash onto EVERY run, not just quarterly checkpoints.</p>
+      <p><strong>The fix:</strong> attach the dataset's version hash to every individual eval run's record in the registry (as this chapter's own <code>log_run()</code> function does), so any comparison between two runs automatically reveals whether the dataset moved between them — not just whether it happened to match at arbitrary quarter boundaries.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — a flat MEAN score does not rule out a real distribution-level shift</span>
+      <p><strong>What it looks like it does:</strong> a rolling mean staying within a tight 0.02 band for six weeks sounds like clear evidence of stability -- if quality were degrading, the average would visibly drop.</p>
+      <p><strong>What it actually does:</strong> a mean can stay nearly flat while the underlying SHAPE of the score distribution shifts meaningfully -- for example, if a subset of loan-note drafts started scoring much lower while another subset scored slightly higher, the two effects could largely cancel out in the average while representing a genuine, serious change in reliability for the lower-scoring subset. This chapter's own drift-detection section built the Population Stability Index specifically because it compares distribution SHAPE, bin by bin, rather than trusting a single summary statistic -- and the bin-sensitivity section went further, showing that even a shape-level check needs a sensitivity check of its own before being trusted at face value.</p>
+      <p><strong>Why it matters:</strong> a compliance-sensitive product like a loan-decision explainer is exactly the case where "the average looks fine" is the least reassuring possible argument -- a shift affecting even a modest subset of drafts (say, a specific loan type or applicant profile) could be a real fairness or compliance risk hiding entirely behind a stable-looking mean.</p>
+      <p><strong>The fix:</strong> run a distribution-level drift check (PSI or an equivalent bin-proportion comparison) alongside the mean-score trend, the same two-signal approach this chapter's own combined gate uses -- and treat "the mean is flat" as necessary but not sufficient evidence of stability, not as the whole answer.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'A periodic version check can miss drift between checkpoints' or 'A flat mean does not rule out a real distribution-level shift'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

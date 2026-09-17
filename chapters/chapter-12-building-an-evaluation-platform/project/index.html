@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Building an Evaluation Platform Project — LLM Evaluation for Everyone</title>
+<meta name="description" content="Module 6 applied lab: build a versioned eval-suite / drift-monitoring platform for a fictional telehealth provider's visit-note drafter -- dataset-version diffing, a self-implemented Population Stability Index, a regression gate, a combined evaluation-platform gate, and a platform-hardening memo.">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-12">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../interview-questions.html">&larr; Back to interview questions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 12 Project &middot; Module 6 Applied Lab</span>
+    <span class="reading-time">~60 min</span>
+  </div>
+  <h1>Project: Ashenmoor Telehealth Network's VisitNoteDraft</h1>
+  <p>
+    Ashenmoor Telehealth Network, a fictional telehealth provider, uses
+    <strong>VisitNoteDraft</strong> to draft clinical visit-note summaries
+    from clinician dictation. Your job: implement this chapter's own
+    dataset-versioning, drift-detection, and regression-gate toolkit
+    yourself against real, fixed platform data, and write a
+    platform-hardening memo.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this is Module 6's applied lab, not a numbered L-project</span>
+    Per <code>docs/curriculum/CURRICULUM_MAP.md</code>, Module 6's own
+    assessment for this chapter is an "infrastructure-design exercise" --
+    a single-chapter applied deliverable, distinct from the course's L1-L4
+    ladder projects (the L4 Architecture Challenge is the Chapter 13
+    capstone itself, not a Chapter 12 deliverable).
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run it</span>
+    Download <code>starter.py</code>, fill in every <code>&#35; TODO</code>
+    (TODOs 1-4 are deterministic; TODO 5 is an open-ended
+    platform-hardening memo), then run <code>python3 starter.py</code> to
+    see your score. Compare against <code>solution.py</code>, which scores
+    a perfect 46/46, and self-grade against <code>RUBRIC.md</code>.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+    <a href="RUBRIC.md">RUBRIC.md</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Dataset-version diffing</h3>
+    <p>Implement a content-hash diff checker that flags whether VisitNoteDraft's golden set changed, and which specific items changed, since a recorded baseline snapshot.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Population Stability Index</h3>
+    <p>Self-implement the PSI drift-detection formula and apply it to VisitNoteDraft's real 10-run eval history.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Regression gate</h3>
+    <p>Build a regression gate on top of a given, already-validated paired permutation test, checking both statistical and practical significance.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> Combined evaluation-platform gate</h3>
+    <p>Bundle dataset-version stability, drift, regression, and ownership into one PASS/HOLD/FAIL verdict against stated floors.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> <span class="badge-coming-soon">Open-ended</span> Platform-hardening memo</h3>
+    <p>Write the memo Ashenmoor's team actually needs -- every finding cited, the specific changed dataset items named, and an explicit PASS/HOLD/FAIL call.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../interview-questions.html">&larr; Back to Interview Questions</a>
+    <a href="../quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -135,7 +135,8 @@ window.LEFE_MODULES = [
         id: "chapter-12",
         num: 12,
         title: "Building an Evaluation Platform",
-        description: "Moving from one harness embedded in one pipeline to reusable eval infrastructure: dataset versioning, dashboards, drift monitoring."
+        description: "Moving from one harness embedded in one pipeline to reusable eval infrastructure: dataset versioning, dashboards, drift monitoring.",
+        path: "chapters/chapter-12-building-an-evaluation-platform/lesson.html"
       },
       {
         id: "chapter-13",
