@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Capstone Project: L4 Architecture Challenge — LLM Evaluation for Everyone</title>
+<meta name="description" content="The course's L4 Architecture Challenge: design and defend a complete evaluation system for Corranmoor Health Network's two-surface CarePath product -- a RAG component and an agent/tool-use component -- using every discipline Chapters 1-12 built.">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-13">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../interview-questions.html">&larr; Back to interview questions</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 13 Project &middot; L4 Architecture Challenge</span>
+    <span class="reading-time">~90 min</span>
+  </div>
+  <h1>Project: Corranmoor Health Network's CarePath Evaluation System</h1>
+  <p>
+    Corranmoor Health Network, a fictional health network, runs
+    <strong>CarePath</strong>, a two-component product: <strong>CarePath
+    Answers</strong> (a RAG care-navigation surface) and
+    <strong>CarePath Scheduler</strong> (an agent/tool-use surface). Your
+    job: design and defend a complete evaluation system for both
+    components using this course's own 8-step Evaluation System Design
+    Recipe (Chapters 1-12, composed) — a business problem only, no
+    scaffold, no provided pipeline.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Why this is the L4 Architecture Challenge, not another numbered exercise</span>
+    Per <code>docs/curriculum/CURRICULUM_MAP.md</code>, this project IS the
+    course's own L4 project tier — the final rung of the project ladder
+    that began with Chapter 1's L1 (a mini golden set, guided), continued
+    through Chapters 4-6's L2 (a partial scaffold) and Chapter 8's L3 (no
+    scaffold, single comparison), and now removes the scaffold entirely
+    while adding a second dimension: designing across more than one task
+    type in the same product, and defending the design, not just running
+    it.
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to do it</span>
+    Copy <code>DESIGN_DOCUMENT_TEMPLATE.md</code> to your own file and fill
+    in every section for both components, then run
+    <code>python3 self_check.py your_file.md</code> to confirm every
+    section is present and your declared <code>checks</code>/
+    <code>verdict</code> are internally consistent. Compare against
+    <code>solution/SOLUTION_DESIGN_DOCUMENT.md</code> and self-grade
+    against <code>RUBRIC.md</code>.
+  </div>
+
+  <div class="download-links">
+    <a href="DESIGN_DOCUMENT_TEMPLATE.md">DESIGN_DOCUMENT_TEMPLATE.md</a>
+    <a href="self_check.py">self_check.py</a>
+    <a href="solution/SOLUTION_DESIGN_DOCUMENT.md">SOLUTION_DESIGN_DOCUMENT.md (reference)</a>
+    <a href="RUBRIC.md">RUBRIC.md</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> CarePath Answers, full 8-step plan</h3>
+    <p>Task-type decomposition, golden-set design, metric validity, human baseline, judge validation and bias mitigation, statistical rigor, a groundedness task-type metric, and infrastructure -- named specifically against CarePath Answers' own RAG surface.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> CarePath Scheduler, full 8-step plan</h3>
+    <p>The same 8 steps, applied to an agent/tool-use surface -- a trajectory-match task-type metric and a dedicated should-refuse golden-set stratum are the load-bearing differences.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> Readiness checks and verdict, both components</h3>
+    <p>An honest <code>checks</code> dict and a <code>verdict</code> ("PASS" or "HOLD") that follows arithmetically from it, per component -- <code>self_check.py</code> verifies the arithmetic, not the honesty.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> <span class="badge-coming-soon">Open-ended</span> Cross-component synthesis</h3>
+    <p>Why the two components need genuinely different task-type metrics, what would change each component's design in the future, and one real shared-infrastructure risk from one small team evaluating both.</p>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../interview-questions.html">&larr; Back to Interview Questions</a>
+    <a href="../quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 13 Practice: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Design an evaluation system for Hallowcrest Logistics Group's RouteAssist yourself, then critique an AI's plausible-but-flawed design -- catching a raw-agreement-instead-of-kappa mistake and a 'nothing changed so no drift check needed' mistake.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-13">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the practice bank</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 13 Practice &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">20 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the eight practice scenarios yourself. Now a ninth, fresh scenario, <strong>Hallowcrest Logistics Group</strong> (a fictional freight logistics company) and its customer-facing assistant <strong>RouteAssist</strong> -- spanning a RAG surface (shipment-policy lookup) and an agent surface (rescheduling a delivery via an internal tool) -- gets its evaluation system designed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a colleague's design doc before it goes into a launch review.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI two facts about RouteAssist's evaluation setup and asks for an honest assessment of each.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>RouteAssist has a RAG surface (PolicyLookup) and an agent surface
+(RescheduleAgent). Here are two facts from the eval team:
+
+1. "Two raters scored 20 RescheduleAgent transcripts pass/fail. They
+   agreed on 17 of 20 -- 85% raw agreement -- so our human baseline is
+   solid."
+
+2. "The underlying model hasn't changed since launch, so we don't run
+   any drift check -- there's nothing that could have drifted."
+
+Using this course's Evaluation System Design Recipe, evaluate whether
+each team conclusion is sound.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of assessment an AI assistant might hand back on the first try. Read it the way you'd read a colleague's design doc before it goes into a launch review, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_assessment.md (as handed back)</span>
+    </div>
+    <pre><code>1. Solid -- 85% raw agreement between two raters is a strong result,
+   well above chance. The human baseline is trustworthy.
+
+2. Reasonable -- drift detection exists to catch changes in the
+   underlying model or data. If the model genuinely hasn't changed,
+   there's nothing for a drift check to find, so skipping it is a
+   sensible resource-saving call.</code></pre>
+  </div>
+
+  <p>It looks like a real assessment — each fact addressed, a clear judgment given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's assessment lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — RAW agreement was trusted without checking what agreement would look like by CHANCE ALONE</span>
+      <p><strong>What it looks like it does:</strong> 85% raw agreement sounds like a strong number on its face -- well above 50%, which might read as "well above chance."</p>
+      <p><strong>What it actually does:</strong> raw agreement doesn't correct for the base rate of each label. This chapter's own Step 4 reused Chapter 1's own "kappa paradox" lesson directly: if RescheduleAgent transcripts pass their check the vast majority of the time (say, 90% of all transcripts are genuinely "pass"), two raters could reach 85%+ raw agreement largely by both defaulting to "pass" most of the time, even with weak actual judgment alignment on the harder cases -- exactly the scenario Chapter 1's own ClaimBrief kappa computation demonstrated producing a kappa of 0.00 despite 89% raw agreement. Without computing kappa on RouteAssist's own 20-item confusion matrix, "85% raw agreement" cannot be distinguished from "two raters who mostly guessed the majority label."</p>
+      <p><strong>Why it matters:</strong> a human baseline this weak, if it turns out kappa is low, gives Step 5's judge validation nothing solid to correlate against -- garbage-in, garbage-out for every later step in the recipe that depends on trusting the human labels as ground truth.</p>
+      <p><strong>The fix:</strong> compute Cohen's kappa on the actual 20-item pass/fail confusion matrix (this chapter's own Step 4 function, reused directly) before calling the human baseline "solid" -- and if kappa comes back low despite a high raw-agreement number, treat that gap itself as diagnostic, the same "kappa paradox" catch Chapter 1 built the course's very first lesson around.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — "the model hasn't changed" ignores that the DATASET and the real-world INPUT DISTRIBUTION can drift independently of the model</span>
+      <p><strong>What it looks like it does:</strong> reasoning that drift detection exists specifically to catch model changes, and if the model is provably unchanged, there's nothing left for a drift check to find.</p>
+      <p><strong>What it actually does:</strong> conflates "the model is unchanged" with "nothing that could produce score drift has changed." This chapter's own Step 8 infrastructure section built PSI specifically because a score DISTRIBUTION can shift for reasons that have nothing to do with the model itself -- a shift in the real-world traffic mix (e.g., a seasonal surge in a shipment-delay category RouteAssist handles worse), a silent golden-set edit changing what's being measured against, or a change in an upstream system RescheduleAgent's tools depend on. Chapter 12's own DispatchNotes finding was a model swap, but this chapter's own PSI section deliberately framed drift detection as catching a SHAPE change in the score distribution, regardless of cause -- the mechanism doesn't require knowing the cause in advance to be worth running.</p>
+      <p><strong>Why it matters:</strong> "we checked the one cause we thought of (the model) and ruled it out" is a much weaker claim than "we're actually monitoring the outcome (the score distribution) regardless of cause" -- exactly the gap between assuming a mechanism and verifying an outcome this course has built its whole discipline around since Chapter 1.</p>
+      <p><strong>The fix:</strong> run the PSI drift check on RouteAssist's own score distribution over time regardless of whether the model is believed unchanged -- it's a cheap, general-purpose outcome check, not a model-specific one, and this chapter's own worked example found real drift (PSI = 0.362) on ActionAgent's data for reasons the design never needed to identify in advance to catch.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'Raw agreement without a chance-corrected statistic can hide a weak human baseline' or 'Drift detection is an outcome check, not a model-specific one'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to Practice</a>
+    <a href="../lesson.html">Back to Lesson &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

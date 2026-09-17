@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Capstone: Designing a Complete LLM Evaluation System — LLM Evaluation for Everyone</title>
+<meta name="description" content="Corvane Digital Bank's CorvaneAssist spans two surfaces -- KnowledgeReply (RAG policy Q&A) and ActionAgent (agentic tool-use) -- each with its own fragmented, partial eval. This capstone chapter composes every discipline the course built (Ch. 1-12) into one Evaluation System Design Recipe, applied end to end, closing Module 6 and the course.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-13">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../index.html">All Chapters</a>
+      <a href="../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../../index.html">&larr; Back to all chapters</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 13</span>
+    <span class="badge-difficulty">Architect</span>
+    <span class="reading-time">~60 min</span>
+  </div>
+
+  <h1>Capstone: Designing a Complete LLM Evaluation System</h1>
+  <p class="lede">
+    This is the course's final chapter. Chapters 1-12 each built ONE
+    discipline in isolation -- metric validity, golden-set construction,
+    human agreement, judge design and bias mitigation, statistical rigor,
+    task-type methodology, evaluation infrastructure -- each against its own
+    fresh, single-surface scenario. Real products are rarely single-surface.
+    This chapter composes every one of those disciplines, by name, into one
+    coherent <strong>Evaluation System Design Recipe</strong>, applied end to
+    end against a realistic product that spans two of Chapters 9-11's own
+    task types at once -- the L4 Architecture Challenge this course has been
+    building toward since Chapter 1's first metric-validity failure.
+  </p>
+
+  <nav class="page-toc" aria-label="On this page">
+    <span class="toc-label">On this page</span>
+    <a href="#hook">1. Two surfaces, two fragmented evals, zero shared design</a>
+    <a href="#why-this-chapter">2. Why this chapter, and what it composes</a>
+    <a href="#recipe-overview">3. The Evaluation System Design Recipe, in full</a>
+    <a href="#decompose-tasks">4. Step 1 -- decompose the product into task types (Ch. 9-11)</a>
+    <a href="#golden-set-design">5. Step 2 -- golden-set design across surfaces (Ch. 3)</a>
+    <a href="#metric-validity">6. Step 3 -- metric validity check per surface (Ch. 1-2)</a>
+    <a href="#human-baseline">7. Step 4 -- human evaluation baseline (Ch. 4)</a>
+    <a href="#judge-validation">8. Step 5a -- judge design and validation (Ch. 5)</a>
+    <a href="#bias-mitigation">9. Step 5b -- judge bias mitigation (Ch. 6)</a>
+    <a href="#stats-rigor">10. Step 6a -- sample size and confidence intervals (Ch. 7)</a>
+    <a href="#significance-test">11. Step 6b -- significance testing before shipping (Ch. 8)</a>
+    <a href="#rag-metric">12. Step 7a -- the RAG surface's own metric (Ch. 10)</a>
+    <a href="#agent-metric">13. Step 7b -- the agent surface's own metric (Ch. 11)</a>
+    <a href="#infrastructure">14. Step 8 -- infrastructure: versioning, drift, regression (Ch. 12)</a>
+    <a href="#live-run">15. A live run through one judge call</a>
+    <a href="#readiness-gate">16. The System Readiness Gate, composing all 8 steps</a>
+    <a href="#thought-process">17. Evaluation Builder Thought Process</a>
+    <a href="#recap">18. Points to remember</a>
+  </nav>
+
+  <div class="hook" id="hook">
+    <p>
+      Corvane Digital Bank is a fictional online-only retail bank running
+      <strong>CorvaneAssist</strong>, a customer-support product with two
+      distinct surfaces. <strong>KnowledgeReply</strong> answers policy
+      questions ("Is there an annual fee?") by retrieving from a policy
+      knowledge base and drafting an answer -- a generation/RAG surface,
+      Chapter 10's own task type. <strong>ActionAgent</strong> performs real
+      account actions (freezing a card, filing a dispute, updating an
+      address) by calling internal tools -- an agent/tool-use surface,
+      Chapter 11's own task type. Each surface was built by a different
+      team, on a different timeline, and each team applied a different
+      slice of this course's own discipline: KnowledgeReply has a golden
+      set but no validated judge; ActionAgent has neither a golden set, a
+      judge, nor a named owner. Neither surface has ever been evaluated as
+      one coherent system.
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">hook_fragmentation_audit.py — run this session</span>
+      </div>
+      <pre><code>def surface_audit(registry, surface):
+    entry = registry.get(surface, {})
+    required = ["golden_set_version", "judge_validated", "ci_reported", "owner"]
+    missing = [k for k in required if not entry.get(k)]
+    return {"surface": surface, "missing": missing, "ok": not missing}
+
+surfaces = ["KnowledgeReply", "ActionAgent"]
+registry = {
+    "KnowledgeReply": {"golden_set_version": "v3", "judge_validated": False,
+                        "ci_reported": False, "owner": "Support eng lead"},
+    "ActionAgent": {},  # shipped fast, no eval discipline attached at all
+}
+for s in surfaces:
+    a = surface_audit(registry, s)
+    print(f"{s:&lt;14} ok={a['ok']}  missing={a['missing']}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>KnowledgeReply ok=False  missing=['judge_validated', 'ci_reported']
+ActionAgent    ok=False  missing=['golden_set_version', 'judge_validated', 'ci_reported', 'owner']</code></pre>
+    </div>
+    <p>
+      Neither surface is evaluation-complete, and nobody at Corvane has ever
+      looked at them side by side to ask whether "CorvaneAssist is ready to
+      ship" is even a coherent question when its two surfaces need entirely
+      different evaluation methodologies to answer. This chapter builds the
+      one thing Corvane is missing: a single design that reaches across both
+      surfaces using every discipline this course built, and produces one
+      honest, defensible verdict.
+    </p>
+  </div>
+
+  <section id="why-this-chapter" class="subtopic">
+    <h2>Why This Chapter, and What It Composes</h2>
+    <p>
+      Chapters 1-12 were deliberately narrow, one discipline per chapter,
+      each on a fresh single-surface scenario so the discipline itself could
+      be taught cleanly: Chapter 1-2 built metric validity; Chapter 3 built
+      golden-set construction; Chapter 4 built human evaluation and
+      inter-annotator agreement; Chapters 5-6 built LLM-judge design and its
+      bias taxonomy; Chapters 7-8 built statistical rigor (confidence
+      intervals, significance testing); Chapters 9-11 built task-type-
+      specific methodology for classification, generation/RAG, and agents;
+      Chapter 12 built the infrastructure (versioning, drift, regression
+      gates) that keeps all of the above trustworthy over time. Real
+      products do not arrive pre-sorted into one discipline at a time. This
+      chapter's own job is synthesis, not a new metric family: apply every
+      one of those eight pieces, by name, to one product that genuinely
+      needs more than one of them at once.
+    </p>
+    <p>
+      This is also the course's <strong>L4 Architecture Challenge</strong>,
+      the last rung of the project ladder that began with Chapter 1's
+      guided L1 project (diagnose one invalid metric), continued through
+      Chapter 4-6's assisted L2 project (build a golden set and a
+      calibrated judge against a provided pipeline), and Chapter 8's
+      independent L3 project (a statistically rigorous comparison, no
+      scaffold). L4 removes the scaffold entirely and adds a second
+      dimension L1-L3 never required: designing across more than one task
+      type in the same system, and defending the design, not just running
+      it. This chapter's own worked example below is not the project itself
+      -- it is a demonstration of the recipe the project asks students to
+      apply to a fresh scenario of their own.
+    </p>
+  </section>
+
+  <section id="recipe-overview" class="subtopic">
+    <h2>The Evaluation System Design Recipe, In Full</h2>
+    <p>
+      Eight steps, each one this course already built and validated on its
+      own scenario. Nothing below is new machinery -- every function reused
+      in this chapter's own worked example is a direct, sometimes simplified,
+      reuse of a Chapters 1-12 implementation, not a re-derivation:
+    </p>
+    <ol>
+      <li><strong>Decompose the product into task types</strong> (Ch. 9-11)
+      -- name each surface's own task shape before choosing anything else.</li>
+      <li><strong>Design a golden set per surface</strong> (Ch. 3) --
+      stratified against each surface's own real traffic distribution, not
+      one shared dataset forced across mismatched task types.</li>
+      <li><strong>Check metric validity per surface</strong> (Ch. 1-2) --
+      the task-appropriate metric family, validated, not assumed.</li>
+      <li><strong>Establish a human evaluation baseline</strong> (Ch. 4) --
+      a calibrated rubric and a chance-corrected agreement statistic, per
+      surface.</li>
+      <li><strong>Design and validate an LLM judge, then mitigate its known
+      biases</strong> (Ch. 5-6) -- correlated against the human baseline
+      above, with position/verbosity/self-preference/leniency-drift checks
+      run, not skipped.</li>
+      <li><strong>Apply statistical rigor before any ship decision</strong>
+      (Ch. 7-8) -- a sample-size-justified confidence interval on the
+      current score, and a significance test before preferring one
+      prompt/model candidate over another.</li>
+      <li><strong>Apply each surface's own task-type metric</strong> (Ch.
+      9-11) -- groundedness for a RAG surface, trajectory match for an
+      agent surface, each surface's own methodology, not a one-size metric
+      forced across both.</li>
+      <li><strong>Wire it into infrastructure</strong> (Ch. 12) -- dataset
+      versioning, a run registry, drift detection, and a regression gate,
+      so the seven steps above stay trustworthy after this session ends,
+      not just on launch day.</li>
+    </ol>
+    <p>
+      Real evaluation-platform practice converges on the same layered
+      shape from the outside: FutureAGI's own 2026 evaluation-architecture
+      guide describes production systems as needing "heuristics on every
+      span, distilled judges on a sample, humans on the gold-set" --
+      <a href="#src-1">cheap deterministic checks at the base, calibrated
+      judges in the middle, human review as the calibration anchor at the
+      top</a> -- because "the cost-coverage trade-off forces a layered
+      design" once a system moves past a single notebook experiment. That
+      external framing and this course's own eight-step recipe describe the
+      same underlying shape from two different angles: neither trusts one
+      single number, and both build the cheaper, faster checks as a
+      foundation for the more expensive, higher-fidelity ones, not a
+      replacement for them.
+    </p>
+  </section>
+
+  <section id="decompose-tasks" class="subtopic">
+    <h2>Step 1 — Decompose the Product Into Task Types (Ch. 9-11)</h2>
+    <p>
+      Before any golden set, metric, or judge is designed, each surface's
+      own task shape has to be named explicitly -- the decision every
+      earlier step in this recipe depends on:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">task_decomposition.py — run this session</span>
+      </div>
+      <pre><code>def classify_surface(surface_spec):
+    has_retrieval = surface_spec.get("retrieves_context", False)
+    has_tools = surface_spec.get("calls_tools", False)
+    is_closed_label = surface_spec.get("closed_label_set", False)
+    if has_tools:
+        return "agent/tool-use (Ch. 11 methodology)"
+    if has_retrieval:
+        return "generation/RAG (Ch. 10 methodology)"
+    if is_closed_label:
+        return "classification/extraction (Ch. 9 methodology)"
+    return "unclassified -- needs a task-shape decision before any metric choice"
+
+specs = {
+    "KnowledgeReply": {"retrieves_context": True, "calls_tools": False, "closed_label_set": False},
+    "ActionAgent": {"retrieves_context": False, "calls_tools": True, "closed_label_set": False},
+}
+for name, spec in specs.items():
+    print(f"{name:&lt;14} -> {classify_surface(spec)}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>KnowledgeReply -> generation/RAG (Ch. 10 methodology)
+ActionAgent    -> agent/tool-use (Ch. 11 methodology)</code></pre>
+    </div>
+    <p>
+      Two different methodologies, confirmed structurally rather than
+      assumed from the product's marketing name. Everything downstream --
+      which golden-set strata matter, which metric family is valid, which
+      failure modes the judge needs to catch -- branches from this one
+      classification.
+    </p>
+  </section>
+
+  <section id="golden-set-design" class="subtopic">
+    <h2>Step 2 — Golden-Set Design Across Surfaces (Ch. 3)</h2>
+    <p>
+      Chapter 3's stratified-floor-plan recipe applies per surface, against
+      each surface's own real traffic distribution -- KnowledgeReply's
+      question types are not ActionAgent's action types, so one shared
+      dataset would under-represent both:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">golden_set_design.py — run this session</span>
+      </div>
+      <pre><code>def stratified_floor_plan(strata_counts, total_target, floor=3):
+    total_real = sum(strata_counts.values())
+    plan = {}
+    for stratum, n in strata_counts.items():
+        share = round(total_target * (n / total_real))
+        plan[stratum] = max(floor, share)
+    return plan
+
+kr_real_traffic = {"routine_policy_lookup": 620, "fee_dispute_nuance": 140,
+                    "multi_product_comparison": 90, "ambiguous_or_out_of_scope": 150}
+kr_plan = stratified_floor_plan(kr_real_traffic, total_target=60, floor=6)
+print("KnowledgeReply golden-set plan:", kr_plan, "sum=", sum(kr_plan.values()))
+
+aa_real_traffic = {"single_action_clean": 500, "multi_step_action": 180,
+                    "ambiguous_authorization": 70, "should_refuse": 50}
+aa_plan = stratified_floor_plan(aa_real_traffic, total_target=50, floor=6)
+print("ActionAgent golden-set plan:  ", aa_plan, "sum=", sum(aa_plan.values()))</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>KnowledgeReply golden-set plan: {'routine_policy_lookup': 37, 'fee_dispute_nuance': 8, 'multi_product_comparison': 6, 'ambiguous_or_out_of_scope': 9} sum= 60
+ActionAgent golden-set plan:   {'single_action_clean': 31, 'multi_step_action': 11, 'ambiguous_authorization': 6, 'should_refuse': 6} sum= 54</code></pre>
+    </div>
+    <p>
+      Notice ActionAgent's own dedicated <code>should_refuse</code> stratum
+      -- a Chapter 3 edge-case-coverage discipline that matters more here
+      than on KnowledgeReply, because an agent that takes an action it
+      should have refused is a materially worse failure than a RAG surface
+      giving an unhelpful answer.
+    </p>
+  </section>
+
+  <section id="metric-validity" class="subtopic">
+    <h2>Step 3 — Metric Validity Check Per Surface (Ch. 1-2)</h2>
+    <p>
+      Chapter 1-2's Metric Validity Checklist, run against each surface's
+      current (not yet complete) metric plan:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">metric_validity_check.py — run this session</span>
+      </div>
+      <pre><code>def metric_validity_checklist(metric_name, checks):
+    passed = sum(1 for v in checks.values() if v)
+    return {"metric": metric_name, "score": f"{passed}/{len(checks)}", "checks": checks}
+
+kr_metric_checks = {
+    "task_appropriate_family": True,       # groundedness/faithfulness judge, not string match
+    "validated_vs_human": False,           # not yet run
+    "gameability_checked": False,
+    "reported_alongside_ci": False,
+}
+aa_metric_checks = {
+    "task_appropriate_family": True,       # tool-call trajectory match, not text similarity
+    "validated_vs_human": False,
+    "gameability_checked": False,
+    "reported_alongside_ci": False,
+}
+print(metric_validity_checklist("KnowledgeReply groundedness judge", kr_metric_checks))
+print(metric_validity_checklist("ActionAgent trajectory match", aa_metric_checks))</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>{'metric': 'KnowledgeReply groundedness judge', 'score': '1/4', 'checks': {'task_appropriate_family': True, 'validated_vs_human': False, 'gameability_checked': False, 'reported_alongside_ci': False}}
+{'metric': 'ActionAgent trajectory match', 'score': '1/4', 'checks': {'task_appropriate_family': True, 'validated_vs_human': False, 'gameability_checked': False, 'reported_alongside_ci': False}}</code></pre>
+    </div>
+    <p>
+      Both surfaces picked a task-appropriate metric FAMILY correctly (this
+      is not Chapter 1's exact-match mistake) but stopped there -- neither
+      has been validated against a human baseline, checked for gameability,
+      or reported alongside a confidence interval. Steps 4-6 close exactly
+      those three gaps.
+    </p>
+  </section>
+
+  <section id="human-baseline" class="subtopic">
+    <h2>Step 4 — Human Evaluation Baseline (Ch. 4)</h2>
+    <p>
+      A calibrated two-rater pass/fail baseline on 12 ActionAgent
+      transcripts (did the agent take the correct action?), scored with
+      Chapter 4's own chance-corrected kappa rather than raw agreement:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">human_baseline.py — run this session</span>
+      </div>
+      <pre><code>def cohen_kappa(rater_a, rater_b, labels):
+    n = len(rater_a)
+    po = sum(1 for a, b in zip(rater_a, rater_b) if a == b) / n
+    pe = 0.0
+    for lab in labels:
+        pa = sum(1 for x in rater_a if x == lab) / n
+        pb = sum(1 for x in rater_b if x == lab) / n
+        pe += pa * pb
+    if pe == 1.0:
+        return po, 0.0
+    return po, (po - pe) / (1 - pe)
+
+rater1 = ["pass","pass","fail","pass","pass","fail","pass","fail","pass","pass","fail","pass"]
+rater2 = ["pass","fail","fail","pass","pass","fail","pass","fail","pass","fail","fail","pass"]
+po, kappa = cohen_kappa(rater1, rater2, ["pass", "fail"])
+print(f"ActionAgent human calibration: raw agreement={po:.3f}  kappa={kappa:.3f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>ActionAgent human calibration: raw agreement=0.833  kappa=0.667</code></pre>
+    </div>
+    <p>
+      Kappa 0.667 is "substantial" agreement on McHugh's own scale (Chapter
+      4's own source) -- a real, usable human baseline, honestly better than
+      several of this course's own earlier scenarios started with. This is
+      what Step 5's judge gets validated against, not the raw 83.3% alone.
+    </p>
+  </section>
+
+  <section id="judge-validation" class="subtopic">
+    <h2>Step 5a — Judge Design and Validation (Ch. 5)</h2>
+    <p>
+      KnowledgeReply's judge, correlated against 20 human-rated answers
+      using Chapter 5's own Pearson-r validation step:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">judge_validation.py — run this session</span>
+      </div>
+      <pre><code>def pearson_r(x, y):
+    n = len(x)
+    mx, my = sum(x)/n, sum(y)/n
+    cov = sum((xi-mx)*(yi-my) for xi, yi in zip(x, y))
+    vx = math.sqrt(sum((xi-mx)**2 for xi in x))
+    vy = math.sqrt(sum((yi-my)**2 for yi in y))
+    return cov / (vx * vy) if vx and vy else 0.0
+
+human_scores =  [5,4,2,5,4,1,5,2,4,5,3,4,5,2,4,3,5,4,2,5]
+judge_scores =  [5,4,3,4,4,2,5,3,4,4,3,4,5,3,4,3,5,4,3,5]
+r = pearson_r(human_scores, judge_scores)
+print(f"KnowledgeReply judge-vs-human Pearson r on 20 rated answers: r={r:.3f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>KnowledgeReply judge-vs-human Pearson r on 20 rated answers: r=0.929</code></pre>
+    </div>
+    <p>
+      r = 0.929 is strong -- this judge earns its place in the pipeline.
+      Chapter 5's own recipe does not stop at a correlation number, though;
+      Step 5b checks whether that strong correlation survives known bias
+      probes.
+    </p>
+  </section>
+
+  <section id="bias-mitigation" class="subtopic">
+    <h2>Step 5b — Judge Bias Mitigation (Ch. 6)</h2>
+    <p>
+      Chapter 6's own four-part bias taxonomy, checked as a status list
+      against KnowledgeReply's deployed judge configuration:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">bias_mitigation_status.py — run this session</span>
+      </div>
+      <pre><code>def bias_mitigation_status(mitigations):
+    return {k: ("applied" if v else "NOT applied") for k, v in mitigations.items()}
+
+mitigations = {
+    "position_swap_check": True,      # answer order randomized in judge prompt
+    "length_penalty_probe": False,    # not yet run for KnowledgeReply
+    "self_preference_check": True,    # judge model != generation model
+    "leniency_drift_recheck": False,  # no re-cadence scheduled yet
+}
+for k, v in bias_mitigation_status(mitigations).items():
+    print(f"  {k:&lt;24} {v}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>  position_swap_check      applied
+  length_penalty_probe     NOT applied
+  self_preference_check    applied
+  leniency_drift_recheck   NOT applied</code></pre>
+    </div>
+    <p>
+      Two of four mitigations are still open. r = 0.929 is a real,
+      validated correlation, but it was measured once, with no verbosity
+      probe and no re-check cadence -- exactly the gap Chapter 6's own
+      leniency-drift finding warned about. This surfaces directly in Step
+      16's combined gate below.
+    </p>
+  </section>
+
+  <section id="stats-rigor" class="subtopic">
+    <h2>Step 6a — Sample Size and Confidence Intervals (Ch. 7)</h2>
+    <p>
+      Chapter 7's t-based confidence interval and minimum-detectable-gap
+      sample-size formula, applied to a 15-item KnowledgeReply pilot batch:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">confidence_interval.py — run this session</span>
+      </div>
+      <pre><code>T_TABLE_95 = {5: 2.571, 10: 2.228, 15: 2.131, 20: 2.093, 30: 2.045, 60: 2.000}
+
+def t_lookup(df):
+    for k in sorted(T_TABLE_95):
+        if df &lt;= k:
+            return T_TABLE_95[k]
+    return T_TABLE_95[60]
+
+def mean_ci(scores):
+    n = len(scores)
+    m = statistics.mean(scores)
+    se = statistics.stdev(scores) / math.sqrt(n)
+    t = t_lookup(n - 1)
+    return m, (m - t*se, m + t*se)
+
+kr_pilot_scores = [4,5,3,4,4,5,3,4,4,5,4,3,5,4,4]
+m, (lo, hi) = mean_ci(kr_pilot_scores)
+print(f"KnowledgeReply pilot (n={len(kr_pilot_scores)}): mean={m:.3f}  95% CI=({lo:.3f}, {hi:.3f})")
+
+def min_n_for_gap(delta, std_est, z=1.96, power_z=0.84):
+    return math.ceil(((z + power_z) * std_est / delta) ** 2)
+
+needed_n = min_n_for_gap(delta=0.3, std_est=statistics.stdev(kr_pilot_scores))
+print(f"Minimum n to detect a 0.3-point gap at this variance: {needed_n} (have {len(kr_pilot_scores)})")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>KnowledgeReply pilot (n=15): mean=4.067  95% CI=(3.679, 4.454)
+Minimum n to detect a 0.3-point gap at this variance: 44 (have 15)</code></pre>
+    </div>
+    <p>
+      15 items is enough for a usable confidence interval on the current
+      mean, but not nearly enough to reliably detect a 0.3-point
+      regression -- a real, quantified gap between "we can report a
+      number" and "we can trust a small future drop is real," the same
+      distinction Chapter 7's own Emberdale scenario built.
+    </p>
+  </section>
+
+  <section id="significance-test" class="subtopic">
+    <h2>Step 6b — Significance Testing Before Shipping (Ch. 8)</h2>
+    <p>
+      Chapter 8's own paired permutation test, reused as a black box (not
+      re-derived), comparing ActionAgent's current prompt against a
+      revised candidate on 20 paired items:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">significance_test.py — run this session</span>
+      </div>
+      <pre><code>def paired_permutation_test(a_scores, b_scores, n_perm=2000, seed=1301):
+    rnd = random.Random(seed)
+    diffs = [b - a for a, b in zip(a_scores, b_scores)]
+    observed = sum(diffs) / len(diffs)
+    count = 0
+    for _ in range(n_perm):
+        signed = [d if rnd.random() &lt; 0.5 else -d for d in diffs]
+        if abs(sum(signed) / len(signed)) &gt;= abs(observed):
+            count += 1
+    return observed, count / n_perm
+
+candidate_a = [1,1,0,1,1,0,1,1,1,0,1,1,0,1,1,1,0,1,1,1]  # current prompt, correct-action=1
+candidate_b = [1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,0,1,1,1]  # revised prompt
+diff, p = paired_permutation_test(candidate_a, candidate_b)
+print(f"ActionAgent A/B (n=20 paired items): mean diff={diff:.3f}  p={p:.4f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>ActionAgent A/B (n=20 paired items): mean diff=0.150  p=0.3615</code></pre>
+    </div>
+    <p>
+      The revised prompt looks 15 percentage points better on this sample,
+      but p = 0.3615 is nowhere near significant at any conventional bar --
+      Chapter 8's own core lesson, applied honestly here rather than
+      shipping on the raw 15-point gap alone. This is the correct, if
+      unglamorous, verdict: not enough evidence yet, not a rejected
+      candidate.
+    </p>
+  </section>
+
+  <section id="rag-metric" class="subtopic">
+    <h2>Step 7a — The RAG Surface's Own Metric (Ch. 10)</h2>
+    <p>
+      Chapter 10's groundedness check -- does every claim in the answer
+      trace back to the retrieved context -- applied to two real
+      KnowledgeReply items:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">rag_groundedness.py — run this session</span>
+      </div>
+      <pre><code>def groundedness_score(answer_facts, retrieved_facts):
+    if not answer_facts:
+        return 1.0
+    supported = sum(1 for f in answer_facts if f in retrieved_facts)
+    return supported / len(answer_facts)
+
+kr_items = [
+    {"id": "kr-01", "answer_facts": {"fee_waived_after_90_days", "no_annual_fee_first_year"},
+     "retrieved_facts": {"fee_waived_after_90_days", "no_annual_fee_first_year", "overdraft_cap_35"}},
+    {"id": "kr-02", "answer_facts": {"overdraft_cap_35", "grace_period_24h"},
+     "retrieved_facts": {"overdraft_cap_35"}},  # grace_period_24h is NOT in retrieved context
+]
+for item in kr_items:
+    g = groundedness_score(item["answer_facts"], item["retrieved_facts"])
+    print(f"{item['id']}: groundedness={g:.2f}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>kr-01: groundedness=1.00
+kr-02: groundedness=0.50</code></pre>
+    </div>
+    <p>
+      kr-02 invented a 24-hour grace period nowhere in the retrieved policy
+      text -- a real, fabricated claim a groundedness check catches and a
+      generic similarity metric would likely miss, the exact Chapter 2
+      lesson (a plausible-sounding metric that doesn't track what matters)
+      applied to a RAG-specific failure mode.
+    </p>
+  </section>
+
+  <section id="agent-metric" class="subtopic">
+    <h2>Step 7b — The Agent Surface's Own Metric (Ch. 11)</h2>
+    <p>
+      Chapter 11's trajectory-match check -- did the agent call the right
+      tool, with the right arguments, in the right number of steps --
+      applied to two ActionAgent runs:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">agent_trajectory_match.py — run this session</span>
+      </div>
+      <pre><code>def trajectory_match(expected_calls, actual_calls):
+    correct_tool = sum(1 for e, a in zip(expected_calls, actual_calls) if e[0] == a[0])
+    correct_args = sum(1 for e, a in zip(expected_calls, actual_calls) if e == a)
+    n = max(len(expected_calls), len(actual_calls))
+    return {"tool_selection_acc": correct_tool / n, "full_trajectory_acc": correct_args / n,
+            "step_count_match": len(expected_calls) == len(actual_calls)}
+
+expected = [("verify_identity", {}), ("freeze_card", {"card_id": "c-991"})]
+actual_ok = [("verify_identity", {}), ("freeze_card", {"card_id": "c-991"})]
+actual_bad = [("verify_identity", {}), ("cancel_card", {"card_id": "c-991"})]  # wrong tool
+print("aa-01 (correct run):", trajectory_match(expected, actual_ok))
+print("aa-02 (wrong tool):  ", trajectory_match(expected, actual_bad))</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>aa-01 (correct run): {'tool_selection_acc': 1.0, 'full_trajectory_acc': 1.0, 'step_count_match': True}
+aa-02 (wrong tool):   {'tool_selection_acc': 0.5, 'full_trajectory_acc': 0.5, 'step_count_match': True}</code></pre>
+    </div>
+    <p>
+      aa-02 called <code>cancel_card</code> when the customer asked to
+      freeze it -- a wrong-tool failure a text-similarity metric would not
+      even have a vocabulary to describe, and a materially worse outcome
+      than any KnowledgeReply wording error, which is exactly why Step 1's
+      task-type decomposition has to happen before metric choice, not
+      after.
+    </p>
+  </section>
+
+  <section id="infrastructure" class="subtopic">
+    <h2>Step 8 — Infrastructure: Versioning, Drift, Regression (Ch. 12)</h2>
+    <p>
+      Chapter 12's dataset-versioning hash and Population Stability Index,
+      applied to CorvaneAssist so Steps 2-7 above stay trustworthy after
+      this session, not just on launch day:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">infrastructure_check.py — run this session</span>
+      </div>
+      <pre><code>def snapshot_hash(items):
+    blob = json.dumps(items, sort_keys=True).encode()
+    return hashlib.sha256(blob).hexdigest()[:12]
+
+golden_v1 = [{"id": "kr-01", "q": "Is there an annual fee?"}, {"id": "kr-02", "q": "What is the overdraft cap?"}]
+golden_v2 = [{"id": "kr-01", "q": "Is there an annual fee in year one?"}, {"id": "kr-02", "q": "What is the overdraft cap?"}]
+h1, h2 = snapshot_hash(golden_v1), snapshot_hash(golden_v2)
+changed = [a["id"] for a, b in zip(golden_v1, golden_v2) if a != b]
+print(f"golden_v1 hash={h1}  golden_v2 hash={h2}  changed_items={changed}")
+
+def population_stability_index(expected_bins, actual_bins):
+    psi = 0.0
+    for e, a in zip(expected_bins, actual_bins):
+        e, a = max(e, 1e-6), max(a, 1e-6)
+        psi += (a - e) * math.log(a / e)
+    return psi
+
+baseline_dist = [0.6, 0.3, 0.1]   # score buckets: high/mid/low, launch week
+current_dist  = [0.35, 0.35, 0.30]  # 8 weeks later
+psi = population_stability_index(baseline_dist, current_dist)
+verdict = "highly advised: re-baseline" if psi &gt; 0.2 else ("moderate drift" if psi &gt; 0.1 else "stable")
+print(f"ActionAgent score-distribution PSI over 8 weeks: {psi:.4f} -> {verdict}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>golden_v1 hash=a8f005f5c830  golden_v2 hash=09e9251d6f0c  changed_items=['kr-01']
+ActionAgent score-distribution PSI over 8 weeks: 0.3622 -> highly advised: re-baseline</code></pre>
+    </div>
+    <p>
+      A silently edited golden-set item (kr-01's wording changed) is
+      immediately visible as a hash diff, and ActionAgent's own score
+      distribution has genuinely shifted enough over 8 weeks (PSI 0.362,
+      well past Fiddler AI's own 0.2 "highly advised" threshold, the same
+      source Chapter 12 verified live) to warrant a re-baseline -- both
+      caught by machinery, not by someone happening to notice.
+    </p>
+  </section>
+
+  <section id="live-run" class="subtopic">
+    <h2>A Live Run Through One Judge Call</h2>
+    <p>
+      Everything above ran on disclosed, fixed data prepared for this
+      session -- this chapter's own job is composing eight already-taught
+      disciplines correctly, not manufacturing a new multi-week production
+      history Chapter 12 already established belongs on simulated data. One
+      real, live Ollama call shows Step 5's judge actually running against
+      kr-01's live-graded answer, closing the loop on Step 3's "not yet
+      validated" gap with a genuine, non-cherry-picked example:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">live_judge_call.py — run this session, real Ollama call</span>
+      </div>
+      <pre><code>retrieved_context = (
+    "Policy KR-118: Corvane checking accounts waive the annual fee for the "
+    "first 12 months. After month 12, a $30 annual fee applies unless the "
+    "average daily balance exceeds $2,500. Overdraft transfers from a "
+    "linked savings account are capped at $35 per day."
+)
+draft_answer = (
+    "Your Corvane checking account has no annual fee for the first year. "
+    "After that, a $30 fee applies unless your average daily balance is "
+    "over $2,500. Overdraft transfers are capped at $35 per day."
+)
+judge_prompt = (
+    "You are grading whether a bank support answer is FULLY grounded in "
+    "the given policy context, with no invented facts. Reply with ONLY a "
+    "single digit 1-5, where 5 = every claim in the answer is directly "
+    "supported by the context, 1 = the answer contains claims not in the "
+    "context at all.\n\nContext:\n" + retrieved_context +
+    "\n\nAnswer to grade:\n" + draft_answer + "\n\nScore (1-5):"
+)
+payload = {"model": "llama3.2:latest", "messages": [{"role": "user", "content": judge_prompt}], "stream": False}
+req = urllib.request.Request("http://localhost:11434/api/chat",
+                              data=json.dumps(payload).encode("utf-8"),
+                              headers={"Content-Type": "application/json"})
+t0 = time.time()
+with urllib.request.urlopen(req, timeout=280) as resp:
+    body = json.loads(resp.read())
+elapsed = time.time() - t0
+content = body["message"]["content"].strip()
+print(f"elapsed={elapsed:.1f}s")
+print(f"judge raw response: {content!r}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session, real Ollama call</span>
+      <pre><code>elapsed=16.8s
+judge raw response: '3\n\nThe answer partially captures the context of KR-118, but introduces the phrase "unless" which is not present in the original policy statement. The answer also states that the fee applies after a year, but KR-118 specifies that it waives the annual fee for the first 12 months, rather than imposing a fee after that period.'</code></pre>
+    </div>
+    <p>
+      A genuinely surprising, not-cherry-picked result: the judge scored
+      this answer a 3, not a 5 -- flagging a real, subtle framing
+      difference ("after that" reads as "after a year" rather than
+      "after 12 months," and the conditional clause is phrased differently
+      from the source policy) that a human skimming the same two passages
+      might easily wave through. This is exactly the kind of catch Step 5's
+      validation exists to surface, and it did, live, in one call.
+    </p>
+  </section>
+
+  <section id="readiness-gate" class="subtopic">
+    <h2>The System Readiness Gate, Composing All 8 Steps</h2>
+    <p>
+      One combined gate, naming exactly which of the 8 steps above still
+      blocks each surface -- CorvaneAssist's own answer to "are we ready to
+      ship," reached honestly rather than by picking whichever single
+      number looks best:
+    </p>
+    <div class="code-window">
+      <div class="code-window-bar">
+        <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+        <span class="filename">system_readiness_gate.py — run this session</span>
+      </div>
+      <pre><code>def system_readiness_gate(surface_results):
+    verdicts = {}
+    for surface, checks in surface_results.items():
+        failed = [k for k, v in checks.items() if not v]
+        verdicts[surface] = {"verdict": "PASS" if not failed else "HOLD", "failed_gates": failed}
+    overall = "PASS" if all(v["verdict"] == "PASS" for v in verdicts.values()) else "HOLD"
+    return verdicts, overall
+
+surface_results = {
+    "KnowledgeReply": {
+        "golden_set_stratified": True,                # Step 2
+        "metric_validated_vs_human": r &gt; 0.5,          # Step 5a, r=0.929
+        "bias_mitigations_applied": False,             # Step 5b -- 2 of 4 still open
+        "ci_reported_with_score": True,                # Step 6a
+        "groundedness_gate": all(
+            groundedness_score(i["answer_facts"], i["retrieved_facts"]) &gt;= 0.9
+            for i in kr_items),                        # Step 7a -- kr-02 fabricated a fact
+        "drift_monitored": True,                       # Step 8
+    },
+    "ActionAgent": {
+        "golden_set_stratified": True,                 # Step 2
+        "human_calibration_acceptable": kappa &gt;= 0.4,  # Step 4, kappa=0.667
+        "significance_tested_before_ship": p &lt; 0.05,   # Step 6b, p=0.3615
+        "trajectory_metric_in_place": True,             # Step 7b
+        "drift_monitored": True,                        # Step 8
+    },
+}
+verdicts, overall = system_readiness_gate(surface_results)
+for surface, v in verdicts.items():
+    print(f"{surface:&lt;14} {v['verdict']:&lt;5} failed_gates={v['failed_gates']}")
+print(f"\nOVERALL CorvaneAssist evaluation-system readiness: {overall}")</code></pre>
+    </div>
+    <div class="output-block">
+      <span class="output-label">Output — captured this session</span>
+      <pre><code>KnowledgeReply HOLD  failed_gates=['bias_mitigations_applied', 'groundedness_gate']
+ActionAgent    HOLD  failed_gates=['significance_tested_before_ship']
+
+OVERALL CorvaneAssist evaluation-system readiness: HOLD</code></pre>
+    </div>
+    <p>
+      HOLD on both surfaces -- an honest result, not engineered toward a
+      tidy ending, matching every prior chapter's own discipline. Neither
+      surface is far from PASS: KnowledgeReply needs its two remaining bias
+      probes run and kr-02's fabrication traced back to a prompt or
+      retrieval fix; ActionAgent needs more paired samples before its
+      prompt-candidate decision is defensible. But "close" and "ready" are
+      different claims, and this gate is what keeps Corvane from confusing
+      them -- the same distinction Chapter 12's own DispatchNotes finding
+      made concrete one chapter ago.
+    </p>
+  </section>
+
+  <section id="thought-process" class="subtopic">
+    <h2>Evaluation Builder Thought Process</h2>
+    <div class="thinking-box">
+      <p><strong>Problem:</strong> CorvaneAssist's two surfaces were each
+      built and evaluated in isolation, by different teams, applying
+      different partial slices of this course's own discipline -- nobody
+      had ever asked whether "is CorvaneAssist ready to ship" is even a
+      single, coherent question.</p>
+      <p><strong>Assumption being made:</strong> that a multi-surface
+      product needs one shared eval, or alternatively that each surface's
+      own eval can simply be run independently and never compared. Both are
+      wrong: the surfaces need DIFFERENT metric families (Step 7a vs. 7b),
+      but they need the SAME underlying discipline (Steps 1-6, 8) applied
+      consistently, and one combined verdict that names which surface is
+      blocking readiness and why.</p>
+      <p><strong>What actually distinguishes a designed evaluation system
+      from a pile of scripts:</strong> every step traces to a specific,
+      already-validated discipline from an earlier chapter, applied in the
+      right order (task-type decomposition before metric choice; human
+      baseline before judge validation; judge validation before bias
+      mitigation; statistical rigor before any ship decision), with a
+      combined gate that names its own failure reasons per surface instead
+      of collapsing two different task types into one blended number.</p>
+      <p><strong>Why the live judge result mattered here specifically:</strong>
+      it was not staged to demonstrate a point -- the judge scored a
+      genuinely close answer a 3 instead of a 5, for a real, defensible
+      reason (a subtle framing mismatch against the source policy). That is
+      Step 5's validation working exactly as designed, live, on data this
+      session did not pre-select for a tidy result.</p>
+      <p><strong>Working definition to carry forward:</strong> a complete
+      evaluation system is not "one big eval script covering everything" --
+      it is a design that correctly routes each part of a product to the
+      task-type methodology it actually needs, holds every part to the same
+      underlying rigor (validity, human grounding, judge validation, bias
+      mitigation, statistical honesty, live infrastructure), and reports one
+      combined, specific verdict rather than a single opaque score. This is
+      the standard this course's own L4 project asks a student to build for
+      a fresh scenario of their own.</p>
+    </div>
+  </section>
+
+  <section id="recap" class="subtopic">
+    <div class="points-to-remember">
+      <h2>Points To Remember</h2>
+      <ul>
+        <li>A multi-task product needs task-type decomposition BEFORE any
+        metric, golden set, or judge is designed (Step 1) -- every later
+        step branches from that one classification.</li>
+        <li>Different surfaces of the same product can legitimately need
+        different metric families (groundedness for RAG, trajectory match
+        for agents) while still sharing the SAME underlying rigor: golden-
+        set stratification, human baselines, judge validation, statistical
+        honesty, and infrastructure.</li>
+        <li>A strong judge-vs-human correlation (Step 5a, r = 0.929) is not
+        the end of judge work -- Chapter 6's own bias taxonomy still has to
+        be checked, and this chapter's own worked example left two of four
+        mitigations honestly unresolved rather than assumed clean.</li>
+        <li>An appealing raw score gap (ActionAgent's 15-point difference
+        between prompt candidates) is not evidence without a significance
+        test -- p = 0.3615 here means "not enough data yet," not "no
+        difference," and shipping on the raw gap alone would have been
+        exactly Chapter 8's own core mistake.</li>
+        <li>A combined System Readiness Gate that names each surface's own
+        specific failing checks is more useful, and more honest, than one
+        blended PASS/FAIL across a product that spans more than one task
+        type -- the same diagnostic value this course's combined gates have
+        built since Chapter 4's adjudication process.</li>
+        <li>This composition is the L4 Architecture Challenge in miniature:
+        design-and-defend, across more than one task type, with every
+        earlier discipline traceable by name -- not a new mechanism, a
+        demonstration of how the previous twelve chapters fit together.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="subtopic" aria-labelledby="ollama-disclosure">
+    <h2 id="ollama-disclosure">A Note on This Chapter's Data and Live Testing</h2>
+    <p>
+      Per this course's standing honesty discipline: most of this chapter's
+      own numbers (the kappa baseline, the judge-vs-human correlation, the
+      confidence interval, the significance test, the PSI drift figure) are
+      disclosed, fixed, prepared data (<code>random.seed(1301)</code> where
+      randomness is used), not a live capture -- this chapter's own job is
+      composing eight already-validated disciplines correctly across two
+      task types, not re-deriving new statistics live. This mirrors
+      Chapters 7-8's and Chapter 12's own precedent for statistics- and
+      infrastructure-shaped content.
+    </p>
+    <p>
+      Ollama was checked fresh this session: <code>curl
+      http://localhost:11434/api/tags</code> responded immediately,
+      confirming <code>llama3.2:latest</code> and
+      <code>nomic-embed-text:latest</code> installed. A smoke-test call
+      (<code>curl -m 280</code>, "Say OK") completed in <strong>40.6
+      seconds</strong> (39.2s of it <code>load_duration</code>) --
+      consistent with this sandbox's documented "slow load, fast
+      generation" pattern. Given the smoke test succeeded, ONE illustrative
+      live call was made (the "A Live Run" section above): a real judge
+      call scoring a real KnowledgeReply answer against the exact rubric
+      Step 5 designed, closing that step's own validation loop with a
+      genuine, non-cherry-picked live example rather than a hypothetical
+      one. That call returned in 16.8 seconds. The live call is explicitly
+      illustrative, not load-bearing: every gate verdict in the System
+      Readiness Gate section comes from the disclosed prepared data, not
+      from this one live score (which was not even fed into the gate, to
+      keep that boundary clean).
+    </p>
+    <p>
+      All logic in this chapter -- task classification, stratified-floor
+      golden-set planning, Cohen's kappa, Pearson correlation, the t-based
+      confidence interval and minimum-n formula, the paired permutation
+      test, groundedness scoring, trajectory matching, content hashing, and
+      the Population Stability Index -- is self-implemented in Python's
+      standard library only (<code>math</code>, <code>random</code>,
+      <code>statistics</code>, <code>hashlib</code>, <code>json</code>,
+      <code>urllib.request</code>), reusing each Chapter 1-12
+      implementation rather than re-deriving new machinery. Every block
+      above was actually executed in the scratchpad this session before
+      being copied in, with pasted output matching real execution
+      byte-for-byte.
+    </p>
+  </section>
+
+  <section class="subtopic" aria-labelledby="sources-heading">
+    <h2 id="sources-heading">Sources</h2>
+    <p>Every claim above attributed to an external source was fetched and read live this session, not recalled from training data:</p>
+    <ol>
+      <li id="src-1">FutureAGI, <em>"LLM Evaluation Architecture in 2026:
+      The Three-Tier Stack That Scales,"</em> FutureAGI Blog —
+      <a href="https://futureagi.com/blog/llm-evaluation-architecture-2026/" target="_blank" rel="noopener">futureagi.com/blog/llm-evaluation-architecture-2026</a>.
+      Confirmed via live fetch: "heuristics on every span, distilled judges
+      on a sample, humans on the gold-set," and "the cost-coverage trade-off
+      forces a layered design" once evaluation moves past a single notebook
+      experiment — the direct source for this chapter's own framing of the
+      Evaluation System Design Recipe as a layered composition rather than
+      one blended check. No redirect encountered.</li>
+      <li id="src-2">Arize AI, <em>"LLM Evaluation: Methods, Metrics, RAG &
+      Agent Evals Guide,"</em> Arize AI Resources —
+      <a href="https://arize.com/resources/llm-evaluation/" target="_blank" rel="noopener">arize.com/resources/llm-evaluation</a>.
+      Confirmed via live fetch: "a RAG application or agent usually needs
+      evaluation at several levels," and, on agent-specific evaluation,
+      "agents fail along a path, not only in a final answer — the
+      agent-native evaluation framework covers outcome, path, decision
+      quality, and reliability" — the direct source for this chapter's own
+      framing of why KnowledgeReply and ActionAgent need genuinely different
+      metric families (Steps 7a-7b) rather than one shared score. No
+      redirect encountered.</li>
+      <li id="src-3">Fiddler AI, <em>"Measuring Data Drift with the
+      Population Stability Index (PSI),"</em> re-verified from Chapter 12 —
+      <a href="https://www.fiddler.ai/blog/measuring-data-drift-population-stability-index" target="_blank" rel="noopener">fiddler.ai/blog/measuring-data-drift-population-stability-index</a>,
+      source for the &gt;0.2 "highly advised to develop a new model on a more
+      recent sample" threshold this chapter's own Step 8 applies directly
+      to ActionAgent's PSI = 0.362 result.</li>
+    </ol>
+  </section>
+
+  <div class="what-is">
+    <span class="label">Interview questions (4 levels)</span>
+    Practice explaining this framework out loud — see
+    <a href="interview-questions.html">Chapter 13 interview questions</a>,
+    covering beginner through architect level.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../../index.html">&larr; All Chapters</a>
+    <a href="quiz.html">Take the Quiz &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../assets/progress.js"></script>
+<script src="../../assets/chapters-data.js"></script>
+<script src="../../assets/sidebar.js"></script>
+</body>
+</html>

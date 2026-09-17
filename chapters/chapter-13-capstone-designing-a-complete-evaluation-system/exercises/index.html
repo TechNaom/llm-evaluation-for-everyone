@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Capstone Exercises — LLM Evaluation for Everyone</title>
+<meta name="description" content="Hands-on exercises for the Chapter 13 capstone.">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-13">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+  <p><a href="../quiz.html">&larr; Back to the quiz</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 13 Exercises</span>
+    <span class="reading-time">~45 min, hands-on</span>
+  </div>
+  <h1>Exercises: Capstone — Designing a Complete LLM Evaluation System</h1>
+  <p>
+    These exercises use a second scenario, deliberately different from the
+    lesson's Corvane Digital Bank / CorvaneAssist hook:
+    <strong>Thistlewick Regional Utilities</strong>, a fictional regional
+    gas-and-electric utility running <strong>UtilityAssist</strong>, a
+    customer-support product with two surfaces: <strong>BillingReply</strong>
+    (a generation/RAG surface) and <strong>OutageAgent</strong> (an
+    agent/tool-use surface). Applying this course's own composed
+    Evaluation System Design Recipe to a fresh scenario is the point;
+    recalling the lesson's answers by heart won't get you through these.
+  </p>
+
+  <div class="what-is">
+    <span class="label">Exercise standard</span>
+    Eight tasks total. Three are marked production-gear — implementing
+    task-type decomposition, a RAG groundedness metric, and an agent
+    trajectory-match metric, not just concept recall.
+  </div>
+
+  <div class="what-is">
+    <span class="label">How to run these</span>
+    Download <code>starter.py</code>, fill in every <code>&#35; TODO</code>,
+    then run <code>python3 starter.py</code> to see an automated score
+    report. Compare against <code>solution.py</code>, which scores a
+    perfect total.
+  </div>
+
+  <div class="download-links">
+    <a href="starter.py">starter.py</a>
+    <a href="solution.py">solution.py (reference)</a>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">1</span> Map situations to recipe steps</h3>
+    <p>Assign the correct recipe step (of 8) to five UtilityAssist situations.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">2</span> Mechanism-to-step matching</h3>
+    <p>For five evaluation mechanisms (stratified sampling, kappa, Pearson r, permutation test, content hash), name the recipe step each belongs to.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">3</span> <span class="badge-coming-soon">Production-gear</span> Task-type decomposition</h3>
+    <p>Implement <code>classify_surface()</code> for four UtilityAssist-family surface specs, distinguishing RAG, agent/tool-use, and classification surfaces.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">4</span> <span class="badge-coming-soon">Production-gear</span> RAG groundedness metric</h3>
+    <p>Implement <code>groundedness_score()</code> for three BillingReply items, catching a fabricated claim.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">5</span> <span class="badge-coming-soon">Production-gear</span> Agent trajectory metric</h3>
+    <p>Implement <code>tool_selection_accuracy()</code> for three OutageAgent trajectories, catching a wrong-tool failure.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">6</span> Concept-to-gap full mapping</h3>
+    <p>Name the recipe step most directly addressed by three fresh evaluation-system gaps.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">7</span> <span class="badge-coming-soon">Production-gear</span> Concrete readiness-gate action</h3>
+    <p>Name a real action (a specific check plus the surface it applies to) that verifies whether UtilityAssist is ready for a combined readiness verdict.</p>
+  </div>
+
+  <div class="task-card">
+    <h3><span class="task-num">8</span> <span class="badge-coming-soon">Production-gear</span> Full-taxonomy completeness check</h3>
+    <p>Confirm all eight recipe steps were at least considered while working through Exercises 1&ndash;7.</p>
+  </div>
+
+  <div class="what-is">
+    <span class="label">Next: pair with an AI</span>
+    See <a href="ai-paired.html">ai-paired.html</a> — design a fresh
+    scenario yourself first, then critique a plausible-but-flawed
+    AI-generated evaluation-system design for the same scenario.
+  </div>
+
+  <div class="chapter-nav">
+    <a href="../quiz.html">&larr; Back to Quiz</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>

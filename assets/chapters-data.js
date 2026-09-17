@@ -142,7 +142,8 @@ window.LEFE_MODULES = [
         id: "chapter-13",
         num: 13,
         title: "Capstone: Designing a Complete LLM Evaluation System",
-        description: "A Level 4 architecture challenge composing datasets, human eval, judges, statistics, and task-type methodology into one system."
+        description: "A Level 4 architecture challenge composing datasets, human eval, judges, statistics, and task-type methodology into one system.",
+        path: "chapters/chapter-13-capstone-designing-a-complete-evaluation-system/lesson.html"
       }
     ]
   }

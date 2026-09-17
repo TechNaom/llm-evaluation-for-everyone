@@ -52,11 +52,14 @@ from drifting into duplicating a sibling course over many sessions.
 ## Current state (as of 2026-09-17)
 
 **Read `PROJECT_STATE.md` for the authoritative, up-to-date status.**
-Short version: Chapters 1-12 are built and live (Modules 1-5 complete,
-Module 6 in progress — Chapter 12 live, only Chapter 13 the capstone
-remains) — see "Last completed: Chapter 12" below for its own summary, and
-`PROJECT_STATE.md`'s "Completed" and "Session Log" sections for full
-detail. The narrative below describes the course's
+Short version: **the course is complete.** All 13 chapters are built and
+live, all 6 modules (Module 1-6) are complete, and Chapter 13, "Capstone:
+Designing a Complete LLM Evaluation System," has closed Module 6 and the
+course itself as its own L4 Architecture Challenge project — see "Current
+task: none — the course is complete" below for the full summary, and
+`PROJECT_STATE.md`'s "Course Status: Complete" section and
+`quality-audits/chapter-13-audit.md` for full detail. The narrative below
+describes the course's
 **first session** (interrupted FOUR times — a connection error, a 403
 auth error, and two separate account session/usage-limit cutoffs — none
 a content problem), which built Discovery
@@ -539,48 +542,91 @@ exercise" assessment. Registration updated (Ch. 12 live, "12 of 13
 chapters", Module 6 marked "In Progress"); `scripts/local_check.sh` clean.
 Fictional-org exclusion list now 147 orgs across Chapters 1-12.
 
-## Current task: pick up the next unit — Chapter 13, the FINAL chapter
+## Last completed: Chapter 13 (closes Module 6 and the course)
 
-See `PROJECT_STATE.md`'s "Next Recommended Task" section for full detail.
+**Chapter 13, "Capstone: Designing a Complete LLM Evaluation System," is
+built and live, closing Module 6 and the entire course.** See
+`quality-audits/chapter-13-audit.md` (including its Part 2 whole-repo
+validation pass). Hook: Corvane Digital Bank's CorvaneAssist, a two-surface
+product (KnowledgeReply, a RAG policy Q&A surface; ActionAgent, an
+agent/tool-use surface) whose two teams each applied a different partial
+slice of this course's own discipline and never evaluated the product as
+one coherent system. Composes all eight recipe steps (task-type
+decomposition, golden-set design, metric validity, human baseline, judge
+validation and bias mitigation, statistical rigor, task-type metrics,
+infrastructure) end to end against real, executed code reusing each
+Chapter 1-12 implementation directly. `lesson.html` contains 14 code-window
+blocks (28 total `<pre><code>` elements), matching Chapter 12's own
+density exactly. One illustrative (not load-bearing) live Ollama judge call
+(40.6s smoke test, 16.8s illustrative call) scored a real KnowledgeReply
+answer a genuinely surprising 3/5, catching a real subtle framing
+fabrication. Grounded in 2 new real, live-verified sources (FutureAGI's
+2026 evaluation-architecture guide; Arize AI's LLM/agent evaluation guide)
+plus a re-verified Chapter 12 citation. 8 exercises (Thistlewick Regional
+Utilities/UtilityAssist, 33/33), 8 practice scenarios, two `ai-paired.html`
+pages, 8 interview questions, a real quiz, and this chapter's own **L4
+Architecture Challenge project** (Corranmoor Health Network's CarePath, a
+written design-document artifact graded by `self_check.py`'s structural
+arithmetic plus a 6-criterion `RUBRIC.md`, mirroring `ai-engineering-for-
+everyone`'s own Chapter 13 artifact-shape precedent). Registration updated
+(Ch. 13 live, "13 of 13 chapters", Module 6 marked "Complete");
+`scripts/local_check.sh` clean across the whole repo. Final fictional-org
+exclusion list: 160 orgs across Chapters 1-13, closed for the course.
 
-**Build Chapter 13, "Capstone: Designing a Complete LLM Evaluation
-System."** This is the course's FINAL chapter — once it ships, all 13 of
-13 chapters and all 6 of 6 modules are complete and this course is fully
-built. It is the L4 Architecture Challenge project tier (design and defend
-a complete evaluation system for a realistic multi-task LLM product,
-business/system problem only, no scaffold) and should compose every
-discipline this course has built by name: metric validity, golden-set
-construction, human evaluation and agreement, LLM-judge design and bias
-mitigation, statistical rigor, task-type-specific methodology, and
-evaluation infrastructure. A capstone chapter is legitimately allowed to
-be primarily design-and-defend with no new runnable mechanism, per
-`ai-engineering-for-everyone`'s own capstone precedent — don't force an
-artificial new algorithm in just to hit a code-density bar that may not
-apply the same way here, but lean into real executable self-check code
-wherever the capstone's own shape supports it.
+## Current task: none — the course is complete
 
-Do NOT reuse any of the **147 excluded fictional orgs**
-(`quality-audits/chapter-12-audit.md`); grep every sibling
-`*-for-everyone` repo AND this repo's own Chapters 1-12 before finalizing
-any new org name. Run `scripts/local_check.sh` clean before committing.
-Use a Sonnet background agent (not Opus) per the user's standing quota
-guidance. Check Ollama fresh and make an independent judgment call for
-this chapter's own actual content shape — it may well be legitimate to
-need no live call at all, for a different reason than Chapters 7-8's and
-Chapter 12's own reasoning (a pure design exercise may have no new runnable
-mechanism to test live against).
+**All 13 chapters and all 6 modules are built, registered, and passing
+every local check.** Chapter 13, "Capstone: Designing a Complete LLM
+Evaluation System," was the final chapter — it closed Module 6 (Evaluation
+Infrastructure and Capstone) and, with it, the entire course. It is the
+course's own L4 Architecture Challenge project tier: a business problem
+only, no scaffold, asking a student to design and defend a complete
+evaluation system for Corranmoor Health Network's two-surface CarePath
+product (a RAG component and an agent/tool-use component), composing every
+discipline this course built by name — metric validity (Ch. 1-2),
+golden-set construction (Ch. 3), human evaluation and agreement (Ch. 4),
+LLM-judge design and bias mitigation (Ch. 5-6), statistical rigor (Ch.
+7-8), task-type-specific methodology (Ch. 9-11), and evaluation
+infrastructure (Ch. 12) into one Evaluation System Design Recipe. The
+lesson's own worked example (Corvane Digital Bank/CorvaneAssist) ran the
+full 8-step recipe end to end against a real two-surface product, including
+one illustrative live Ollama judge call, and closed with an honest System
+Readiness Gate verdict of HOLD on both surfaces — a real result, not
+engineered toward a tidy ending, the same discipline every chapter since
+Chapter 1 has modeled. See `quality-audits/chapter-13-audit.md` for the
+full build record, including its "L4 artifact-shape decision" section (a
+written, defended design document graded against a rubric with one
+genuinely mechanical structural check for the checks-to-verdict
+arithmetic, mirroring `ai-engineering-for-everyone`'s own Chapter 13
+precedent) and its Part 2 whole-repo course-completion validation pass.
 
-**Critical: once Chapter 13 exists, run a genuine whole-repo "course
-complete" validation pass** — not just Chapter 13's own local checks. Every
-registration-staleness location (`assets/chapters-data.js`, `index.html`
-hero stats, `docs/curriculum/index.html`'s chapter card AND Module 6
-feature card) checked for EVERY chapter 1-13 together; `index.html` reading
-"13 of 13 chapters live" / "6 of 6 modules complete"; this file's own
-completion record and `PROJECT_STATE.md`'s "Next Recommended Task" section
-replaced with a "Course Status: Complete" section, mirroring
-`ai-engineering-for-everyone`'s own completed-course pattern. See
-`PROJECT_STATE.md`'s "What 'course complete' should mean once Chapter 13
-ships" section for the full checklist.
+Every registration surface was independently re-verified for all 13
+chapters together in the same session Chapter 13 shipped:
+`assets/chapters-data.js` has a `path` for all 13 chapters;
+`index.html`'s hero stats read "13 of 13 chapters live" / "6 of 6 modules
+complete"; `docs/curriculum/index.html` has all 13 chapter cards reading
+"Live" and all 6 module feature cards reading "Complete" (Modules 1-5 were
+already complete from prior sessions, re-confirmed directly rather than
+assumed; Module 6 was updated from "In Progress" to "Complete" this
+session). `scripts/local_check.sh` passes clean across the entire repo.
+All 4 project tiers (L1-L4) are genuinely present and match
+`docs/curriculum/CURRICULUM_MAP.md`'s own promises — see
+`PROJECT_STATE.md`'s "Course Status: Complete" section for the full
+tier-by-tier confirmation.
+
+## Next task after that: there isn't one
+
+Chapter 13 was the last chapter of the entire course. The whole-repo,
+site-wide "course complete" validation pass ran in the same session
+Chapter 13 shipped — every registration-staleness location checked for all
+13 chapters together, `scripts/local_check.sh` passing clean across the
+entire repo, and a final, honest confirmation that all 6 modules and all 4
+project tiers (L1-L4) genuinely match what `docs/curriculum/
+CURRICULUM_MAP.md` promises. See `quality-audits/chapter-13-audit.md`'s
+"Part 2" section for the full results. **This course does not grow beyond
+its scoped 13 chapters and 6 modules.** The only legitimate remaining work
+is human review before any GitHub push (this repo has never been pushed
+or given a remote, per every session's explicit instruction).
 
 ## Important architectural decisions (see PROJECT_STATE.md for full detail)
 

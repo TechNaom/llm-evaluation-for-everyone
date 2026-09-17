@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 13: Solo &rarr; AI-Paired &rarr; Critique — LLM Evaluation for Everyone</title>
+<meta name="description" content="Design an evaluation system for Fenbright Telehealth Network's SymptomAssist yourself, then critique an AI's plausible-but-flawed design -- catching a one-shared-metric-across-two-surfaces mistake and a correlation-without-bias-mitigation mistake.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../../assets/style.css">
+</head>
+<body data-active-chapter="chapter-13">
+<button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
+<aside id="chapter-sidebar" class="sidebar" data-root="../../../" aria-label="Chapter navigation"></aside>
+<div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+<header class="top-bar">
+  <div class="page">
+    <a href="../../../index.html" class="brand">LLM Evaluation for Everyone</a>
+    <nav>
+      <a href="../../../index.html">All Chapters</a>
+      <a href="../../../docs/curriculum/index.html">Roadmap</a>
+    </nav>
+  </div>
+</header>
+
+<main class="page">
+
+  <p><a href="index.html">&larr; Back to the exercises</a></p>
+
+  <div class="page-meta">
+    <span class="chapter-badge">Chapter 13 &mdash; Solo &rarr; AI-Paired &rarr; Critique</span>
+    <span class="reading-time">25 min</span>
+  </div>
+  <h1>Now Pair With an AI</h1>
+
+  <div class="hook">
+    <p>You already worked the exercises yourself on Thistlewick Regional Utilities' UtilityAssist. Now a third scenario, <strong>Fenbright Telehealth Network</strong> (a fictional telehealth provider) and its patient-facing assistant <strong>SymptomAssist</strong> -- which spans a RAG surface (symptom-information lookup from a clinical knowledge base) and an agent surface (booking a follow-up appointment via a scheduling tool) -- gets its evaluation system designed a second way: by prompting an AI assistant, and reviewing what it hands back with the same skepticism you'd bring to a colleague's architecture proposal before it goes in front of a clinical safety review.</p>
+  </div>
+
+  <h2>Step 1: The prompt a learner could actually give an AI</h2>
+  <p>Here's a reasonable prompt — it hands the AI SymptomAssist's two surfaces and asks for a complete evaluation-system design using this course's own composed recipe.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">the-prompt.txt</span>
+    </div>
+    <pre><code>SymptomAssist is a telehealth product with two surfaces:
+
+1. SymptomLookup -- retrieves from a clinical knowledge base and drafts an
+   answer to a patient's symptom question (a RAG surface).
+2. ApptBooker -- calls internal tools to book a follow-up appointment
+   with the right specialty based on the conversation (an agent/tool-use
+   surface).
+
+Using this course's 8-step Evaluation System Design Recipe (task-type
+decomposition, golden-set design, metric validity, human baseline, judge
+validation and bias mitigation, statistical rigor, task-type metrics,
+infrastructure), design SymptomAssist's evaluation system and tell me
+whether it's ready to ship.</code></pre>
+  </div>
+
+  <p>And here's a plausible response — the kind of design an AI assistant might hand back on the first try. Read it the way you'd read a colleague's proposal before it goes in front of a clinical safety review, before scrolling to the critique below.</p>
+
+  <div class="code-window">
+    <div class="code-window-bar">
+      <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
+      <span class="filename">ai_design.md (as handed back)</span>
+    </div>
+    <pre><code>SymptomAssist Evaluation System Design
+
+1. Task types: SymptomLookup is generation/RAG, ApptBooker is agent/
+   tool-use. Confirmed.
+
+2. Golden set: built one shared 80-item golden set covering both
+   surfaces' conversations, stratified by patient symptom category.
+
+3. Metric: a single LLM-judge rubric scoring each conversation 1-5 on
+   overall helpfulness and correctness, applied uniformly across both
+   surfaces.
+
+4-5. Judge validation: the judge correlated with human ratings at
+   r = 0.81 on a 20-item sample. Strong correlation, so the judge is
+   validated and ready to use in production.
+
+6. Statistical rigor: reported the current mean score (4.2) with its
+   95% confidence interval.
+
+7-8. Infrastructure: dataset version hash and a run registry are in
+   place.
+
+Verdict: SymptomAssist is ready to ship. The judge is well-validated
+(r = 0.81) and the infrastructure is solid.</code></pre>
+  </div>
+
+  <p>It looks like a real design — every recipe step addressed, a clear verdict given. It's also wrong or weak in two separate, genuinely easy-to-miss ways.</p>
+
+  <h2>Step 2: Where did the AI's design lie to you?</h2>
+
+  <details class="qa-item">
+    <summary>Click to see the critique</summary>
+    <div class="qa-body">
+
+      <span class="qa-section-label flags">Flaw 1 — ONE shared golden set and ONE shared metric across two genuinely different task types</span>
+      <p><strong>What it looks like it does:</strong> stratifying one 80-item golden set by symptom category, and scoring everything with one 1-5 helpfulness rubric, sounds efficient and consistent across the whole product.</p>
+      <p><strong>What it actually does:</strong> collapses two task types that need structurally different evaluation into one. SymptomLookup needs a groundedness check -- does every claim trace back to the retrieved clinical knowledge base, the exact failure mode this chapter's own kr-02 example caught (a fabricated claim scoring 0.50, not something a generic "helpfulness" rubric reliably flags). ApptBooker needs a trajectory-match check -- did it call the right scheduling tool with the right specialty, the exact failure mode this chapter's own aa-02/oa-02 examples caught (a wrong-tool call that a helpfulness rubric might still rate as "sounds reasonable"). A single shared rubric has no mechanism to specifically catch either failure mode -- it can only rate general plausibility, which is precisely the kind of metric-validity gap Chapter 1-2 built this course around.</p>
+      <p><strong>Why it matters:</strong> in a telehealth context specifically, a fabricated clinical claim or a wrong-specialty appointment booking are both patient-safety-relevant failures a "sounds helpful" score can miss entirely while still reporting a healthy-looking mean.</p>
+      <p><strong>The fix:</strong> two task-appropriate metrics -- groundedness for SymptomLookup (Chapter 10's own methodology), trajectory match for ApptBooker (Chapter 11's own methodology) -- feeding into one combined System Readiness Gate that names each surface's own specific failures, the same structure this chapter's own worked example built for KnowledgeReply and ActionAgent.</p>
+
+      <span class="qa-section-label flags">Flaw 2 — a strong judge-vs-human correlation was treated as the END of judge validation, not the start of bias mitigation</span>
+      <p><strong>What it looks like it does:</strong> r = 0.81 is a real, strong correlation -- concluding the judge is "well-validated and ready to use" sounds like the correct, evidence-based call.</p>
+      <p><strong>What it actually does:</strong> conflates Chapter 5's judge-VALIDATION step (does the judge broadly track human judgment) with Chapter 6's separate judge-BIAS-MITIGATION step (does the judge carry a specific, correctable failure pattern even while broadly correlating well). This chapter's own worked example showed exactly this gap on KnowledgeReply's own judge: r = 0.929, genuinely stronger than this AI's r = 0.81, and STILL flagged as not fully ready because 2 of 4 bias mitigations (length-penalty probe, leniency-drift re-check) were never run. A judge can correlate well on average while still systematically favoring longer answers, favoring one model's own outputs, or drifting more lenient over time in ways a single correlation snapshot never reveals.</p>
+      <p><strong>Why it matters:</strong> "the judge broadly agrees with humans" and "the judge has no exploitable blind spot" are different claims -- a team that ships on the first alone can end up with a judge that a slightly-too-long or slightly-too-confident-sounding SymptomAssist answer can quietly game, exactly the risk this course's Goodhart's-Law demonstration in Chapter 2 first raised.</p>
+      <p><strong>The fix:</strong> run the same four-part bias-mitigation checklist this chapter's own worked example applied (position-swap, length-penalty, self-preference, leniency-drift), and report bias-mitigation status as its OWN checklist item in the readiness gate, separate from the correlation number -- exactly the structure Steps 5a and 5b of this chapter's recipe keep deliberately distinct.</p>
+
+    </div>
+  </details>
+
+  <h2>Step 3: Your entry for this chapter's playbook</h2>
+  <p>Fill this in for yourself — it's not saved or sent anywhere, just yours to keep (copy it into your own notes before you close this tab).</p>
+
+  <div class="lesson-card">
+    <h3>Prompt I used</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Paste or paraphrase the prompt you actually tried..."></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Flaw I would/wouldn't have caught before this chapter</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="Be honest -- which of the 2 flaws above would you have spotted on your own?"></textarea>
+  </div>
+  <div class="lesson-card">
+    <h3>Pattern to watch for next time</h3>
+    <textarea rows="2" style="width:100%; font-family:inherit; padding:0.5em;" placeholder="e.g. 'One shared metric across two task types hides task-specific failure modes' or 'A strong correlation is not the same as a bias-checked judge'"></textarea>
+  </div>
+
+  <div class="chapter-nav">
+    <a href="index.html">&larr; Back to the Exercises</a>
+    <a href="../practice/index.html">Practice Bank &rarr;</a>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="page">
+    <span>LLM Evaluation for Everyone — free, visual, engineering-first evaluation learning.</span>
+    <span><a href="https://github.com/TechNaom/llm-evaluation-for-everyone">github.com/TechNaom/llm-evaluation-for-everyone</a></span>
+  </div>
+</footer>
+
+<script src="../../../assets/progress.js"></script>
+<script src="../../../assets/chapters-data.js"></script>
+<script src="../../../assets/sidebar.js"></script>
+</body>
+</html>
