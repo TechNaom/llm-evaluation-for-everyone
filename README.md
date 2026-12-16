@@ -10,8 +10,8 @@ generation/RAG, multi-turn, agents/tool-use), and evaluation
 infrastructure — closing with a capstone that designs a complete
 evaluation system.
 
-🔗 **Repo:** <https://github.com/TechNaom/llm-evaluation-for-everyone>
-🔗 **Live UI:** <https://technaom.github.io/llm-evaluation-for-everyone/>
+<img src="https://raw.githubusercontent.com/TechNaom/TechNaom/main/assets/icons/link.svg" width="16" height="16" align="center" alt=""> **Repo:** <https://github.com/TechNaom/llm-evaluation-for-everyone>
+<img src="https://raw.githubusercontent.com/TechNaom/TechNaom/main/assets/icons/link.svg" width="16" height="16" align="center" alt=""> **Live UI:** <https://technaom.github.io/llm-evaluation-for-everyone/>
 *(GitHub Pages not yet enabled)*
 
 This course follows the same philosophy as the rest of the TechNaom
