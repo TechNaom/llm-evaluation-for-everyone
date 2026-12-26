@@ -17,7 +17,6 @@ evaluation system.
 
 <img src="https://raw.githubusercontent.com/TechNaom/TechNaom/main/assets/icons/link.svg" width="16" height="16" align="center" alt=""> **Repo:** <https://github.com/TechNaom/llm-evaluation-for-everyone>
 <img src="https://raw.githubusercontent.com/TechNaom/TechNaom/main/assets/icons/link.svg" width="16" height="16" align="center" alt=""> **Live UI:** <https://technaom.github.io/llm-evaluation-for-everyone/>
-*(GitHub Pages not yet enabled)*
 
 This course follows the same philosophy as the rest of the TechNaom
 "for Everyone" ecosystem:
@@ -128,13 +127,9 @@ llm-evaluation-for-everyone/
 
 ## Current status
 
-**Chapter 1 of 13 is live** — "Why Evaluation Is Its Own Discipline,"
-the reference chapter the rest of the course's structure and depth will
-be built to match. Module 1 (The Evaluation Mental Model) is started;
-Modules 2-6 and Chapters 2-13 are scaffolded (`.gitkeep`'d directories)
-and planned per the curriculum map, not yet built. See
-`PROJECT_STATE.md` for the full, current status and the next
-recommended session's task.
+**All 13 chapters are live — the course is complete.** All 6 modules are
+built in full, closing with Chapter 13's capstone. See
+`PROJECT_STATE.md` for the full build history.
 
 ## Projects
 
