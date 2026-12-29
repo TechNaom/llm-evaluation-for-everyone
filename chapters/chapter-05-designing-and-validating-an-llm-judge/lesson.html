@@ -5,10 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Designing and Validating an LLM Judge — LLM Evaluation for Everyone</title>
 <meta name="description" content="A working LLM judge is not the same thing as a validated one. This chapter translates a human rubric into a rubric-grounded judge prompt, runs it live against real human gold labels from Chapter 4's own discipline, computes a real correlation and kappa, checks the judge's own self-consistency across repeated calls, and previews (not yet mitigates) an early verbosity-bias signal -- opening Module 3.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/soft.css">
 </head>
 <body data-active-chapter="chapter-05">
 <button id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle chapter list" aria-expanded="false">Chapters</button>
@@ -1018,6 +1016,8 @@ run_judge_gate("NEW process (rubric-grounded + validated + consistency-checked)"
   </div>
 </footer>
 
+<script src="../../assets/iso.js"></script>
+<script src="../../assets/flow.js"></script>
 <script src="../../assets/progress.js"></script>
 <script src="../../assets/chapters-data.js"></script>
 <script src="../../assets/sidebar.js"></script>
