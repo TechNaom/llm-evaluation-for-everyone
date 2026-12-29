@@ -1,0 +1,117 @@
+{
+ "page": "chapters/chapter-07-sample-size-variance-and-confidence-intervals/lesson.html",
+ "after": {
+  "variance-se": [
+   {
+    "pick": {
+     "q": "You throw a coin 4 times: 3 times heads. Is the coin false?",
+     "options": [
+      "Yes",
+      "You cannot say yet"
+     ],
+     "right": 1,
+     "yes": "Yes. With few throws luck plays too big a part.",
+     "no": "Try it yourself, with a good coin!"
+    }
+   }
+  ],
+  "reveal": [
+   {
+    "flow": {
+     "title": "From a guess to a sure number",
+     "stops": [
+      {
+       "art": "page",
+       "name": "25 tests",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "88 of 100",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "cloud",
+       "name": "From 70 to 96",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "box",
+       "name": "400 tests",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "From 76 to 84",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "25 tests",
+       "say": "You test 25 answers."
+      },
+      {
+       "at": 1,
+       "card": "88 of 100",
+       "say": "22 are good. That is 88 of 100. Great!"
+      },
+      {
+       "at": 2,
+       "card": "70 to 96",
+       "say": "But with so few, the truth can be anywhere between 70 and 96."
+      },
+      {
+       "at": 3,
+       "card": "400 tests",
+       "say": "So test 400."
+      },
+      {
+       "at": 4,
+       "card": "76 to 84",
+       "say": "Now we know much more exactly: about 80. Not so great as it looked."
+      }
+     ]
+    }
+   }
+  ],
+  "sample-size": [
+   {
+    "pick": {
+     "q": "You want to see a very small difference. Do you need more tests or fewer?",
+     "options": [
+      "More",
+      "Fewer"
+     ],
+     "right": 0,
+     "yes": "Yes. For a small thing you need a stronger glass.",
+     "no": "Can you see an ant from far away?"
+    }
+   }
+  ]
+ }
+}

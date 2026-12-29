@@ -1,0 +1,145 @@
+{
+ "page": "chapters/chapter-06-judge-bias-and-failure-modes/lesson.html",
+ "after": {
+  "position-mitigate": [
+   {
+    "flow": {
+     "title": "The trick with turning around",
+     "stops": [
+      {
+       "art": "page",
+       "name": "Text A, text B",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "A comes first",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "B comes first",
+       "col": 1,
+       "lane": 1
+      },
+      {
+       "art": "question",
+       "name": "The same winner?",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "trophy",
+       "name": "A real winner",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "A draw",
+       "col": 3,
+       "lane": 1
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       3,
+       5
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Which is better?",
+       "say": "Two texts. Which one is better?"
+      },
+      {
+       "at": 1,
+       "card": "A wins",
+       "say": "The judge sees A first, and says A."
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "Now turn it around: B comes first. And it says B!",
+       "lit": [
+        0,
+        2
+       ]
+      },
+      {
+       "at": 3,
+       "card": "A, then B",
+       "say": "So it always takes the first one. That has nothing to do with the text."
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "If the same one wins both times, it is a real winner.",
+       "lit": [
+        3,
+        4
+       ]
+      },
+      {
+       "at": 5,
+       "card": "A draw",
+       "say": "If not, we count it as a draw."
+      }
+     ],
+     "tall": true
+    }
+   }
+  ],
+  "verbosity": [
+   {
+    "pick": {
+     "q": "Two answers are right. One is three times as long. Which one gets more points from many judges?",
+     "options": [
+      "The long one",
+      "The short one"
+     ],
+     "right": 0,
+     "yes": "Yes, often. That is not fair, so test for it.",
+     "no": "It would be nice. But long looks clever."
+    }
+   }
+  ],
+  "leniency": [
+   {
+    "pick": {
+     "q": "After ten bad pancakes comes a normal one. How does it taste?",
+     "options": [
+      "Very good!",
+      "Normal"
+     ],
+     "right": 0,
+     "yes": "Yes. A judge can be fooled like this too. Let it look at each one alone.",
+     "no": "Really? After ten bad ones?"
+    }
+   }
+  ]
+ }
+}

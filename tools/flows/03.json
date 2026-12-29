@@ -1,0 +1,117 @@
+{
+ "page": "chapters/chapter-03-designing-golden-sets-and-eval-datasets/lesson.html",
+ "after": {
+  "step1": [
+   {
+    "pick": {
+     "q": "9 of 10 letters are easy, one is difficult. Your test has only easy ones. What do you not see?",
+     "options": [
+      "Trouble with the difficult ones",
+      "Nothing"
+     ],
+     "right": 0,
+     "yes": "Yes. So first write down: what kinds are there?",
+     "no": "And the tenth letter?"
+    }
+   }
+  ],
+  "recipe": [
+   {
+    "flow": {
+     "title": "How to build a good set of tests",
+     "stops": [
+      {
+       "art": "mail",
+       "name": "Real letters",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "box",
+       "name": "Sort them",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "Some of each kind",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "The strange ones",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "Give it a number",
+       "col": 4,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "1,000 letters",
+       "say": "Begin with real letters, not with made-up ones."
+      },
+      {
+       "at": 1,
+       "card": "5 kinds",
+       "say": "Sort them. There are five kinds."
+      },
+      {
+       "at": 2,
+       "card": "At least 8 of each",
+       "say": "Take some of every kind, also when it is rare."
+      },
+      {
+       "at": 3,
+       "card": "+ the strange ones",
+       "say": "Then the strange ones: empty, very long, two wishes at once."
+      },
+      {
+       "at": 4,
+       "card": "Version 1",
+       "say": "And give the set a number, so that you know later which one it was."
+      }
+     ]
+    }
+   }
+  ],
+  "step5": [
+   {
+    "pick": {
+     "q": "A pupil saw the exam yesterday. What does the good mark tell you?",
+     "options": [
+      "The pupil is good",
+      "Not much"
+     ],
+     "right": 1,
+     "yes": "Yes. The same is true if the AI saw your tests while it learned.",
+     "no": "Did they learn it, or only remember it?"
+    }
+   }
+  ]
+ }
+}

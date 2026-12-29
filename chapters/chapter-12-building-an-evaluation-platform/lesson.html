@@ -164,6 +164,9 @@ ClaimReplyDraft  owned=True  missing=[]</code></pre>
 
   <section id="dataset-versioning" class="subtopic">
     <h2>Versioning the Eval Dataset Itself</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Somebody corrects \"just one word\" in the tests. The points go up. Is the AI better?", "options": ["Yes", "Perhaps only the test is different"], "right": 1, "yes": "Yes. So every change gets a new number.", "no": "What did they change, the AI or the test?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Chapter 3 taught how to construct a golden set. It did not address what
       happens after construction: a teammate "just fixing a typo" in one
@@ -614,6 +617,9 @@ First run flagged as a statistically significant regression: 2026-06-05</code></
 
   <section id="combined-gate" class="subtopic">
     <h2>A Combined CI-Style Evaluation-Platform Gate</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "The gate that works every day", "stops": [{"art": "box", "name": "The tests, no. 4", "col": 0, "lane": 0}, {"art": "robot", "name": "Run them", "col": 1, "lane": 0}, {"art": "book", "name": "Write it down", "col": 2, "lane": 0}, {"art": "question", "name": "Worse than before?", "col": 3, "lane": 0}, {"art": "yes", "name": "Go on", "col": 4, "lane": 0}, {"art": "person", "name": "Call Meena", "col": 3, "lane": 1}], "links": [[0, 1], [1, 2], [2, 3], [3, 4], [3, 5]], "steps": [{"at": 0, "card": "Tests no. 4", "say": "Every morning the same tests, with their number."}, {"at": 1, "card": "Tests no. 4", "say": "The AI answers them."}, {"at": 2, "card": "Today: 81", "say": "The points go into a book. Nobody rubs anything out."}, {"at": 3, "card": "Yesterday 88, today 81", "say": "Worse than before, and more than luck?"}, {"at": null, "card": "", "say": "If not, everything goes on.", "lit": [3, 4]}, {"at": 5, "card": "88 > 81", "say": "Yes! So Meena gets a message. The tests belong to her."}], "tall": true}</script></figure>
+<!-- /moving pictures -->
     <p>
       Bundling dataset-version stability, drift, regression, and ownership
       into one verdict per product -- the same "gate blocks the pipeline"
@@ -733,6 +739,9 @@ ClaimReplyDraft 10    2026-06-10  0.7836  flat</code></pre>
 
   <section id="ownership-governance" class="subtopic">
     <h2>Governance: Who Owns an Eval Suite as It Ages</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "A smoke alarm rings, and nobody feels that it is their job. What use is it?", "options": ["None", "At least it rings"], "right": 0, "yes": "Yes. Every test needs a name beside it.", "no": "And who puts out the fire?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Every check so far is technical. The organizational question is just
       as real: an eval suite with no named owner is a suite nobody will
@@ -1134,6 +1143,18 @@ print(f"\n{summary}")</code></pre>
     <a href="interview-questions.html">Chapter 12 interview questions</a>,
     covering beginner through architect level.
   </div>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/">The ML Test Score</a> <span>Breck and others, Google, 2017</span><br>A list of checks for systems in daily use.</li>
+    <li><a href="https://research.google/pubs/hidden-technical-debt-in-machine-learning-systems/">Hidden Technical Debt in Machine Learning Systems</a> <span>Sculley and others, 2015</span><br>Why old systems become expensive.</li>
+    <li><a href="https://sre.google/sre-book/monitoring-distributed-systems/">Monitoring Distributed Systems</a> <span>Google, SRE Book</span><br>Good alarms and bad alarms.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Chapters</a>

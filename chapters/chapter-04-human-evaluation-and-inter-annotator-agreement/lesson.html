@@ -188,6 +188,9 @@ GATE: FAIL -- 4/4 process steps missing: ['written_rubric_doc', 'second_rater_as
 
   <section id="recipe" class="subtopic">
     <h2>The Human Evaluation Recipe</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Two people, one judgement", "stops": [{"art": "page", "name": "The rules", "col": 0, "lane": 0}, {"art": "person", "name": "Practise together", "col": 1, "lane": 0}, {"art": "person", "name": "Each one alone", "col": 2, "lane": 0}, {"art": "chip", "name": "How often the same?", "col": 3, "lane": 0}, {"art": "bulb", "name": "Talk about it", "col": 2, "lane": 1}], "links": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 0]], "steps": [{"at": 0, "card": "What is a 3?", "say": "First the rules, with examples."}, {"at": 1, "card": "3 texts", "say": "They practise three texts together."}, {"at": 2, "card": "20 texts", "say": "Then each one alone. No looking at the other!"}, {"at": 3, "card": "14 of 20 the same", "say": "How often did they say the same? 14 times."}, {"at": 4, "card": "6 texts", "say": "They talk about the other six. Why was it different?"}, {"at": 0, "card": "Better rules", "say": "And that makes the rules better."}], "tall": true}</script></figure>
+<!-- /moving pictures -->
     <p>
       Five steps, done in order, before trusting any set of human ratings
       as ground truth for anything -- a golden set's regression detection,
@@ -224,6 +227,9 @@ GATE: FAIL -- 4/4 process steps missing: ['written_rubric_doc', 'second_rater_as
 
   <section id="step1" class="subtopic">
     <h2>Step H1: Write a Concrete, Example-Anchored Rubric</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "\"Give points from 1 to 5.\" Two people give 2 and 4 for the same text. What was missing?", "options": ["Clear rules with examples", "A better text"], "right": 0, "yes": "Yes. Show what a 2 looks like, and a 4.", "no": "It was the same text for both!"}</script></div>
+<!-- /moving pictures -->
     <p>
       Dana's only guidance was a one-line Slack message. A real rubric
       needs criteria specific enough that two different people would mark
@@ -361,6 +367,9 @@ POST-discussion (calibrated)
 
   <section id="step3" class="subtopic">
     <h2>Step H3: Measure Agreement With Kappa, Not Raw Percent</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Two people throw a coin. They get the same quite often. Do they agree?", "options": ["Yes", "No, that is luck"], "right": 1, "yes": "Yes. So we take away what luck alone would give.", "no": "Did they think about it at all?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Chapter 1's <code>cohens_kappa()</code> only handled a binary
       verdict. PlainNotice's real rubric scores 1-5, so this step
@@ -939,6 +948,17 @@ run_human_eval_gate("NEW process (rubric + calibration + dual-rater kappa + adju
     <a href="interview-questions.html">Chapter 4 interview questions</a>,
     covering beginner through architect level.
   </div>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://scikit-learn.org/stable/modules/generated/sklearn.metrics.cohen_kappa_score.html">Cohen&#x27;s kappa</a> <span>scikit-learn</span><br>The formula, and how to use it.</li>
+    <li><a href="https://arxiv.org/abs/2306.05685">Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena</a> <span>Zheng and others, 2023</span><br>People as the measure for a judge.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Chapters</a>

@@ -1,0 +1,137 @@
+{
+ "page": "chapters/chapter-12-building-an-evaluation-platform/lesson.html",
+ "after": {
+  "dataset-versioning": [
+   {
+    "pick": {
+     "q": "Somebody corrects \"just one word\" in the tests. The points go up. Is the AI better?",
+     "options": [
+      "Yes",
+      "Perhaps only the test is different"
+     ],
+     "right": 1,
+     "yes": "Yes. So every change gets a new number.",
+     "no": "What did they change, the AI or the test?"
+    }
+   }
+  ],
+  "combined-gate": [
+   {
+    "flow": {
+     "title": "The gate that works every day",
+     "stops": [
+      {
+       "art": "box",
+       "name": "The tests, no. 4",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "Run them",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "book",
+       "name": "Write it down",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "question",
+       "name": "Worse than before?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "Go on",
+       "col": 4,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Call Meena",
+       "col": 3,
+       "lane": 1
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       3,
+       5
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Tests no. 4",
+       "say": "Every morning the same tests, with their number."
+      },
+      {
+       "at": 1,
+       "card": "Tests no. 4",
+       "say": "The AI answers them."
+      },
+      {
+       "at": 2,
+       "card": "Today: 81",
+       "say": "The points go into a book. Nobody rubs anything out."
+      },
+      {
+       "at": 3,
+       "card": "Yesterday 88, today 81",
+       "say": "Worse than before, and more than luck?"
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "If not, everything goes on.",
+       "lit": [
+        3,
+        4
+       ]
+      },
+      {
+       "at": 5,
+       "card": "88 > 81",
+       "say": "Yes! So Meena gets a message. The tests belong to her."
+      }
+     ],
+     "tall": true
+    }
+   }
+  ],
+  "ownership-governance": [
+   {
+    "pick": {
+     "q": "A smoke alarm rings, and nobody feels that it is their job. What use is it?",
+     "options": [
+      "None",
+      "At least it rings"
+     ],
+     "right": 0,
+     "yes": "Yes. Every test needs a name beside it.",
+     "no": "And who puts out the fire?"
+    }
+   }
+  ]
+ }
+}

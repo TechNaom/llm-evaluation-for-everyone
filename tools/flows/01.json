@@ -1,0 +1,145 @@
+{
+ "page": "chapters/chapter-01-why-evaluation-is-its-own-discipline/lesson.html",
+ "after": {
+  "mental-model": [
+   {
+    "pick": {
+     "q": "A scale shows 5 kilos too much every single day. Always the same. Is it a good scale?",
+     "options": [
+      "Yes, always the same",
+      "No, always wrong"
+     ],
+     "right": 1,
+     "yes": "Yes. A test must be steady and also right.",
+     "no": "Steady, yes. But do you weigh that much?"
+    }
+   }
+  ],
+  "agreement": [
+   {
+    "flow": {
+     "title": "Is your measure any good?",
+     "stops": [
+      {
+       "art": "page",
+       "name": "9 answers",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "People judge",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "The measure judges",
+       "col": 1,
+       "lane": 1
+      },
+      {
+       "art": "question",
+       "name": "The same?",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "You may use it",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Find another one",
+       "col": 3,
+       "lane": 1
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       0,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       3,
+       5
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "9 answers",
+       "say": "Take nine answers."
+      },
+      {
+       "at": 1,
+       "card": "6 good, 3 bad",
+       "say": "People look at them first. They say: six good, three bad."
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "The measure looks at the same nine, without knowing that.",
+       "lit": [
+        0,
+        2
+       ]
+      },
+      {
+       "at": 3,
+       "card": "Side by side",
+       "say": "Now put both next to each other. Do they say the same?"
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "Often not? Then look for another measure.",
+       "lit": [
+        3,
+        5
+       ]
+      },
+      {
+       "at": 4,
+       "card": "8 of 9 the same",
+       "say": "Nearly always the same? Then you may use it."
+      }
+     ],
+     "tall": true
+    }
+   }
+  ],
+  "checklist": [
+   {
+    "pick": {
+     "q": "A test counts how long an answer is. Does it tell you if the answer is right?",
+     "options": [
+      "Yes",
+      "No, only how long it is"
+     ],
+     "right": 1,
+     "yes": "Yes. Always ask: what does this number really measure?",
+     "no": "Can a long answer be wrong?"
+    }
+   }
+  ]
+ }
+}

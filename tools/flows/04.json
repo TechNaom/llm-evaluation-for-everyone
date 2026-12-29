@@ -1,0 +1,127 @@
+{
+ "page": "chapters/chapter-04-human-evaluation-and-inter-annotator-agreement/lesson.html",
+ "after": {
+  "step1": [
+   {
+    "pick": {
+     "q": "\"Give points from 1 to 5.\" Two people give 2 and 4 for the same text. What was missing?",
+     "options": [
+      "Clear rules with examples",
+      "A better text"
+     ],
+     "right": 0,
+     "yes": "Yes. Show what a 2 looks like, and a 4.",
+     "no": "It was the same text for both!"
+    }
+   }
+  ],
+  "recipe": [
+   {
+    "flow": {
+     "title": "Two people, one judgement",
+     "stops": [
+      {
+       "art": "page",
+       "name": "The rules",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Practise together",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Each one alone",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "How often the same?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "bulb",
+       "name": "Talk about it",
+       "col": 2,
+       "lane": 1
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       4,
+       0
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "What is a 3?",
+       "say": "First the rules, with examples."
+      },
+      {
+       "at": 1,
+       "card": "3 texts",
+       "say": "They practise three texts together."
+      },
+      {
+       "at": 2,
+       "card": "20 texts",
+       "say": "Then each one alone. No looking at the other!"
+      },
+      {
+       "at": 3,
+       "card": "14 of 20 the same",
+       "say": "How often did they say the same? 14 times."
+      },
+      {
+       "at": 4,
+       "card": "6 texts",
+       "say": "They talk about the other six. Why was it different?"
+      },
+      {
+       "at": 0,
+       "card": "Better rules",
+       "say": "And that makes the rules better."
+      }
+     ],
+     "tall": true
+    }
+   }
+  ],
+  "step3": [
+   {
+    "pick": {
+     "q": "Two people throw a coin. They get the same quite often. Do they agree?",
+     "options": [
+      "Yes",
+      "No, that is luck"
+     ],
+     "right": 1,
+     "yes": "Yes. So we take away what luck alone would give.",
+     "no": "Did they think about it at all?"
+    }
+   }
+  ]
+ }
+}

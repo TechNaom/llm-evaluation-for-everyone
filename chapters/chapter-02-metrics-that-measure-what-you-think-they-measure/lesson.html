@@ -217,6 +217,9 @@ VLC-209 (the genre-swapped blurb) scored: 0.62</code></pre>
 
   <section id="recipe" class="subtopic">
     <h2>The Metric Selection and Validation Recipe</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Find the right measure", "stops": [{"art": "question", "name": "What is the task?", "col": 0, "lane": 0}, {"art": "chip", "name": "A measure", "col": 1, "lane": 0}, {"art": "person", "name": "Ask people", "col": 2, "lane": 0}, {"art": "star", "name": "Do they agree?", "col": 3, "lane": 0}, {"art": "clock", "name": "Look again later", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "Short book texts", "say": "The task: short texts that make you want a book."}, {"at": 1, "card": "Closeness of meaning", "say": "A measure that could fit: how close is the meaning?"}, {"at": 2, "card": "30 texts", "say": "People judge thirty texts as well."}, {"at": 3, "card": "Mostly yes", "say": "Does the measure go up when people like it more? Mostly, yes."}, {"at": 4, "card": "Mostly yes", "say": "Look again in a few weeks. A measure can get old."}]}</script></figure>
+<!-- /moving pictures -->
     <p>
       Chapter 1's Metric Validity Checklist was diagnostic — it helped you
       recognize an invalid metric after the fact. This chapter's recipe is
@@ -258,6 +261,9 @@ VLC-209 (the genre-swapped blurb) scored: 0.62</code></pre>
 
   <section id="task-shape" class="subtopic">
     <h2>Step 1: Match the Metric to the Task's Shape</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "You want to know if a soup tastes good. Do you take a ruler?", "options": ["Yes", "No, a spoon"], "right": 1, "yes": "Yes. First look at the task, then choose the measure.", "no": "How long is a soup?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Before asking whether cosine similarity is a <em>good</em> metric,
       ask a prior question: is it even the right <em>family</em> of metric
@@ -600,6 +606,9 @@ Pearson r vs. human quality -- LLM semantic judge: 0.78</code></pre>
 
   <section id="goodhart" class="subtopic">
     <h2>Step 5: Goodhart's Law — a Metric That Scores Well and Still Lies</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Teachers count only how many pages you write. What do the pupils do?", "options": ["Write better", "Write more"], "right": 1, "yes": "Yes. As soon as a number becomes the goal, people play with it.", "no": "What would you do?"}</script></div>
+<!-- /moving pictures -->
     <p>
       A metric correlating well on a static sample is not the end of the
       story. Once a metric is trusted, it becomes a target — for a
@@ -948,6 +957,18 @@ for t in TASKS:
     <a href="interview-questions.html">Chapter 2 interview questions</a>,
     covering beginner through architect level.
   </div>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/1904.09675">BERTScore: Evaluating Text Generation with BERT</a> <span>Zhang and others, 2019</span><br>Comparing texts by meaning, with its limits.</li>
+    <li><a href="https://arxiv.org/abs/1803.04585">Categorizing Variants of Goodhart&#x27;s Law</a> <span>Manheim and Garrabrant, 2018</span><br>What happens when a number becomes the goal.</li>
+    <li><a href="https://arxiv.org/abs/1908.10084">Sentence-BERT</a> <span>Reimers and Gurevych, 2019</span><br>How sentences become numbers.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Chapters</a>

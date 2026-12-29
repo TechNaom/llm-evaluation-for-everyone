@@ -278,6 +278,9 @@ HW-201 (the real incident case): FAIL -- dropped a required safety phrase -- mis
 
   <section id="recipe" class="subtopic">
     <h2>The Golden Set Construction Recipe</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "How to build a good set of tests", "stops": [{"art": "mail", "name": "Real letters", "col": 0, "lane": 0}, {"art": "box", "name": "Sort them", "col": 1, "lane": 0}, {"art": "star", "name": "Some of each kind", "col": 2, "lane": 0}, {"art": "question", "name": "The strange ones", "col": 3, "lane": 0}, {"art": "lock", "name": "Give it a number", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "1,000 letters", "say": "Begin with real letters, not with made-up ones."}, {"at": 1, "card": "5 kinds", "say": "Sort them. There are five kinds."}, {"at": 2, "card": "At least 8 of each", "say": "Take some of every kind, also when it is rare."}, {"at": 3, "card": "+ the strange ones", "say": "Then the strange ones: empty, very long, two wishes at once."}, {"at": 4, "card": "Version 1", "say": "And give the set a number, so that you know later which one it was."}]}</script></figure>
+<!-- /moving pictures -->
     <p>
       Chapters 1-2 gave you a checklist for recognizing an invalid metric
       and a recipe for validating one. This chapter's recipe is about the
@@ -317,6 +320,9 @@ HW-201 (the real incident case): FAIL -- dropped a required safety phrase -- mis
 
   <section id="step1" class="subtopic">
     <h2>Step 1: Taxonomize the Real Input Distribution</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "9 of 10 letters are easy, one is difficult. Your test has only easy ones. What do you not see?", "options": ["Trouble with the difficult ones", "Nothing"], "right": 0, "yes": "Yes. So first write down: what kinds are there?", "no": "And the tenth letter?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Before sampling anything, name the categories DischargeDraft
       actually has to handle in production, with real shares pulled from
@@ -622,6 +628,9 @@ ambiguous_instructions   5          13              UNDER-SIZED
 
   <section id="step5" class="subtopic">
     <h2>Step 5: Version, Check Leakage, and Watch for Staleness</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "A pupil saw the exam yesterday. What does the good mark tell you?", "options": ["The pupil is good", "Not much"], "right": 1, "yes": "Yes. The same is true if the AI saw your tests while it learned.", "no": "Did they learn it, or only remember it?"}</script></div>
+<!-- /moving pictures -->
     <p>
       A golden set is not "done" once it passes G1-G4. Three checks run
       before shipping and periodically after: a content-hash version
@@ -984,6 +993,17 @@ run_recipe_gate("NEW stratified golden set", new_set,
     <a href="interview-questions.html">Chapter 3 interview questions</a>,
     covering beginner through architect level.
   </div>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2005.04118">Beyond Accuracy: Behavioral Testing of NLP Models with CheckList</a> <span>Ribeiro and others, 2020</span><br>Tests sorted by ability.</li>
+    <li><a href="https://arxiv.org/abs/2311.04850">Rethinking Benchmark and Contamination with Rephrased Samples</a> <span>Yang and others, 2023</span><br>When a model already saw the test.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Chapters</a>

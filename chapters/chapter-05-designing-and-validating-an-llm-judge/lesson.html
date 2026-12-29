@@ -207,6 +207,9 @@ GATE: FAIL -- 4/4 process steps missing: ['rubric_grounded_prompt', 'model_choic
 
   <section id="recipe" class="subtopic">
     <h2>The Judge Validation Recipe</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Test the judge before it judges", "stops": [{"art": "page", "name": "Clear rules", "col": 0, "lane": 0}, {"art": "robot", "name": "The AI judge", "col": 1, "lane": 0}, {"art": "person", "name": "Compare with people", "col": 2, "lane": 0}, {"art": "clock", "name": "Ask it twice", "col": 3, "lane": 0}, {"art": "yes", "name": "It may judge", "col": 4, "lane": 0}, {"art": "no", "name": "Better rules", "col": 2, "lane": 1}], "links": [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5], [5, 0]], "steps": [{"at": 0, "card": "Is the sum right?", "say": "First clear rules: is the sum right? Is it friendly?"}, {"at": 1, "card": "10 texts", "say": "The AI judge gives its points for ten texts."}, {"at": 2, "card": "10 texts", "say": "Did people give nearly the same points?"}, {"at": null, "card": "", "say": "If not, make the rules better and begin again.", "lit": [2, 5, 0]}, {"at": 3, "card": "The same 10", "say": "Then ask it the same once more. Does it say the same?"}, {"at": 4, "card": "Tested", "say": "Only now may it judge a thousand texts."}], "tall": true}</script></figure>
+<!-- /moving pictures -->
     <p>
       Five steps, done in order, before trusting any LLM judge as a
       substitute for human ratings on anything -- a regression gate, a
@@ -249,6 +252,9 @@ GATE: FAIL -- 4/4 process steps missing: ['rubric_grounded_prompt', 'model_choic
 
   <section id="step1" class="subtopic">
     <h2>Step J1: Translate the Rubric Into a Judge Prompt</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "You ask an AI judge only: \"Is this good?\" What do you get?", "options": ["A clear judgement", "Something different each time"], "right": 1, "yes": "Yes. Tell it exactly what good means here.", "no": "Good for whom? And in what way?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Pikeshire's deployed prompt names zero of the two things that
       actually determine a correct BillReply draft: whether the dollar
@@ -550,6 +556,9 @@ for label, judge_scores in [("DEPLOYED (vague prompt)", DEPLOYED_JUDGE_SCORES), 
 
   <section id="step5" class="subtopic">
     <h2>Step J4: Check the Judge's Own Self-Consistency</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "Monday the judge says 5, Tuesday it says 2, for the same text. What do you do?", "options": ["Take the 5", "Do not trust it yet"], "right": 1, "yes": "Yes. First it has to become steady.", "no": "Only because it is nicer?"}</script></div>
+<!-- /moving pictures -->
     <p>
       A single validation run's correlation number could be measuring
       real judge quality, or it could be measuring noise from a judge
@@ -1002,6 +1011,17 @@ run_judge_gate("NEW process (rubric-grounded + validated + consistency-checked)"
     <a href="interview-questions.html">Chapter 5 interview questions</a>,
     covering beginner through architect level.
   </div>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2303.16634">G-Eval: judging texts with GPT-4</a> <span>Liu and others, 2023</span><br>A judge with clear steps.</li>
+    <li><a href="https://arxiv.org/abs/2306.05685">Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena</a> <span>Zheng and others, 2023</span><br>The well-known study about AI judges.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Chapters</a>

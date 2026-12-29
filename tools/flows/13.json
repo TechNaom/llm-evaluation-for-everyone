@@ -1,0 +1,148 @@
+{
+ "page": "chapters/chapter-13-capstone-designing-a-complete-evaluation-system/lesson.html",
+ "after": {
+  "recipe-overview": [
+   {
+    "flow": {
+     "title": "Everything together, in order",
+     "stops": [
+      {
+       "art": "map",
+       "name": "Which tasks?",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "box",
+       "name": "Tests",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "chip",
+       "name": "The measure",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "People judge",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "The AI judge",
+       "col": 3,
+       "lane": 1
+      },
+      {
+       "art": "star",
+       "name": "Luck or real?",
+       "col": 2,
+       "lane": 1
+      },
+      {
+       "art": "clock",
+       "name": "Every day",
+       "col": 1,
+       "lane": 1
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       4,
+       5
+      ],
+      [
+       5,
+       6
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "A helper",
+       "say": "A helper that answers and also does things. These are two tasks!"
+      },
+      {
+       "at": 1,
+       "card": "2 sets of tests",
+       "say": "So two sets of tests."
+      },
+      {
+       "at": 2,
+       "card": "2 measures",
+       "say": "And a measure for each."
+      },
+      {
+       "at": 3,
+       "card": "20 texts",
+       "say": "People judge a few first."
+      },
+      {
+       "at": 4,
+       "card": "20 texts",
+       "say": "Then we see if the AI judge says the same."
+      },
+      {
+       "at": 5,
+       "card": "88, or luck?",
+       "say": "Is the difference real, or only luck?"
+      },
+      {
+       "at": 6,
+       "card": "Every morning",
+       "say": "And at the end it runs by itself, every morning."
+      }
+     ],
+     "tall": true
+    }
+   }
+  ],
+  "readiness-gate": [
+   {
+    "pick": {
+     "q": "Seven of eight steps are good, one is missing. What do you tell the boss?",
+     "options": [
+      "\"Nearly 90 of 100!\"",
+      "\"This one step is missing.\""
+     ],
+     "right": 1,
+     "yes": "Yes. Say exactly what is open.",
+     "no": "And which one is missing?"
+    }
+   }
+  ],
+  "decompose-tasks": [
+   {
+    "pick": {
+     "q": "A cook and a waiter. Do both get the same exam?",
+     "options": [
+      "Yes",
+      "No, they do different work"
+     ],
+     "right": 1,
+     "yes": "Yes. Each task gets its own tests.",
+     "no": "Does the waiter have to cook?"
+    }
+   }
+  ]
+ }
+}

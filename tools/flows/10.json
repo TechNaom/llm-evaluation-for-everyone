@@ -1,0 +1,131 @@
+{
+ "page": "chapters/chapter-10-evaluating-generation-rag-and-multi-turn-systems/lesson.html",
+ "after": {
+  "faithfulness-scorer": [
+   {
+    "flow": {
+     "title": "Take the answer apart",
+     "stops": [
+      {
+       "art": "cup",
+       "name": "The answer",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "gear",
+       "name": "Single sentences",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "book",
+       "name": "The page",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "It is there",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Made up",
+       "col": 3,
+       "lane": 1
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       2,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Open till 8, free",
+       "say": "The answer: the library is open till 8, and it costs nothing."
+      },
+      {
+       "at": 1,
+       "card": "2 sentences",
+       "say": "These are two claims. Look at each one."
+      },
+      {
+       "at": 2,
+       "card": "Open till 8",
+       "say": "Is \"open till 8\" on the page?"
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "Yes, it is there.",
+       "lit": [
+        2,
+        3
+       ]
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "And that it costs nothing? The page does not say so!",
+       "lit": [
+        1,
+        2
+       ]
+      },
+      {
+       "at": 4,
+       "card": "Costs nothing",
+       "say": "Made up. One of two is good."
+      }
+     ],
+     "tall": true
+    }
+   }
+  ],
+  "divergence": [
+   {
+    "pick": {
+     "q": "\"When do you open?\" \"Our library has 9,000 books.\" It is true. Is it a good answer?",
+     "options": [
+      "Yes, it is true",
+      "No, that was not the question"
+     ],
+     "right": 1,
+     "yes": "Yes. True and helpful are two things.",
+     "no": "Do you know now when to come?"
+    }
+   }
+  ],
+  "multi-turn-coherence": [
+   {
+    "pick": {
+     "q": "At the start the AI says: \"Open till 8.\" Later: \"Open till 6.\" Each sentence sounds fine. Who notices?",
+     "options": [
+      "Only somebody who reads the whole talk",
+      "Every test"
+     ],
+     "right": 0,
+     "yes": "Yes. So test whole talks too.",
+     "no": "If you look at one sentence at a time?"
+    }
+   }
+  ]
+ }
+}

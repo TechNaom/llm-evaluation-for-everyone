@@ -1,0 +1,142 @@
+{
+ "page": "chapters/chapter-05-designing-and-validating-an-llm-judge/lesson.html",
+ "after": {
+  "step1": [
+   {
+    "pick": {
+     "q": "You ask an AI judge only: \"Is this good?\" What do you get?",
+     "options": [
+      "A clear judgement",
+      "Something different each time"
+     ],
+     "right": 1,
+     "yes": "Yes. Tell it exactly what good means here.",
+     "no": "Good for whom? And in what way?"
+    }
+   }
+  ],
+  "recipe": [
+   {
+    "flow": {
+     "title": "Test the judge before it judges",
+     "stops": [
+      {
+       "art": "page",
+       "name": "Clear rules",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "The AI judge",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "person",
+       "name": "Compare with people",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "clock",
+       "name": "Ask it twice",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "It may judge",
+       "col": 4,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Better rules",
+       "col": 2,
+       "lane": 1
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       2,
+       5
+      ],
+      [
+       5,
+       0
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Is the sum right?",
+       "say": "First clear rules: is the sum right? Is it friendly?"
+      },
+      {
+       "at": 1,
+       "card": "10 texts",
+       "say": "The AI judge gives its points for ten texts."
+      },
+      {
+       "at": 2,
+       "card": "10 texts",
+       "say": "Did people give nearly the same points?"
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "If not, make the rules better and begin again.",
+       "lit": [
+        2,
+        5,
+        0
+       ]
+      },
+      {
+       "at": 3,
+       "card": "The same 10",
+       "say": "Then ask it the same once more. Does it say the same?"
+      },
+      {
+       "at": 4,
+       "card": "Tested",
+       "say": "Only now may it judge a thousand texts."
+      }
+     ],
+     "tall": true
+    }
+   }
+  ],
+  "step5": [
+   {
+    "pick": {
+     "q": "Monday the judge says 5, Tuesday it says 2, for the same text. What do you do?",
+     "options": [
+      "Take the 5",
+      "Do not trust it yet"
+     ],
+     "right": 1,
+     "yes": "Yes. First it has to become steady.",
+     "no": "Only because it is nicer?"
+    }
+   }
+  ]
+ }
+}

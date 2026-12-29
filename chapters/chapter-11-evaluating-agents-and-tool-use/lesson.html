@@ -164,6 +164,9 @@ T7_wrong_tool_entirely: naive_resolved = True</code></pre>
 
   <section id="trajectories" class="subtopic">
     <h2>Trajectories Are the Unit of Evaluation, Not the Final Message</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Look at the way, not only at the end", "stops": [{"art": "person", "name": "Money back", "col": 0, "lane": 0}, {"art": "page", "name": "Look up the order", "col": 1, "lane": 0}, {"art": "lock", "name": "Is it allowed?", "col": 2, "lane": 0}, {"art": "coin", "name": "Give it back", "col": 3, "lane": 0}, {"art": "yes", "name": "\"Done!\"", "col": 4, "lane": 0}, {"art": "no", "name": "Left out!", "col": 2, "lane": 1}], "links": [[0, 1], [1, 2], [2, 3], [3, 4], [1, 5], [5, 3]], "steps": [{"at": 0, "card": "Order 81", "say": "A customer wants the money back."}, {"at": 1, "card": "Order 81", "say": "The agent looks up the order. Good."}, {"at": 5, "card": "Order 81", "say": "But then it forgets to ask if it is allowed."}, {"at": 3, "card": "Order 81", "say": "It just gives the money back."}, {"at": 4, "card": "All done!", "say": "And says kindly: all done! The end looks fine."}, {"at": null, "card": "", "say": "Only the one who looks at the way sees the mistake.", "lit": [1, 2, 5]}], "tall": true}</script></figure>
+<!-- /moving pictures -->
     <p>
       A recent benchmark paper, TRAJECT-Bench, makes this chapter's central
       point directly: existing evaluation work "largely focus[es] on the
@@ -349,6 +352,9 @@ for s in classify_trajectory(T4_actual, T4_gold):
 
   <section id="wrong-args" class="subtopic">
     <h2>Tool-Call Correctness: The Right Arguments</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "The agent takes the right tool, but writes the wrong order number. Is that half right?", "options": ["Yes", "No, the wrong person gets the money"], "right": 1, "yes": "Yes. Tool and number must be right.", "no": "And who is happy about it?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Calling the right tool is necessary but not sufficient -- BFCL's own
       criteria require "correct parameter values meeting type specifications
@@ -660,6 +666,9 @@ Total order-dependency violations across batch: 2</code></pre>
 
   <section id="completion-rate" class="subtopic">
     <h2>Task Completion Rate vs. the Naive Proxy</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "The agent says: \"All done!\" What do you count as done?", "options": ["What it says", "What really happened"], "right": 1, "yes": "Yes. Look in the system, not at the sentence.", "no": "Is the money there?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Tool-call correctness answers "was each step right." Task completion
       rate answers a different, outcome-level question: did the trajectory,
@@ -1231,6 +1240,17 @@ VERDICT: HOLD</code></pre>
     <a href="interview-questions.html">Chapter 11 interview questions</a>,
     covering beginner through architect level.
   </div>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2406.12045">τ-bench: Tool-Agent-User Interaction in Real-World Domains</a> <span>Yao and others, 2024</span><br>Does the agent do it right every time?</li>
+    <li><a href="https://arxiv.org/abs/2308.03688">AgentBench: Evaluating LLMs as Agents</a> <span>Liu and others, 2023</span><br>Agents in eight different worlds.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Chapters</a>

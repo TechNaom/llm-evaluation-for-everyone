@@ -1,0 +1,310 @@
+{
+ "links": {
+  "truthful": [
+   "https://arxiv.org/abs/2109.07958",
+   "TruthfulQA",
+   "TruthfulQA: Measuring How Models Mimic Human Falsehoods",
+   "Lin and others, 2021"
+  ],
+  "sbert": [
+   "https://arxiv.org/abs/1908.10084",
+   "Sentence-BERT",
+   "Sentence-BERT",
+   "Reimers and Gurevych, 2019"
+  ],
+  "ragas": [
+   "https://arxiv.org/abs/2309.15217",
+   "Automated Evaluation of Retrieval Augmented Generation",
+   "Ragas: Automated Evaluation of Retrieval Augmented Generation",
+   "Es and others, 2023"
+  ],
+  "checklist": [
+   "https://arxiv.org/abs/2005.04118",
+   "Behavioral Testing of NLP models with CheckList",
+   "Beyond Accuracy: Behavioral Testing of NLP Models with CheckList",
+   "Ribeiro and others, 2020"
+  ],
+  "judge": [
+   "https://arxiv.org/abs/2306.05685",
+   "Judging LLM-as-a-Judge",
+   "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena",
+   "Zheng and others, 2023"
+  ],
+  "bertscore": [
+   "https://arxiv.org/abs/1904.09675",
+   "BERTScore",
+   "BERTScore: Evaluating Text Generation with BERT",
+   "Zhang and others, 2019"
+  ],
+  "sremon": [
+   "https://sre.google/sre-book/monitoring-distributed-systems/",
+   "Monitoring",
+   "Monitoring Distributed Systems",
+   "Google, SRE Book"
+  ],
+  "debt": [
+   "https://research.google/pubs/hidden-technical-debt-in-machine-learning-systems/",
+   "Hidden Technical Debt",
+   "Hidden Technical Debt in Machine Learning Systems",
+   "Sculley and others, 2015"
+  ],
+  "taubench": [
+   "https://arxiv.org/abs/2406.12045",
+   "Tool-Agent-User Interaction",
+   "τ-bench: Tool-Agent-User Interaction in Real-World Domains",
+   "Yao and others, 2024"
+  ],
+  "agentbench": [
+   "https://arxiv.org/abs/2308.03688",
+   "AgentBench",
+   "AgentBench: Evaluating LLMs as Agents",
+   "Liu and others, 2023"
+  ],
+  "metrics": [
+   "https://scikit-learn.org/stable/modules/model_evaluation.html",
+   "Metrics and scoring",
+   "Metrics and scoring",
+   "scikit-learn"
+  ],
+  "helm": [
+   "https://arxiv.org/abs/2211.09110",
+   "Holistic Evaluation of Language Models",
+   "Holistic Evaluation of Language Models",
+   "Liang and others, 2022"
+  ],
+  "contam": [
+   "https://arxiv.org/abs/2311.04850",
+   "Rethinking Benchmark and Contamination",
+   "Rethinking Benchmark and Contamination with Rephrased Samples",
+   "Yang and others, 2023"
+  ],
+  "notfair": [
+   "https://arxiv.org/abs/2305.17926",
+   "not Fair Evaluators",
+   "Large Language Models are not Fair Evaluators",
+   "Wang and others, 2023"
+  ],
+  "geval": [
+   "https://arxiv.org/abs/2303.16634",
+   "G-Eval",
+   "G-Eval: judging texts with GPT-4",
+   "Liu and others, 2023"
+  ],
+  "lengthbias": [
+   "https://arxiv.org/abs/2404.04475",
+   "Length-Controlled AlpacaEval",
+   "Length-Controlled AlpacaEval",
+   "Dubois and others, 2024"
+  ],
+  "errorbars": [
+   "https://arxiv.org/abs/2411.00640",
+   "Adding Error Bars to Evals",
+   "Adding Error Bars to Evals",
+   "Miller, 2024"
+  ],
+  "goodhartp": [
+   "https://arxiv.org/abs/1803.04585",
+   "Goodhart",
+   "Categorizing Variants of Goodhart's Law",
+   "Manheim and Garrabrant, 2018"
+  ],
+  "kappa": [
+   "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.cohen_kappa_score.html",
+   "cohen_kappa_score",
+   "Cohen's kappa",
+   "scikit-learn"
+  ],
+  "permtest": [
+   "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.permutation_test.html",
+   "permutation_test",
+   "permutation_test",
+   "SciPy"
+  ],
+  "boot": [
+   "https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html",
+   "bootstrap",
+   "bootstrap",
+   "SciPy"
+  ],
+  "calib": [
+   "https://arxiv.org/abs/1706.04599",
+   "Calibration of Modern Neural Networks",
+   "On Calibration of Modern Neural Networks",
+   "Guo and others, 2017"
+  ],
+  "squad": [
+   "https://arxiv.org/abs/1606.05250",
+   "SQuAD",
+   "SQuAD: 100,000 questions, and how to score them",
+   "Rajpurkar and others, 2016"
+  ],
+  "mlscore": [
+   "https://research.google/pubs/the-ml-test-score-a-rubric-for-ml-production-readiness-and-technical-debt-reduction/",
+   "ML Test Score",
+   "The ML Test Score",
+   "Breck and others, Google, 2017"
+  ],
+  "mtbench101": [
+   "https://arxiv.org/abs/2402.14762",
+   "MT-Bench-101",
+   "MT-Bench-101: testing whole conversations",
+   "Bai and others, 2024"
+  ]
+ },
+ "lessons": {
+  "01": [
+   [
+    "helm",
+    "Many measures side by side instead of only one."
+   ],
+   [
+    "judge",
+    "How often an AI judge agrees with people."
+   ]
+  ],
+  "02": [
+   [
+    "bertscore",
+    "Comparing texts by meaning, with its limits."
+   ],
+   [
+    "goodhartp",
+    "What happens when a number becomes the goal."
+   ],
+   [
+    "sbert",
+    "How sentences become numbers."
+   ]
+  ],
+  "03": [
+   [
+    "checklist",
+    "Tests sorted by ability."
+   ],
+   [
+    "contam",
+    "When a model already saw the test."
+   ]
+  ],
+  "04": [
+   [
+    "kappa",
+    "The formula, and how to use it."
+   ],
+   [
+    "judge",
+    "People as the measure for a judge."
+   ]
+  ],
+  "05": [
+   [
+    "geval",
+    "A judge with clear steps."
+   ],
+   [
+    "judge",
+    "The well-known study about AI judges."
+   ]
+  ],
+  "06": [
+   [
+    "notfair",
+    "The first place wins too often."
+   ],
+   [
+    "lengthbias",
+    "How to take the length out of the points."
+   ],
+   [
+    "judge",
+    "Four typical weak points."
+   ]
+  ],
+  "07": [
+   [
+    "errorbars",
+    "How to show how sure a number is."
+   ],
+   [
+    "boot",
+    "The method for unusual numbers, ready to use."
+   ]
+  ],
+  "08": [
+   [
+    "permtest",
+    "The test with shuffling, ready to use."
+   ],
+   [
+    "errorbars",
+    "Comparing two models with the same questions."
+   ]
+  ],
+  "09": [
+   [
+    "metrics",
+    "All the measures of this chapter, with examples."
+   ],
+   [
+    "squad",
+    "Where the score for nearly-right answers comes from."
+   ],
+   [
+    "calib",
+    "Do the percentages mean what they say?"
+   ]
+  ],
+  "10": [
+   [
+    "ragas",
+    "Taking an answer apart into claims."
+   ],
+   [
+    "mtbench101",
+    "Whole conversations, tested."
+   ],
+   [
+    "truthful",
+    "Questions on which models like to go wrong."
+   ]
+  ],
+  "11": [
+   [
+    "taubench",
+    "Does the agent do it right every time?"
+   ],
+   [
+    "agentbench",
+    "Agents in eight different worlds."
+   ]
+  ],
+  "12": [
+   [
+    "mlscore",
+    "A list of checks for systems in daily use."
+   ],
+   [
+    "debt",
+    "Why old systems become expensive."
+   ],
+   [
+    "sremon",
+    "Good alarms and bad alarms."
+   ]
+  ],
+  "13": [
+   [
+    "helm",
+    "A whole system of measures, as an example."
+   ],
+   [
+    "mlscore",
+    "Are we ready? A list with points."
+   ],
+   [
+    "errorbars",
+    "How sure are the numbers?"
+   ]
+  ]
+ }
+}

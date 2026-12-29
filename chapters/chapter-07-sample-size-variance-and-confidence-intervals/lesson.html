@@ -180,6 +180,9 @@ STATS GATE: FAIL -- 4/4 statistical checks skipped before a same-day ship decisi
 
   <section id="variance-se" class="subtopic">
     <h2>Variance and Standard Error of a Score</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "You throw a coin 4 times: 3 times heads. Is the coin false?", "options": ["Yes", "You cannot say yet"], "right": 1, "yes": "Yes. With few throws luck plays too big a part.", "no": "Try it yourself, with a good coin!"}</script></div>
+<!-- /moving pictures -->
     <p>
       Every confidence interval in this chapter is built from the same
       raw ingredient: how much an eval score would bounce around if you
@@ -368,6 +371,9 @@ Emberdale's 80% launch bar -- the 88% point estimate
 
   <section id="reveal" class="subtopic">
     <h2>The Reveal: What a Bigger Recheck Sample Shows</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "From a guess to a sure number", "stops": [{"art": "page", "name": "25 tests", "col": 0, "lane": 0}, {"art": "chip", "name": "88 of 100", "col": 1, "lane": 0}, {"art": "cloud", "name": "From 70 to 96", "col": 2, "lane": 0}, {"art": "box", "name": "400 tests", "col": 3, "lane": 0}, {"art": "star", "name": "From 76 to 84", "col": 4, "lane": 0}], "links": [[0, 1], [1, 2], [2, 3], [3, 4]], "steps": [{"at": 0, "card": "25 tests", "say": "You test 25 answers."}, {"at": 1, "card": "88 of 100", "say": "22 are good. That is 88 of 100. Great!"}, {"at": 2, "card": "70 to 96", "say": "But with so few, the truth can be anywhere between 70 and 96."}, {"at": 3, "card": "400 tests", "say": "So test 400."}, {"at": 4, "card": "76 to 84", "say": "Now we know much more exactly: about 80. Not so great as it looked."}]}</script></figure>
+<!-- /moving pictures -->
     <p>
       A week later, a spike in customer escalations makes the team
       nervous enough to pull a much bigger, independent sample: 400
@@ -437,6 +443,9 @@ it was reporting the number with no interval around it.</code></pre>
 
   <section id="sample-size" class="subtopic">
     <h2>Sample Size: Making Chapter 3's Floor Rigorous</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "You want to see a very small difference. Do you need more tests or fewer?", "options": ["More", "Fewer"], "right": 0, "yes": "Yes. For a small thing you need a stronger glass.", "no": "Can you see an ant from far away?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Chapter 3's <code>recommended_min_n</code> was introduced as a
       simplified heuristic. It is worth showing, plainly, that it is not
@@ -862,6 +871,17 @@ for k, v in report.items():
     <a href="interview-questions.html">Chapter 7 interview questions</a>,
     covering beginner through architect level.
   </div>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2411.00640">Adding Error Bars to Evals</a> <span>Miller, 2024</span><br>How to show how sure a number is.</li>
+    <li><a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.bootstrap.html">bootstrap</a> <span>SciPy</span><br>The method for unusual numbers, ready to use.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Chapters</a>

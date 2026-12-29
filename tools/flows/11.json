@@ -1,0 +1,142 @@
+{
+ "page": "chapters/chapter-11-evaluating-agents-and-tool-use/lesson.html",
+ "after": {
+  "trajectories": [
+   {
+    "flow": {
+     "title": "Look at the way, not only at the end",
+     "stops": [
+      {
+       "art": "person",
+       "name": "Money back",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "page",
+       "name": "Look up the order",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "lock",
+       "name": "Is it allowed?",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "coin",
+       "name": "Give it back",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "yes",
+       "name": "\"Done!\"",
+       "col": 4,
+       "lane": 0
+      },
+      {
+       "art": "no",
+       "name": "Left out!",
+       "col": 2,
+       "lane": 1
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       1,
+       5
+      ],
+      [
+       5,
+       3
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "Order 81",
+       "say": "A customer wants the money back."
+      },
+      {
+       "at": 1,
+       "card": "Order 81",
+       "say": "The agent looks up the order. Good."
+      },
+      {
+       "at": 5,
+       "card": "Order 81",
+       "say": "But then it forgets to ask if it is allowed."
+      },
+      {
+       "at": 3,
+       "card": "Order 81",
+       "say": "It just gives the money back."
+      },
+      {
+       "at": 4,
+       "card": "All done!",
+       "say": "And says kindly: all done! The end looks fine."
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "Only the one who looks at the way sees the mistake.",
+       "lit": [
+        1,
+        2,
+        5
+       ]
+      }
+     ],
+     "tall": true
+    }
+   }
+  ],
+  "wrong-args": [
+   {
+    "pick": {
+     "q": "The agent takes the right tool, but writes the wrong order number. Is that half right?",
+     "options": [
+      "Yes",
+      "No, the wrong person gets the money"
+     ],
+     "right": 1,
+     "yes": "Yes. Tool and number must be right.",
+     "no": "And who is happy about it?"
+    }
+   }
+  ],
+  "completion-rate": [
+   {
+    "pick": {
+     "q": "The agent says: \"All done!\" What do you count as done?",
+     "options": [
+      "What it says",
+      "What really happened"
+     ],
+     "right": 1,
+     "yes": "Yes. Look in the system, not at the sentence.",
+     "no": "Is the money there?"
+    }
+   }
+  ]
+ }
+}

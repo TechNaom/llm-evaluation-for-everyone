@@ -261,6 +261,9 @@ Decomposed into 2 claim(s):
 
   <section id="faithfulness-scorer" class="subtopic">
     <h2>Scoring a Claim Against Retrieved Context</h2>
+<!-- moving pictures -->
+<figure class="flow"><script type="application/json">{"title": "Take the answer apart", "stops": [{"art": "cup", "name": "The answer", "col": 0, "lane": 0}, {"art": "gear", "name": "Single sentences", "col": 1, "lane": 0}, {"art": "book", "name": "The page", "col": 2, "lane": 0}, {"art": "yes", "name": "It is there", "col": 3, "lane": 0}, {"art": "no", "name": "Made up", "col": 3, "lane": 1}], "links": [[0, 1], [1, 2], [2, 3], [2, 4]], "steps": [{"at": 0, "card": "Open till 8, free", "say": "The answer: the library is open till 8, and it costs nothing."}, {"at": 1, "card": "2 sentences", "say": "These are two claims. Look at each one."}, {"at": 2, "card": "Open till 8", "say": "Is \"open till 8\" on the page?"}, {"at": null, "card": "", "say": "Yes, it is there.", "lit": [2, 3]}, {"at": null, "card": "", "say": "And that it costs nothing? The page does not say so!", "lit": [1, 2]}, {"at": 4, "card": "Costs nothing", "say": "Made up. One of two is good."}], "tall": true}</script></figure>
+<!-- /moving pictures -->
     <p>
       With claims decomposed, each one needs a support check against the
       retrieved passage. A real NLI (natural-language-inference) model
@@ -498,6 +501,9 @@ Mean relevance across 10 items: 0.511</code></pre>
 
   <section id="divergence" class="subtopic">
     <h2>Faithfulness and Relevance Diverge</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "\"When do you open?\" \"Our library has 9,000 books.\" It is true. Is it a good answer?", "options": ["Yes, it is true", "No, that was not the question"], "right": 1, "yes": "Yes. True and helpful are two things.", "no": "Do you know now when to come?"}</script></div>
+<!-- /moving pictures -->
     <p>
       Two rows above tell the story a single blended "quality score" would
       erase entirely:
@@ -735,6 +741,9 @@ Flag counts across the 10-item batch:
 
   <section id="multi-turn-coherence" class="subtopic">
     <h2>Multi-Turn Coherence: Staying Consistent Across Turns</h2>
+<!-- moving pictures -->
+<div class="pick"><script type="application/json">{"q": "At the start the AI says: \"Open till 8.\" Later: \"Open till 6.\" Each sentence sounds fine. Who notices?", "options": ["Only somebody who reads the whole talk", "Every test"], "right": 0, "yes": "Yes. So test whole talks too.", "no": "If you look at one sentence at a time?"}</script></div>
+<!-- /moving pictures -->
     <p>
       A single-turn faithfulness or relevance score cannot catch a failure
       that only exists across turns: StackFinder giving two different
@@ -1243,6 +1252,18 @@ VERDICT: HOLD</code></pre>
     <a href="interview-questions.html">Chapter 10 interview questions</a>,
     covering beginner through architect level.
   </div>
+
+<!-- sources -->
+<section class="sources" id="sources">
+  <h2>Where this comes from</h2>
+  <p>Original papers and official guides. Read one when you want to know more.</p>
+  <ul>
+    <li><a href="https://arxiv.org/abs/2309.15217">Ragas: Automated Evaluation of Retrieval Augmented Generation</a> <span>Es and others, 2023</span><br>Taking an answer apart into claims.</li>
+    <li><a href="https://arxiv.org/abs/2402.14762">MT-Bench-101: testing whole conversations</a> <span>Bai and others, 2024</span><br>Whole conversations, tested.</li>
+    <li><a href="https://arxiv.org/abs/2109.07958">TruthfulQA: Measuring How Models Mimic Human Falsehoods</a> <span>Lin and others, 2021</span><br>Questions on which models like to go wrong.</li>
+  </ul>
+</section>
+<!-- /sources -->
 
   <div class="chapter-nav">
     <a href="../../index.html">&larr; All Chapters</a>

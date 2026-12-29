@@ -1,0 +1,127 @@
+{
+ "page": "chapters/chapter-09-evaluating-classification-and-extraction/lesson.html",
+ "after": {
+  "confusion-matrix": [
+   {
+    "flow": {
+     "title": "Where do the letters go wrong?",
+     "stops": [
+      {
+       "art": "mail",
+       "name": "A letter",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "The AI sorts it",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "coin",
+       "name": "Bill",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "heart",
+       "name": "Complaint",
+       "col": 2,
+       "lane": 1
+      },
+      {
+       "art": "chip",
+       "name": "The table",
+       "col": 3,
+       "lane": 0
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       2,
+       4
+      ],
+      [
+       3,
+       4
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "You took too much!",
+       "say": "A letter: you took too much money!"
+      },
+      {
+       "at": 1,
+       "card": "You took too much!",
+       "say": "The AI has to sort it."
+      },
+      {
+       "at": 2,
+       "card": "You took too much!",
+       "say": "It says: bill. But a person said: complaint."
+      },
+      {
+       "at": 4,
+       "card": "Complaint > bill: 1",
+       "say": "So the table gets one more in the box: complaint, sorted as bill."
+      },
+      {
+       "at": null,
+       "card": "",
+       "say": "After 50 letters you see which two it always mixes up.",
+       "lit": [
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "tall": true
+    }
+   }
+  ],
+  "per-class-prf": [
+   {
+    "pick": {
+     "q": "The AI calls only one letter a complaint, and it is right. But there were ten. Is it good?",
+     "options": [
+      "Yes, no mistake",
+      "No, it missed nine"
+     ],
+     "right": 1,
+     "yes": "Yes. We need both: how often is it right, and how much does it find?",
+     "no": "And the other nine people?"
+    }
+   }
+  ],
+  "calibration": [
+   {
+    "pick": {
+     "q": "The weather app says 70 out of 100 for rain. On ten such days, how often should it rain?",
+     "options": [
+      "Always",
+      "About 7 times"
+     ],
+     "right": 1,
+     "yes": "Yes. Then you can trust its numbers.",
+     "no": "Then it would have to say 100."
+    }
+   }
+  ]
+ }
+}
