@@ -1,0 +1,105 @@
+{
+ "page": "index.html",
+ "after": {
+  "way": [
+   {
+    "flow": {
+     "title": "Your way through the course",
+     "stops": [
+      {
+       "art": "question",
+       "name": "What is good?",
+       "col": 0,
+       "lane": 0
+      },
+      {
+       "art": "book",
+       "name": "Good examples",
+       "col": 1,
+       "lane": 0
+      },
+      {
+       "art": "robot",
+       "name": "An AI as judge",
+       "col": 2,
+       "lane": 0
+      },
+      {
+       "art": "coin",
+       "name": "Luck or better?",
+       "col": 3,
+       "lane": 0
+      },
+      {
+       "art": "star",
+       "name": "Every kind",
+       "col": 3,
+       "lane": 1
+      },
+      {
+       "art": "trophy",
+       "name": "Your own system",
+       "col": 2,
+       "lane": 1
+      }
+     ],
+     "links": [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       3
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       4,
+       5
+      ]
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "card": "You",
+       "say": "Chapters 1-2. You learn to say what good means, as a number."
+      },
+      {
+       "at": 1,
+       "card": "You",
+       "say": "Chapters 3-4. You collect examples, and people judge them."
+      },
+      {
+       "at": 2,
+       "card": "You",
+       "say": "Chapters 5-6. You build a judge, and find its weak points."
+      },
+      {
+       "at": 3,
+       "card": "You",
+       "say": "Chapters 7-8. You find out whether it is really better, or only luck."
+      },
+      {
+       "at": 4,
+       "card": "You",
+       "say": "Chapters 9-11. You test answers, RAG and agents."
+      },
+      {
+       "at": 5,
+       "card": "You",
+       "say": "Chapters 12-13. You build a place where all tests run."
+      }
+     ],
+     "tall": true
+    }
+   }
+  ]
+ }
+}
